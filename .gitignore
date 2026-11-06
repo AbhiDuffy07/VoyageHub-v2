@@ -1,0 +1,53 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.keystore
+!debug.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+
+# Node / React Native
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.metro-health-check*
+*.tsbuildinfo
+coverage/
+
+# Android build output (any depth, e.g. mobile/android/...)
+**/android/.gradle/
+**/android/app/build/
+**/android/build/
+**/android/.cxx/
+local.properties
+
+# iOS build output
+**/ios/Pods/
+**/ios/build/
+*.xcuserstate
+DerivedData/
+
+# Python / FastAPI
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+
+# Tool output
+.playwright-mcp/
+graphify-out/
+.claude/settings.local.json
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
