@@ -1,6 +1,6 @@
 # VoyageHub v2 — screen plan
 
-- **Date:** 2026-11-07 · **Status:** approved by the owner as a plan; open questions in section 5 are still open.
+- **Date:** 2026-11-07 · **Status:** Approved by the owner, open questions answered 2026-11-07.
 - **Inputs:** [`feature-inventory.md`](feature-inventory.md) (feature numbers `#n`), `CLAUDE.md`, the old-app audit (`VoyageHub_audit/audit-2026-11-05.md`, outside this repo), and the design references in `C:\Projects\AI_Travel_Pro\_design-references\` (ref `n` = the n-th file sorted by name).
 - **Scope:** structure, flows, states and data needs. **Not** visual style (colours, type, the logo): that comes from the Impeccable theme step and `docs/DESIGN.md`. Refs below point at *layout and content patterns*, never at a look to copy.
 - Only 9 reference images were checked by eye while writing this (9, 16, 17, 23, 26, 27, 31, 35, 38). The other ref numbers come from the feature inventory.
@@ -140,12 +140,12 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
   1. Greeting (name if signed in, plain greeting if not) + search bar (tapping it opens Explore with the keyboard up).
   2. Category chips (beaches, mountains, cities, islands…), which open Explore filtered.
   3. Featured hero destination (owner-chosen).
-  4. Popular carousel (see open question 4 for what "popular" and prices mean).
+  4. "Popular picks" carousel, curated by the owner (no usage data at launch). Prices are shown only with a named source and date.
   5. Themed collections row (#12).
   6. Destination stories row (#13).
   7. v1.1: "Inspired by you" (#11), based on favourites and past trips, hidden when there's not enough history.
 - **States:** loading = skeleton rows · empty section = section hidden (no empty carousels) · error = whole-screen ErrorState only if the catalogue fails; one failed row hides that row · offline = last cached catalogue + banner · signed out = works; greeting without a name.
-- **Data:** SB catalogue (destinations, collections, stories, featured flag). Photos via BE (open question 3).
+- **Data:** SB catalogue (destinations, collections, stories, featured flag). Photos via BE (source decided in data research).
 
 #### S07 Explore · v1
 
@@ -154,7 +154,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Refs:** 20, 9, 19
 - **Sections:** search field (debounced, searches our catalogue) → category chips → result count + sort + Filters button → results list (DestinationCard row: photo, city, country, best season, rating only if real, heart) → v1.1: List / Map toggle with pins for destinations (real coordinates only).
 - **States:** loading = skeleton rows · no results = "No match for '{query}'" + "Request this destination" · error · offline = search cached catalogue locally, banner · signed out = works; heart opens S04.
-- **Data:** SB catalogue (search over city, country, tags). v1.1 map: map provider (open question 1).
+- **Data:** SB catalogue (search over city, country, tags). v1.1 map: map provider (decided at the map stage).
 
 #### S08 Filters (sheet) · v1
 
@@ -180,7 +180,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Features:** 13
 - **Refs:** 35
 - **Sections:** photo header + title (editorial serif allowed here only) → chapters (Things to do, Food, …) with photos and text → linked attractions (open S13) → sticky "Plan a trip here".
-- **States:** default. Only owner-reviewed, published stories are shown. Text is AI-drafted and owner-reviewed (the "reviewed" status is required before publishing; no AI tag needed after human review, see open question 12).
+- **States:** default. Only owner-reviewed, published stories are shown. Text is AI-drafted and owner-reviewed in the Supabase dashboard (the "reviewed" status is required before publishing). Each story carries a small line: "Drafted with AI, reviewed by VoyageHub".
 - **Data:** SB `stories` + catalogue.
 
 #### S11 Destination detail · v1
@@ -191,12 +191,12 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Sections:**
   1. Immersive photo header (back, heart, share destination) → tap opens S12.
   2. Title: city, country.
-  3. Key facts: best season · weather now · typical daily cost (only with a named source, open question 4) · rating (only if real, open question 7).
-  4. Tabs: **Overview** (description, Wikipedia summary with credit, story link if one exists) · **Attractions** (list; tap opens S13) · **Stay** and **Food** (AI suggestions, open question 6, each with a booking-site link) · **Map** (attractions with real coordinates; "N places have no location yet" when some are missing).
+  3. Key facts: best season · weather now · typical daily cost (only with a named source and date, otherwise not shown) · rating (hidden in v1; real community ratings arrive in v1.1).
+  4. Tabs: **Overview** (description, Wikipedia summary with credit, story link if one exists) · **Attractions** (list; tap opens S13) · **Stay** and **Food** (areas, dish types and price bands, never named businesses stated as fact; each tagged "AI suggestion" with a booking-site search link) · **Map** (attractions with real coordinates; "N places have no location yet" when some are missing).
   5. v1.1: Reviews summary → S14.
   6. Sticky "Plan a trip here" → S15 with the destination filled in.
 - **States:** loading = header skeleton + tab skeleton · weather failure = "Weather not available" only in that fact · Stay/Food error = message in that tab only · offline = cached catalogue data; Stay/Food/weather say "Needs internet" · signed out = heart opens S04.
-- **Data:** SB catalogue · BE weather (EXT weather API) · BE photos (EXT, open question 3) · BE Wikipedia summary (EXT, keyless, cached) · BE AI suggestions (cached per destination + currency).
+- **Data:** SB catalogue · BE weather (EXT weather API) · BE photos (EXT, source decided in data research; credits always shown) · BE Wikipedia summary (EXT, keyless, cached) · BE AI suggestions (cached per destination + currency).
 
 #### S12 Photo gallery · v1
 
@@ -223,7 +223,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Refs:** 9, 17
 - **Sections:** average + count (only from our own reviews) → list (name, date, rating, text, "Report") → "Write a review" sheet (rating, text, rules link) → "Report" sheet (reason).
 - **States:** no reviews = "No reviews yet. Be the first." · hidden by moderation = removed from the list; the author sees "Under review" · signed out = can read, writing opens S04 · offline = cached, writing disabled.
-- **Data:** SB `reviews`, `review_reports`. Moderation by the owner in the Supabase dashboard (open question 12). Play user-generated-content rules: report + block needed.
+- **Data:** SB `reviews`, `review_reports`. Moderation by the owner in the Supabase dashboard (no admin screen in the app). Play user-generated-content rules: report + block needed.
 
 ### Plan
 
@@ -236,11 +236,11 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
   1. Destination: field opens S16 (our catalogue only); filled in when coming from S11 or S10.
   2. From (origin): field opens S17; used for flights (#26). Optional.
   3. Dates: date range, or "Not sure yet" + number of days (→ Trips › Saved).
-  4. Travellers: stepper (open question 13).
+  4. Travellers: one count (stepper, no adults/children split).
   5. Budget: amount + currency (S35), defaulting to the home currency; a live "≈ {per person per day}" line using the definitions in section 0.
   6. Interests: chips (culture, food, nature, nightlife, shopping, adventure, relaxing…).
   7. "Generate plan".
-- **States:** validation inline before Generate (destination required; 1–14 days, limit TBC; budget > 0); a low budget gives a warning, not a block, and never skips the other checks (old bug) · signed out = Generate opens S04 and keeps the form · offline = Generate disabled with a reason · form kept if the user leaves and comes back.
+- **States:** validation inline before Generate (destination required; 1–14 days; budget > 0); a low budget gives a warning, not a block, and never skips the other checks (old bug) · signed out = Generate opens S04 and keeps the form · offline = Generate disabled with a reason · form kept if the user leaves and comes back.
 - **Data:** SB catalogue (destination), static origin list, profile home currency (SB).
 
 #### S16 Destination picker (sheet) · v1
@@ -268,7 +268,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Refs:** 39, 43
 - **Sections:** destination photo + "Planning {N} days in {city}" → real progress stages from BE where available (otherwise one honest indeterminate indicator; no fake step ticks) → Cancel.
 - **States:** success → S19 (plan already saved) · timeout (clear limit, for example 60 s) → "This is taking too long" + Try again · AI or validation failure → "We couldn't build this plan" + Try again (one request per tap, no retry storm) · daily limit reached → "You've reached today's plan limit" (rate limit per user) · offline mid-way → message; the plan is not lost if BE finished.
-- **Data:** BE `generate itinerary` (LLM via the provider module; validated JSON; budget per category; saved through BE or the app after validation, decided at API design).
+- **Data:** BE `generate itinerary` (LLM via the provider module; validated JSON; budget per category). The backend validates and saves the plan; the app only opens the saved trip.
 
 ### Trip
 
@@ -287,11 +287,11 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
      - v1.1: hotel check-in / check-out card (#27);
      - timeline: time slot, title, type icon, short note, estimated cost (MoneyText), AI or user tag; tap opens S20 or S13;
      - v1.1: travel time between stops, walk / drive (#23);
-     - "Getting there" flight card: "from ₹X" with fetch date + "Check flights" link out (#26); hidden when there's no price (open question 2);
+     - "Getting there" flight card: "from ₹X" with fetch date + "Check flights" link out (#26); hidden when there's no real price (source decided in data research);
      - suggestions row: Stay · Food · Activities · Transport → S21 (#25);
      - **Edit mode** (#24): drag to reorder within or across days, remove with undo, "Add activity" (S20).
 - **States:** loading = header + timeline skeleton · error = ErrorState · offline (#31) = whole trip readable from the device cache, edit, share-link and regenerate disabled with a reason · trip deleted elsewhere = "This trip no longer exists" → back to Trips · signed out = not reachable (S04) · v1.1 viewer role = no edit controls.
-- **Data:** SB trip, days, activities (+ device cache for offline) · BE flight price (EXT, cached) · map provider (open question 1) · v1.1 BE weather, BE travel times.
+- **Data:** SB trip, days, activities (+ device cache for offline) · BE flight price (EXT, cached) · map provider (decided at the map stage) · v1.1 BE weather, BE travel times.
 
 #### S20 Activity editor (sheet) · v1
 
@@ -331,7 +331,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Purpose:** add or edit one expense.
 - **Features:** 35, 37
 - **Refs:** 27, 31
-- **Sections:** amount + currency (default: open question 15) → title → category → date (defaults to today, limited to trip dates if set) → note → v1.1: paid by + split between → Save · Delete.
+- **Sections:** amount + currency (default: the destination's currency, one tap to change) → title → category → date (defaults to today, limited to trip dates if set) → note → v1.1: paid by + split between → Save · Delete.
 - **States:** validation (amount > 0, currency set) · saving · error keeps input · offline disabled.
 - **Data:** SB `expenses` (minor units + typed currency).
 
@@ -367,7 +367,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Purpose:** share a trip outside the app.
 - **Features:** 29
 - **Refs:** 11, 23
-- **Sections:** preview of the share image (cover, title, days, top stops) → "Share as image" · "Share as text" (amounts in the trip currency, not a hard-coded `$`) · link option per open question 9.
+- **Sections:** preview of the share image (cover, title, days, top stops) → "Share as image" · "Share as text" (amounts in the trip currency, not a hard-coded `$`) · no share link in v1 (links come when the website has share pages).
 - **States:** image rendering · system share sheet cancelled = nothing happens (fine).
 - **Data:** trip data already loaded; image rendered on device.
 
@@ -427,7 +427,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
   1. Account card: name (edit → S36), email. Signed out: "Sign in" card instead.
   2. v1.1: travel stats strip → S38; visited map → S39. Later: badges → S40.
   3. Favourites → S34.
-  4. Preferences: home currency (S35) · theme: System / Light / Dark · notifications (open question 8).
+  4. Preferences: home currency (S35) · theme: System / Light / Dark. (No notifications toggle in v1: nothing sends notifications until v1.1.)
   5. Privacy & legal → S37.
   6. Sign out · Delete account → S05.
 - **States:** signed out = account rows hidden; theme, currency and legal still work (kept on device) · offline = changes that need SB disabled.
@@ -465,7 +465,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Purpose:** policies and credits required for the store and for data sources.
 - **Features:** 44
 - **Refs:** 40
-- **Sections:** privacy policy (link) · terms (link) · how to delete your account (in app + web, open question 10) · data sources and attributions (map tiles, photos, Wikipedia, weather, FX) · open-source licences · app version.
+- **Sections:** privacy policy (link) · terms (link) · how to delete your account (in app, plus a link to the account-deletion page) · all three links point to the VoyageHub static site on Cloudflare Pages; Google Play requires the privacy policy URL and a web deletion page, both hosted there · data sources and attributions (map tiles, photos, Wikipedia, weather, FX) · open-source licences · app version.
 - **States:** links need internet (offline note).
 - **Data:** static.
 
@@ -485,7 +485,7 @@ Release tags: **v1** = first Play Store release · **v1.1** = built straight aft
 - **Refs:** 4, 26, 28
 - **Sections:** world map with visited countries filled → count → "Add a country" (manual) → list.
 - **States:** empty = prompt to add · offline = cached view.
-- **Data:** SB `visited_countries` (from past trips + manual) · map provider or a bundled world shape file (open question 1).
+- **Data:** SB `visited_countries` (from past trips + manual) · map provider or a bundled world shape file (decided at the map stage).
 
 #### S40 Badges / levels · Later
 
@@ -523,7 +523,7 @@ Every screen above is assembled from these. All take values only from theme toke
 
 | Entity | Fields it needs (outline) | Source | Release |
 |---|---|---|---|
-| **profile** | user, display name, home currency, notification settings (theme also on device) | SB | v1 |
+| **profile** | user, display name, home currency (theme also on device; notification settings are added in v1.1) | SB | v1 |
 | **destination** (catalogue) | city, country, continent, **category tags** (new), description, best season, coordinates, photos with credits, typical daily cost **with source and date** (optional), featured / popular order | SB, public read-only | v1 |
 | **attraction** (catalogue) | destination, name, type, description, UNESCO flag, coordinates (**may be empty → no pin**) | SB, public read-only | v1 |
 | **trip** | owner, destination, origin (optional), start / end date (optional) + number of days, travellers, budget (minor units + typed currency), interests, planned budget per category, AI info (model, prompt version, generated at), cover photo, created / updated, version | SB | v1 |
@@ -552,28 +552,33 @@ Every screen above is assembled from these. All take values only from theme toke
 6. Activity **position** allows inserting between two stops without renumbering the day (safe for two editors).
 7. Screens keep room for an **avatar** on expense and activity rows, and edit controls ask "can this role edit?" (in v1 the answer is always yes for the owner).
 
-**Offline (#31, read-only in v1):** the device keeps a copy of trips, days, activities, expenses and packing items for trips the user has opened (scope: open question 14). Writes always need the network in v1.
+**Offline (#31, read-only in v1):** the device keeps a copy of trips, days, activities, expenses and packing items for trips the user has opened (scope: every trip opened, plus all upcoming trips). Writes always need the network in v1.
 
-## 5. Open questions for the owner
+**Notes for the schema and API stages**
 
-Each has a recommendation; nothing here is decided yet.
+- **A trip never exists without an owner:** the owner `member` row is created in the same transaction as the trip.
+- **The backend validates and saves generated plans (S18), not the app.** The app only reads and edits saved trips.
 
-1. **Map provider** (#10, #17, #22, #43). The Google Maps SDK on Android needs a key inside the app (restricted to our package), which conflicts with CLAUDE.md's "no keys in the app" rule as written. MapLibre with a tile provider is the alternative. *Rec:* compare cost, terms and the key rule before the map stage; allow a restricted Maps key as a named exception only if you approve it.
-2. **Flight prices** (#26): which source, and is there a free tier that fits? *Rec:* if no reliable source, hide the flight card rather than guess.
-3. **Photos** (#14): Pexels, Unsplash API or Wikimedia Commons, and their credit rules. *Rec:* one source via BE, credits always shown (S12).
-4. **"Popular" (#8) and "typical daily cost" (#15):** there's no real usage or price data at launch. *Rec:* label it "Popular picks" (owner-curated) until we have our own usage numbers; show a daily cost only with a named source and date, otherwise leave it out.
-5. **Category tags** (#6): the dataset has none. *Rec:* AI-drafted, owner-reviewed tags for the 110 cities.
-6. **Stay / Food suggestions** (#16, #25): the AI can invent hotels and restaurants. *Rec:* suggest areas, dish types and price bands with a booking-site search link, labelled "AI suggestion", not named businesses stated as fact.
-7. **Dataset ratings:** the source of the old `rating` field is unknown. *Rec:* don't show it; ratings come back with v1.1 community reviews.
-8. **Notifications** (#44): what does v1 actually send? *Rec:* hide the toggle until there's a real notification (v1.1 invites). Push needs Firebase Cloud Messaging, a new dependency.
-9. **Share link** (#29): a link needs a website or a deep link with a public share token. *Rec:* text + image in v1; links when the website exists.
-10. **Account deletion on the web:** Google Play also asks for a web way to request deletion (to be checked against the current policy). We have no website in v1. *Rec:* a simple hosted page that explains the in-app route and gives a contact; decide where to host it.
-11. **The "every table has user_id" rule:** shared trip rows (activity, expense, packing item) would use created_by + membership, and catalogue tables (destination, attraction, collection, story) have no user. *Rec:* update the rule to "every user-owned table…" when the schema stage starts.
-12. **Editorial review:** stories, collections, tags and review moderation are done by the owner in the Supabase dashboard (no admin screen in the app). *Rec:* yes for v1.
-13. **Travellers:** one count, or adults and children? *Rec:* one count in v1; children matter mostly for booking, which we don't do.
-14. **Offline scope** (#31): cache every trip opened, or only upcoming ones? *Rec:* every trip opened plus all upcoming trips.
-15. **Default expense currency:** the destination's local currency (needs a country → currency map) or the home currency? *Rec:* the destination's currency, with one tap to change.
-16. **Trip length limit:** what's the maximum number of days per plan (AI cost and quality)? *Rec:* 14 days in v1.
+## 5. Owner answers (2026-11-07)
+
+The owner answered every question. Questions 1, 2 and 3 are decided only as far as the approach; the final pick happens at the stage named in each answer.
+
+1. **Map provider** (#10, #17, #22, #43). Decided at the map stage, after checking current pricing and terms. Target: free, and no key in the app.
+2. **Flight prices** (#26). Hide the card when there is no real price. The source is picked in data research (Travelpayouts first).
+3. **Photos** (#14). The source is picked in data research. Credits are always shown (S12).
+4. **"Popular" (#8) and "typical daily cost" (#15).** "Popular picks", curated by the owner. A daily cost is shown only with a named source and date, otherwise not shown.
+5. **Category tags** (#6). AI-drafted, owner-reviewed.
+6. **Stay / Food suggestions** (#16, #25). Areas, dish types and price bands with a booking-site search link, labelled "AI suggestion". Never named businesses stated as fact.
+7. **Old dataset ratings.** Hidden. Ratings come back with v1.1 community reviews.
+8. **Notifications** (#44). No toggle in v1 (no Firebase Cloud Messaging).
+9. **Share link** (#29). Text + image in v1; links when the website exists.
+10. **Website and account deletion.** A tiny free static site on Cloudflare Pages hosts the privacy policy, the terms and the account-deletion page. It is needed before the Play Store: Google Play requires a privacy policy URL and a web way to request account deletion, both on this site.
+11. **The "every table has user_id" rule.** The rule becomes "every user-owned table has `user_id`". Shared trip rows (activity, expense, packing item) use `created_by` + membership. Catalogue tables (destination, attraction, collection, story) are public read-only. The CLAUDE.md change happens at the schema stage, with the owner's approval.
+12. **Editorial review.** Stories, collections, tags and review moderation are done by the owner in the Supabase dashboard for v1 (no admin screen in the app): yes.
+13. **Travellers.** One count.
+14. **Offline scope** (#31). Every trip opened, plus all upcoming trips.
+15. **Default expense currency.** The destination's currency, with one tap to change.
+16. **Trip length limit.** 14 days.
 
 ## 6. Feature coverage
 
@@ -599,6 +604,6 @@ Every feature in the inventory maps to at least one screen.
 
 ## 7. Next steps (not part of this document's approval)
 
-1. Owner answers the open questions (at least 1, 3, 6 and 11 before the related stages).
+1. Decide the items still pending: map provider (map stage), flight and photo sources (data research), the CLAUDE.md "user-owned table" rule change (schema stage, with owner approval), and set up the Cloudflare Pages site before the Play Store.
 2. Impeccable `init` → `PRODUCT.md`, then the theme step → `docs/DESIGN.md` (2–3 options to pick from).
 3. Schema as migration files, based on section 4, reviewed before anything is applied.
