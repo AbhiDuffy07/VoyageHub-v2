@@ -65,6 +65,8 @@ Use these when the job matches. Items marked (Stage 10) are installed then, proj
 
 **Workflow (Superpowers — global):** brainstorming and writing-plans before features; executing-plans or subagent-driven-development to build; test-driven-development for all logic; systematic-debugging for any bug; verification-before-completion before saying "done"; requesting-code-review before merging; using-git-worktrees and finishing-a-development-branch for branches.
 
+**Ponytail (plugin, trial):** write the least code that fully solves the task; risky logic still gets tests. If Ponytail and Superpowers' TDD disagree, TDD wins and you tell the owner.
+
 **Stack knowledge (ECC — selected, Stage 10):**
 - Mobile: typescript-patterns, react-performance, react-testing, accessibility, plus Vercel react-native-skills.
 - Backend: fastapi-patterns, python-patterns, python-testing, api-design, error-handling, cost-aware-llm-pipeline.
@@ -74,7 +76,7 @@ Use these when the job matches. Items marked (Stage 10) are installed then, proj
 - Security: ecc-security-review (global) for any auth, input, secrets, API or data code.
 - Note: ECC's react-native-patterns assumes Expo Router + TanStack. Don't use it; our stack is RN CLI + React Navigation + RTK Query.
 
-**Design (Stage 10):** Impeccable is THE design skill for app screens, critiques, polish and DESIGN.md. Emil Kowalski skills: animate-expo (React Native animation), break-ui (worst-case data), review-animations, emil-design-eng. Use taste-skill only for the website. All designs must follow `docs/DESIGN.md` once it exists.
+**Design (Stage 10):** Impeccable is THE design skill for app screens, critiques, polish and DESIGN.md. Emil Kowalski skills: animate-expo (React Native animation), break-ui (worst-case data), review-animations, emil-design-eng. Use taste-skill only for the website. All designs must follow `docs/DESIGN.md` once it exists. When writing or revising DESIGN.md, use 2–3 examples from awesome-design-md (pinned at `C:\Projects\AI_Travel_Pro\_claude-sources\designmd\design-md\<brand>\DESIGN.md`, e.g. airbnb, uber, oura) as format and quality references only. Never copy another brand's colours, fonts or logo.
 
 **Testing:** Jest/RNTL and pytest for code; Maestro for Android flows; Playwright MCP only for the website and web pages. Every Playwright call needs approval; check the URL.
 
