@@ -37,10 +37,10 @@ OPTIONS = {
             "err": "#B8182F", "onerr": "#FFFFFF", "errc": "#FFE1E4", "onerrc": "#7A0A1C",
             "ok": "#1B7347", "warn": "#8F5B00",
             "photo": "#C9CAC4", "photoInk": "#4A4D55", "map": "#E2E3DD",
-            "route": "#8E4208", "routeBg": "#FFFFFF", "pin": "#FFFFFF", "onpin": "#161A26",
+            "routeBg": "#FFFFFF", "pin": "#FFFFFF", "onpin": "#161A26",
             "scrim": "rgba(10,12,24,0.58)", "heroScrim": "rgba(10,12,24,0.70)",
             "ch": ["#2F62D6", "#E06A2C", "#1897B5", "#E0A100", "#12A27A"],
-            "day": ["#2454B3", "#8E4208", "#31983D", "#972767", "#A57710", "#068FA7", "#596103"],
+            "day": ["#2454B3", "#EF5D0D", "#0FA757", "#972767", "#A98904", "#068FA7", "#596103"],
         },
         "dark": {
             "bg": "#0E1120", "card": "#171B2B", "c1": "#1E2233", "c2": "#262B3D",
@@ -50,10 +50,10 @@ OPTIONS = {
             "err": "#FF8B9A", "onerr": "#4A0410", "errc": "#5C1020", "onerrc": "#FFD9DE",
             "ok": "#6CD39C", "warn": "#F2B54A",
             "photo": "#3A3D47", "photoInk": "#B4B7C2", "map": "#22263A",
-            "route": "#B25201", "routeBg": "#171B2B", "pin": "#171B2B", "onpin": "#ECEDF3",
+            "routeBg": "#171B2B", "pin": "#171B2B", "onpin": "#ECEDF3",
             "scrim": "rgba(6,8,16,0.62)", "heroScrim": "rgba(6,8,16,0.72)",
             "ch": ["#3F78E0", "#D4652B", "#1E9CBA", "#B8820A", "#189E73"],
-            "day": ["#3E6DC8", "#B25201", "#4EA954", "#AF467E", "#BD8708", "#0CA3BE", "#70790E"],
+            "day": ["#3E6DC8", "#EF5D0D", "#0FA757", "#AF467E", "#AD9002", "#0CA3BE", "#66700B"],
         },
     },
     "b": {
@@ -159,6 +159,10 @@ OPTIONS = {
         },
     },
 }
+
+# A's map route has no colour of its own: it is the shown day's dayLine colour (the sample shows day 2).
+for _mode in ("light", "dark"):
+    OPTIONS["a"][_mode]["route"] = OPTIONS["a"][_mode]["day"][1]
 
 # (foreground, background, minimum ratio, what it is). Shared by every option; extras per option below.
 PAIRS = [

@@ -1,6 +1,6 @@
 # VoyageHub theme options
 
-- **Date:** 2026-11-07 · **Status:** **Owner picked A · Boarding Pass** (2026-11-07). `docs/DESIGN.md` comes next, written from Option A below. B and C stay documented as the options not taken.
+- **Date:** 2026-11-07 · **Status:** **Owner picked A · Boarding Pass** (2026-11-07). [`docs/DESIGN.md`](../../DESIGN.md) is written from Option A and is now the design system; where this README and DESIGN.md differ, DESIGN.md wins. B and C stay documented as the options not taken.
 - **Inputs:** [`PRODUCT.md`](../../../PRODUCT.md), [`feature-inventory.md`](../feature-inventory.md) (style direction), [`screen-plan.md`](../screen-plan.md), 14 design references viewed (#2, 8, 9, 13, 16, 17, 19, 22, 24, 30, 31, 33, 35, 41) and 4 DESIGN.md examples (airbnb, wise, uber, oura), all used for ideas only.
 - **Preview:** `preview.html` in this folder, a local file that is **not committed** (it embeds fonts and photos). It now shows **Option A only**: S06 Home, S19 Trip detail (Plan tab) and S22 Budget tab, light and dark, with real Wikimedia Commons photos and sample content mixing Indian and international cities and two currencies.
 - **Rebuild:** see [`tools/README.md`](tools/README.md). Photo sources, authors and licences: [`tools/photos.json`](tools/photos.json) (the image files stay local).
@@ -71,7 +71,7 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
 | `onPhotoPlaceholder (app)` | Label on photo placeholder | `#4A4D55` | `#B4B7C2` |
 | `photoScrim (app)` | Gradient under text on photos | `rgba(10,12,24,0.58)` | `rgba(6,8,16,0.62)` |
 | `mapGround (app)` | Map placeholder ground | `#E2E3DD` | `#22263A` |
-| `mapRoute (app)` | Route line | `#8E4208` | `#B25201` |
+| `mapRoute (app)` | Route line | `#EF5D0D` | `#EF5D0D` |
 | `mapRouteCasing (app)` | What the route sits on | `#FFFFFF` | `#171B2B` |
 | `mapPin (app)` | Numbered stop pin | `#FFFFFF` | `#171B2B` |
 | `onMapPin (app)` | Number on pin | `#161A26` | `#ECEDF3` |
@@ -81,12 +81,12 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
 | `category.transport` | Chart + legend swatch | `#E0A100` | `#B8820A` |
 | `category.flights` | Chart + legend swatch | `#12A27A` | `#189E73` |
 | `dayLine.1` | Day 1 (and 8) route + rail | `#2454B3` | `#3E6DC8` |
-| `dayLine.2` | Day 2 (and 9) route + rail | `#8E4208` | `#B25201` |
-| `dayLine.3` | Day 3 (and 10) route + rail | `#31983D` | `#4EA954` |
+| `dayLine.2` | Day 2 (and 9) route + rail | `#EF5D0D` | `#EF5D0D` |
+| `dayLine.3` | Day 3 (and 10) route + rail | `#0FA757` | `#0FA757` |
 | `dayLine.4` | Day 4 (and 11) route + rail | `#972767` | `#AF467E` |
-| `dayLine.5` | Day 5 (and 12) route + rail | `#A57710` | `#BD8708` |
+| `dayLine.5` | Day 5 (and 12) route + rail | `#A98904` | `#AD9002` |
 | `dayLine.6` | Day 6 (and 13) route + rail | `#068FA7` | `#0CA3BE` |
-| `dayLine.7` | Day 7 (and 14) route + rail | `#596103` | `#70790E` |
+| `dayLine.7` | Day 7 (and 14) route + rail | `#596103` | `#66700B` |
 
 ### Type
 
@@ -136,7 +136,7 @@ UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. 
 | Label on photo placeholder | 5.12:1 | 5.41:1 | 4.5:1 | Pass |
 | White text on photo scrim (worst case: white photo) | 4.79:1 | 5.74:1 | 4.5:1 | Pass |
 | Input / control outline | 3.84:1 | 4.29:1 | 3.0:1 | Pass |
-| Map route on what it sits on (map, or the casing in B) | 7.16:1 | 3.34:1 | 3.0:1 | Pass |
+| Map route on what it sits on (map, or the casing in B) | 3.36:1 | 5.08:1 | 3.0:1 | Pass |
 | Number on map pin | 17.36:1 | 14.64:1 | 4.5:1 | Pass |
 | Link / text button on card | 8.08:1 | 8.47:1 | 4.5:1 | Pass |
 | Wordmark + greeting on Home hero scrim (worst case: white photo) | 7.43:1 | 8.41:1 | 4.5:1 | Pass |
@@ -149,12 +149,12 @@ UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. 
 | Category 'Transport' on card (labelled) | 2.27:1 | 5.08:1 | 3.0:1 | Pass |
 | Category 'Flights' on card (labelled) | 3.24:1 | 5.03:1 | 3.0:1 | Pass |
 | Day line 1 on card / route casing | 7.01:1 | 3.44:1 | 3.0:1 | Pass |
-| Day line 2 on card / route casing | 7.16:1 | 3.34:1 | 3.0:1 | Pass |
-| Day line 3 on card / route casing | 3.69:1 | 5.80:1 | 3.0:1 | Pass |
+| Day line 2 on card / route casing | 3.36:1 | 5.08:1 | 3.0:1 | Pass |
+| Day line 3 on card / route casing | 3.14:1 | 5.44:1 | 3.0:1 | Pass |
 | Day line 4 on card / route casing | 7.49:1 | 3.26:1 | 3.0:1 | Pass |
-| Day line 5 on card / route casing | 4.00:1 | 5.40:1 | 3.0:1 | Pass |
+| Day line 5 on card / route casing | 3.35:1 | 5.51:1 | 3.0:1 | Pass |
 | Day line 6 on card / route casing | 3.82:1 | 5.70:1 | 3.0:1 | Pass |
-| Day line 7 on card / route casing | 6.70:1 | 3.61:1 | 3.0:1 | Pass |
+| Day line 7 on card / route casing | 6.70:1 | 3.17:1 | 3.0:1 | Pass |
 
 ### Borrowed ideas (not copied)
 
@@ -427,6 +427,13 @@ Final preview round (borrowing specific strengths from B and C, A stays the base
 - **Home hero** text sits on a stronger `heroScrim` (7.4:1 for white text even over a white photo) with a soft text shadow.
 - **Photos:** Lisbon replaced (Praça do Comércio, cropped so no tram or advert shows), Istanbul replaced (bright Karaköy waterfront with Galata Tower), Kyoto added.
 
+Fixes made while writing DESIGN.md:
+
+- **Day 2 colour:** the old day 2 (`#8E4208`) read as brown on the map. It is now a clear orange (`#EF5D0D`, same in both modes); day 3's green, day 5's amber and dark day 7's olive were nudged so the set still passes. Besides the validator's neighbour checks (both modes, wrap included, colour-blind ΔE ≥ 8, 3:1 on the card), day 2 now stays at normal-vision ΔE ≥ 15 from **every** other day; in light mode every pair of days does.
+- **Map route** has no colour of its own any more: it is the shown day's dayLine colour.
+- **Dates** show the year only when it is not the current year ("12–15 Mar"). The preview's "today" is day 2 of the trip (13 Mar 2027), which is also why it shows a next stop.
+- **FAB clearance:** every scrolling screen with a FAB ends with bottom space of the FAB's inset + its height + 16 dp.
+
 ## How Home behaves (real app)
 
 - **Featured hero:** rotates from an **owner-curated set** of destinations (no usage data at launch); the preview shows Goa.
@@ -442,4 +449,4 @@ Trade-offs: A asks for the most discipline in the build (caps labels only in far
 
 ## Next step
 
-`docs/DESIGN.md` is written from Option A with these tokens; the logo step follows; then the shared components are built from DESIGN.md.
+The logo step, then the shared components, built from [`docs/DESIGN.md`](../../DESIGN.md).

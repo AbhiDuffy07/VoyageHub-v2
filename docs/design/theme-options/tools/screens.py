@@ -144,7 +144,7 @@ def trip() -> str:
   </div>
   <section class="trip-card">
     <div class="trip-head"><h1 class="t-headlineSmall">Lisbon, Portugal</h1><p class="t-bodySmall sub">From Mumbai</p></div>
-    {_facts([("Dates", "12–15 Mar 2027"), ("Days", "4"), ("Travellers", "2")])}
+    {_facts([("Dates", "12–15 Mar"), ("Days", "4"), ("Travellers", "2")])}
     <p class="offline t-labelMedium">{ic("circle-check")}Available offline</p>
   </section>
   {_tabs("Plan")}
@@ -156,7 +156,7 @@ def trip() -> str:
   <article class="flight card">
     <div class="band">{ic("plane")}<span class="t-labelLarge">Getting there</span></div>
     <div class="flight-main">
-      {_facts([("From", "Mumbai"), ("To", "Lisbon"), ("Fetched", "2 Mar 2027")])}
+      {_facts([("From", "Mumbai"), ("To", "Lisbon"), ("Fetched", "2 Mar")])}
     </div>
     <div class="perf"></div>
     <div class="flight-stub"><div><span class="flabel">Lowest fare</span><p><span class="fig t-titleLarge">₹48,200</span> <span class="t-bodySmall muted">per person</span></p></div>
@@ -223,7 +223,7 @@ def budget() -> str:
         exp_html += f'<h3 class="xday t-labelLarge">{day}</h3><ul class="xlist">{lis}</ul>'
     return f'''<div class="screen">
   <header class="appbar detail">{STATUS}<div class="detail-row"><button class="icon-btn" aria-label="Back">{ic("arrow-left")}</button>
-    <div><h1 class="t-titleMedium">Lisbon, Portugal</h1><p class="t-bodySmall muted">12–15 Mar 2027 · 2 travellers</p></div></div></header>
+    <div><h1 class="t-titleMedium">Lisbon, Portugal</h1><p class="t-bodySmall muted">12–15 Mar · 2 travellers</p></div></div></header>
   {_tabs("Budget")}
   <article class="sum card">
     <div class="band">{ic("wallet")}<span class="t-labelLarge">Trip budget · INR</span></div>
@@ -247,7 +247,7 @@ def budget() -> str:
     <div class="sec-head"><h2 class="t-titleMedium">Expenses</h2></div>
     <div class="seg" role="tablist"><button role="tab" aria-selected="true">By date</button><button role="tab" aria-selected="false">By category</button></div>
     {exp_html}
-    <p class="rate t-bodySmall muted">Converted at €1 = ₹90.80, rate from 12 Mar 2027</p>
+    <p class="rate t-bodySmall muted">Converted at €1 = ₹90.80, rate from 12 Mar</p>
     <a class="row-link" href="#">{ic("chart-column")}<span class="t-labelLarge">Spending insights</span>{ic("chevron-right")}</a>
   </section>
   <div class="end-space"></div>

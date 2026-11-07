@@ -158,7 +158,9 @@ BASE = r"""
 .sugg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .sugg-btn{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;padding:12px 2px;border:1px solid var(--line2);border-radius:var(--r-md);
   background:var(--card);color:var(--fg);font:var(--ts-labelMedium)}
-.end-space{height:104px}
+/* FAB clearance: a scrolling screen ends with the FAB's inset + height + 16dp, so the FAB never covers the last row */
+.screen{--fab-h:56px;--fab-inset:30px}
+.end-space{height:calc(var(--fab-inset) + var(--fab-h) + 16px)}
 .tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
 /* photo-first home: full-bleed hero, floating search, tall photo cards, photo story */
 .home-hero{position:relative;height:460px;color:#fff}
@@ -216,7 +218,7 @@ BASE = r"""
 .row-link{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:12px;padding:0 12px;background:var(--card);border-radius:var(--r-lg);
   border:var(--card-border);box-shadow:var(--e1);color:var(--fg);text-decoration:none}
 .row-link span{flex:1}
-.fab{position:sticky;bottom:30px;z-index:4;display:flex;align-items:center;gap:8px;width:max-content;height:56px;margin:-56px 16px 0 auto;padding:0 20px;
+.fab{position:sticky;bottom:var(--fab-inset);z-index:4;display:flex;align-items:center;gap:8px;width:max-content;height:var(--fab-h);margin:calc(var(--fab-h) * -1) 16px 0 auto;padding:0 20px;
   border:0;border-radius:var(--r-fab);background:var(--pri);color:var(--onpri);font:var(--ts-labelLarge);box-shadow:var(--e2)}
 """
 

@@ -206,7 +206,7 @@ def readme() -> tuple[str, int]:
     out, failures = [], 0
     out.append(f"""# VoyageHub theme options
 
-- **Date:** {date.today().isoformat()} · **Status:** **Owner picked A · Boarding Pass** (2026-11-07). `docs/DESIGN.md` comes next, written from Option A below. B and C stay documented as the options not taken.
+- **Date:** {date.today().isoformat()} · **Status:** **Owner picked A · Boarding Pass** (2026-11-07). [`docs/DESIGN.md`](../../DESIGN.md) is written from Option A and is now the design system; where this README and DESIGN.md differ, DESIGN.md wins. B and C stay documented as the options not taken.
 - **Inputs:** [`PRODUCT.md`](../../../PRODUCT.md), [`feature-inventory.md`](../feature-inventory.md) (style direction), [`screen-plan.md`](../screen-plan.md), 14 design references viewed (#2, 8, 9, 13, 16, 17, 19, 22, 24, 30, 31, 33, 35, 41) and 4 DESIGN.md examples (airbnb, wise, uber, oura), all used for ideas only.
 - **Preview:** `preview.html` in this folder, a local file that is **not committed** (it embeds fonts and photos). It now shows **Option A only**: S06 Home, S19 Trip detail (Plan tab) and S22 Budget tab, light and dark, with real Wikimedia Commons photos and sample content mixing Indian and international cities and two currencies.
 - **Rebuild:** see [`tools/README.md`](tools/README.md). Photo sources, authors and licences: [`tools/photos.json`](tools/photos.json) (the image files stay local).
@@ -285,6 +285,13 @@ Final preview round (borrowing specific strengths from B and C, A stays the base
 - **Home hero** text sits on a stronger `heroScrim` (7.4:1 for white text even over a white photo) with a soft text shadow.
 - **Photos:** Lisbon replaced (Praça do Comércio, cropped so no tram or advert shows), Istanbul replaced (bright Karaköy waterfront with Galata Tower), Kyoto added.
 
+Fixes made while writing DESIGN.md:
+
+- **Day 2 colour:** the old day 2 (`#8E4208`) read as brown on the map. It is now a clear orange (`#EF5D0D`, same in both modes); day 3's green, day 5's amber and dark day 7's olive were nudged so the set still passes. Besides the validator's neighbour checks (both modes, wrap included, colour-blind ΔE ≥ 8, 3:1 on the card), day 2 now stays at normal-vision ΔE ≥ 15 from **every** other day; in light mode every pair of days does.
+- **Map route** has no colour of its own any more: it is the shown day's dayLine colour.
+- **Dates** show the year only when it is not the current year ("12–15 Mar"). The preview's "today" is day 2 of the trip (13 Mar 2027), which is also why it shows a next stop.
+- **FAB clearance:** every scrolling screen with a FAB ends with bottom space of the FAB's inset + its height + 16 dp.
+
 ## How Home behaves (real app)
 
 - **Featured hero:** rotates from an **owner-curated set** of destinations (no usage data at launch); the preview shows Goa.
@@ -300,7 +307,7 @@ Trade-offs: A asks for the most discipline in the build (caps labels only in far
 
 ## Next step
 
-`docs/DESIGN.md` is written from Option A with these tokens; the logo step follows; then the shared components are built from DESIGN.md.
+The logo step, then the shared components, built from [`docs/DESIGN.md`](../../DESIGN.md).
 """)
     return "\n".join(out), failures
 
