@@ -6,7 +6,8 @@ TOKEN_MAP = {  # css var -> token key
     "pri": "pri", "onpri": "onpri", "pric": "pric", "onpric": "onpric", "fig": "fig", "head": "head",
     "onhead": "onhead", "onhead2": "onhead2", "err": "err", "onerr": "onerr", "errc": "errc", "onerrc": "onerrc",
     "ok": "ok", "warn": "warn", "photo": "photo", "photoInk": "photoInk", "map": "map", "route": "route",
-    "routeBg": "routeBg", "pin": "pin", "onpin": "onpin", "scrim": "scrim", "ink": "ink", "onink": "onink",
+    "routeBg": "routeBg", "pin": "pin", "onpin": "onpin", "scrim": "scrim", "heroScrim": "heroScrim",
+    "ink": "ink", "onink": "onink",
 }
 
 
@@ -26,6 +27,7 @@ def option_vars() -> str:
             t = opt[mode]
             decl = [f"--{css}:{t[k]}" for css, k in TOKEN_MAP.items() if k in t]
             decl += [f"--ch{i + 1}:{c}" for i, c in enumerate(t["ch"])]
+            decl += [f"--day{i + 1}:{c}" for i, c in enumerate(t.get("day", []))]
             decl.append(f"color-scheme:{mode}")
             out.append(f".o-{key}.m-{mode}{{{';'.join(decl)}}}")
     return "\n".join(out)
@@ -157,6 +159,7 @@ BASE = r"""
 .sugg-btn{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;padding:12px 2px;border:1px solid var(--line2);border-radius:var(--r-md);
   background:var(--card);color:var(--fg);font:var(--ts-labelMedium)}
 .end-space{height:104px}
+.tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
 /* photo-first home: full-bleed hero, floating search, tall photo cards, photo story */
 .home-hero{position:relative;height:460px;color:#fff}
 .home-hero>.ph{position:absolute;inset:0}
@@ -219,16 +222,43 @@ BASE = r"""
 
 OPTION_CSS = r"""
 /* A · Boarding Pass: ticket coupons, ruled fare boxes, perforated stubs, carbon-violet figures */
-.o-a{--r-search:var(--r-lg);--r-chip:var(--r-full);--r-day:var(--r-sm);--r-btn:var(--r-sm);--r-fab:var(--r-lg);--r-seg:var(--r-sm);--r-tag:var(--r-xs);
-  --r-plan:var(--r-md);--card-border:0;--e1:0 1px 2px rgba(10,12,24,.06),0 6px 16px rgba(10,12,24,.07);--e2:0 2px 4px rgba(10,12,24,.08),0 10px 24px rgba(10,12,24,.14);
+.o-a{--r-search:var(--r-full);--r-chip:var(--r-full);--r-day:var(--r-md);--r-btn:var(--r-full);--r-fab:var(--r-full);--r-seg:var(--r-full);--r-tag:var(--r-full);
+  --r-plan:var(--r-full);--card-border:0;--e1:0 1px 2px rgba(10,12,24,.06),0 6px 16px rgba(10,12,24,.07);--e2:0 2px 4px rgba(10,12,24,.08),0 10px 24px rgba(10,12,24,.14);
   --navbg:var(--card);--nav-border:0;
   --ind:var(--pric);--onind:var(--onpric);--link:var(--pri);--tabOn:var(--pri);--tabInd:var(--pri);--progress:var(--pri);--rail:var(--line);
   --segOn:var(--head);--onSegOn:var(--onhead);--focus:var(--pri)}
 .o-a.m-dark{--e1:none;--e2:0 10px 24px rgba(0,0,0,.4)}
 /* lighter outside the tickets: tonal chips, borderless soft cards */
 .o-a .chip{border-color:transparent;background:var(--c2)}
+.o-a .chip.is-on{background:var(--pri);color:var(--onpri)}
 .o-a .day{border-color:transparent;background:var(--card);box-shadow:var(--e1)}
-.o-a .map{border:0;box-shadow:var(--e1)}
+.o-a .map{border:0;border-radius:var(--r-lg);box-shadow:var(--e1)}
+.o-a .dcard,.o-a .coll{border-radius:var(--r-lg)}
+.o-a .cats{gap:var(--rowGap)}
+.o-a .xrow{padding:var(--rowGap) var(--cardPad)}
+/* hero text over busy photos: stronger scrim + a soft shadow (wordmark, greeting) */
+.o-a .hero-top{background:linear-gradient(var(--heroScrim) 0,var(--heroScrim) 70%,transparent);text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.o-a .wordmark{font-weight:800}
+/* per-day route colour (from B): casing + day line, station-ring stops with the number always shown */
+.o-a .m-casing{display:block} .o-a .m-route{stroke-width:5}
+.o-a .m-pin circle{stroke:var(--route);stroke-width:4}
+.o-a .tl-item::before{left:16px;width:4px;background:var(--day)}
+.o-a .tl-item:has(+ .is-nopin)::before{background:repeating-linear-gradient(var(--day) 0 5px,transparent 5px 10px)}
+.o-a .stop{background:var(--card);color:var(--fg);box-shadow:inset 0 0 0 4px var(--day)}
+.o-a .stop.stop-nopin{box-shadow:none}
+/* next stop (from C): filled violet marker + tinted row + tag */
+.o-a .is-next .stop{width:32px;height:32px;background:var(--pri);color:var(--onpri);box-shadow:0 0 0 4px var(--card),0 0 0 6px var(--day)}
+.o-a .is-next .tl-body{margin:-6px 0 0 -6px;padding:8px 10px 10px;border-radius:var(--r-md);background:var(--pric)}
+.o-a .is-next .tag{background:var(--card)}
+.o-a .is-next .muted,.o-a .is-next .cost{color:var(--onpric)}
+.o-a .tag-next{background:var(--pri)!important;color:var(--onpri)}
+/* day tabs: small caps DAY + big numeral (from C) + day colour dot */
+.o-a .day{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:6px;row-gap:0;min-width:72px;padding:8px 12px}
+.o-a .day-dot{display:block;width:10px;height:10px;border-radius:50%;background:var(--day);box-shadow:0 0 0 2px var(--card)}
+.o-a .day-k{font:var(--ts-labelSmall);letter-spacing:var(--tr-labelSmall);font-stretch:90%;text-transform:uppercase;color:var(--fg2)}
+.o-a .day-num{grid-column:1/-1;font-variant-numeric:tabular-nums}
+.o-a .day-d{grid-column:1/-1}
+.o-a .day.is-on .day-k{color:var(--onhead2)}
 .o-a .sugg-btn{border:0;box-shadow:var(--e1)}
 .o-a .xrow+.xrow{border-top:0}
 .o-a .tabbar{box-shadow:0 -1px 0 var(--line2)}
@@ -237,7 +267,8 @@ OPTION_CSS = r"""
 .o-a .wordmark{font-stretch:88%;letter-spacing:-0.01em}
 .o-a .band{display:flex;align-items:center;gap:8px;padding:10px var(--cardPad);background:var(--head);color:var(--onhead)}
 .o-a .band .ic{width:18px;height:18px;color:var(--onhead2)}
-.o-a .flight{padding:0;overflow:hidden;--perf-inset:0px}
+.o-a .flight{padding:0;overflow:hidden;border-radius:var(--r-ticket);--perf-inset:0px}
+.o-a .sum{border-radius:var(--r-ticket)}
 .o-a .flight-main{display:block}
 .o-a .flight .facts{margin:0;border-top:0}
 .o-a .flight .perf{margin:0}
@@ -248,12 +279,11 @@ OPTION_CSS = r"""
 .o-a .fact{flex:1;flex-direction:column;gap:2px;padding:8px 10px}
 .o-a .fact+.fact{border-left:1px solid var(--line2)}
 .o-a .fval{font:var(--ts-titleSmall);font-variant-numeric:tabular-nums;color:var(--fig)}
-.o-a .trip-card{position:relative;margin:-44px var(--gutter) 0;padding:0;overflow:hidden;background:var(--card);border-radius:var(--r-lg);box-shadow:var(--e2)}
+.o-a .trip-card{position:relative;margin:-44px var(--gutter) 0;padding:0;overflow:hidden;background:var(--card);border-radius:var(--r-ticket);box-shadow:var(--e2)}
 .o-a .trip-head{padding:12px var(--cardPad);background:var(--head);color:var(--onhead)}
 .o-a .trip-head .sub{color:var(--onhead2)}
 .o-a .trip-card .facts{margin:0;border-top:0}
 .o-a .offline{margin:0;padding:8px var(--cardPad)}
-.o-a .day-n{font:var(--ts-labelMedium);font-stretch:90%;letter-spacing:.06em;text-transform:uppercase}
 .o-a .day.is-on{background:var(--head);color:var(--onhead)} .o-a .day.is-on .day-d{color:var(--onhead2)}
 .o-a .over{display:inline-flex;padding:4px 10px;border:1.5px solid var(--err);border-radius:var(--r-xs)}
 .o-a .sum-facts{margin:0 0 0;padding:0}

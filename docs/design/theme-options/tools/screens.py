@@ -34,26 +34,33 @@ STATUS = '<div class="sb"><span>9:41</span><span class="sb-icons"><i></i><i></i>
 
 
 def home() -> str:
-    chips = "".join(f'<button class="chip">{c}</button>' for c in ["Beaches", "Mountains", "Cities", "Islands", "Food trips"])
-    picks = [("jaipur", "Jaipur", "India", "Oct–Mar"), ("hanoi", "Hanoi", "Vietnam", "Oct–Apr"),
-             ("goa", "Goa", "India", "Nov–Feb"), ("istanbul", "Istanbul", "Türkiye", "Apr–Jun")]
+    # Home rules (see README): featured hero rotates from an owner-curated set; the selected chip filters the rows;
+    # no destination repeats on one screen (hero Goa, Cities row, story Hanoi; Lisbon is only the trip cover).
+    selected = "Cities"
+    chips = "".join(f'<button class="chip{" is-on" if c == selected else ""}" aria-pressed="{str(c == selected).lower()}">{c}</button>'
+                    for c in ["Cities", "Beaches", "Mountains", "Islands", "Food trips"])
+    picks = [("jaipur", "Jaipur", "India", "Oct–Mar"), ("istanbul", "Istanbul", "Türkiye", "Apr–Jun"),
+             ("kyoto", "Kyoto", "Japan", "Mar–May, Oct–Nov")]
+    on_screen = ["goa"] + [p[0] for p in picks] + ["story-hanoi"]
+    places = [pid.removeprefix("story-") for pid in on_screen]
+    assert len(places) == len(set(places)), "a destination repeats on Home"
     cards = "".join(
         f'''<article class="dcard">{photo(pid)}
         <button class="icon-btn on-photo heart" aria-label="Save {city}">{ic("heart")}</button>
         <div class="dcard-text"><h3 class="t-titleMedium">{city}</h3><p class="t-bodySmall">{country} · Best {best}</p></div></article>'''
         for pid, city, country, best in picks)
     return f'''<div class="screen">
-  <header class="home-hero">{photo("lisbon")}
+  <header class="home-hero">{photo("goa")}
     <div class="hero-top">{STATUS}<div class="appbar"><span class="wordmark">VoyageHub</span></div>
       <h1 class="t-titleLarge greet">Good evening, Priya</h1></div>
-    <button class="icon-btn on-photo heart hero-heart" aria-label="Save Lisbon">{ic("heart")}</button>
+    <button class="icon-btn on-photo heart hero-heart" aria-label="Save Goa">{ic("heart")}</button>
     <div class="hero-text"><span class="tag tag-photo">Featured</span>
-      <h2 class="t-displaySmall">Lisbon</h2><p class="t-bodyMedium">Portugal · Best Mar–Oct</p></div>
+      <h2 class="t-displaySmall">Goa</h2><p class="t-bodyMedium">India · Best Nov–Feb</p></div>
   </header>
   <label class="search search-float">{ic("search")}<span>Search cities and countries</span></label>
-  <div class="chips" role="list">{chips}</div>
+  <div class="chips" role="group" aria-label="Category">{chips}</div>
   <section class="sec">
-    <div class="sec-head"><h2 class="t-titleMedium">Popular picks</h2><a class="link t-labelLarge" href="#">See all</a></div>
+    <div class="sec-head"><h2 class="t-titleMedium">Popular cities</h2><a class="link t-labelLarge" href="#">See all</a></div>
     <div class="carousel">{cards}</div>
   </section>
   <section class="sec">
@@ -106,8 +113,10 @@ MAP = '''<div class="map"><svg viewBox="0 0 328 168" role="img" aria-label="Map 
 def trip() -> str:
     days = [("1", "Fri 12"), ("2", "Sat 13"), ("3", "Sun 14"), ("4", "Mon 15")]
     day_btns = "".join(
-        f'<button class="day{" is-on" if n == "2" else ""}" role="tab" aria-selected="{str(n == "2").lower()}" style="--day:var(--ch{n})">'
-        f'<span class="day-dot"></span><span class="day-n">Day {n}</span><span class="day-d">{d}</span></button>' for n, d in days)
+        f'<button class="day{" is-on" if n == "2" else ""}" role="tab" aria-selected="{str(n == "2").lower()}" '
+        f'aria-label="Day {n}, {d}" style="--day:var(--day{(int(n) - 1) % 7 + 1})">'  # days 8-14 reuse the 7 colours; the number tells them apart
+        f'<span class="day-dot"></span><span class="day-k">Day</span><span class="day-num t-headlineSmall">{n}</span>'
+        f'<span class="day-d">{d}</span></button>' for n, d in days)
     stops = [
         ("1", "09:30", "Belém Tower", "landmark", "Sight · about 1.5 h", "€24.00", True, True),
         ("2", "12:30", "Lunch in Alfama: grilled sardines", "utensils", "Food · about 1 h", "€30.00", True, True),
@@ -120,9 +129,11 @@ def trip() -> str:
         mark = (f'<span class="stop">{n}</span><span class="stop-tile" data-n="{n}">{ic(icon)}</span>' if pin else
                 f'<span class="stop stop-nopin">{ic("map-pin-off")}</span><span class="stop-tile stop-nopin">{ic(icon)}</span>')
         cost_html = f'<p class="cost t-bodySmall">Estimated <span class="fig t-labelLarge">{cost}</span></p>' if cost else ""
-        cls = "tl-item" + (" is-next" if i == 0 else "") + ("" if pin else " is-nopin")
+        is_next = i == 0  # in the app: only on today's plan during the trip
+        cls = "tl-item" + (" is-next" if is_next else "") + ("" if pin else " is-nopin")
+        nxt = '<span class="tag tag-next">Next stop</span>' if is_next else ""
         items += f'''<li class="{cls}"><div class="tl-mark">{mark}</div><div class="tl-body">
-          <div class="tl-top"><span class="time t-labelLarge">{t}</span>{tag}</div>
+          <div class="tl-top"><span class="time t-labelLarge">{t}</span><span class="tags">{nxt}{tag}</span></div>
           <h3 class="t-titleSmall">{title}</h3><p class="t-bodySmall muted meta">{ic(icon, "meta-ic")}{meta}</p>{cost_html}</div></li>'''
     sugg = "".join(f'<button class="sugg-btn">{ic(i)}<span>{n}</span></button>' for i, n in
                    [("bed-double", "Stay"), ("utensils", "Food"), ("ticket", "Activities"), ("tram-front", "Transport")])
@@ -141,7 +152,7 @@ def trip() -> str:
   {MAP}
   <p class="note t-bodySmall">{ic("map-pin-off")}1 stop has no location yet</p>
   <h2 class="sr-only">Day 2 plan, Saturday 13 March</h2>
-  <ol class="tl" style="--day:var(--ch2)">{items}</ol>
+  <ol class="tl" style="--day:var(--day2)">{items}</ol>
   <article class="flight card">
     <div class="band">{ic("plane")}<span class="t-labelLarge">Getting there</span></div>
     <div class="flight-main">
@@ -218,7 +229,7 @@ def budget() -> str:
     <div class="band">{ic("wallet")}<span class="t-labelLarge">Trip budget · INR</span></div>
     <div class="sum-main">
       <p class="t-labelLarge muted sum-label">Spent so far</p>
-      <p class="spent"><span class="fig t-displaySmall">{inr(spent_total)}</span></p>
+      <p class="spent"><span class="fig t-displayMedium">{inr(spent_total)}</span></p>
       <p class="t-bodyMedium muted">of <span class="fig">{inr(planned_total)}</span> for 2 people, 4 days</p>
       <div class="progress" role="img" aria-label="Spent 105% of the trip budget"><span class="p-in" style="width:{tick:.1f}%"></span><span class="p-over" style="width:{100 - tick:.1f}%"></span><span class="p-tick" style="left:{tick:.1f}%"></span></div>
       <p class="over t-labelLarge">{ic("circle-exclamation-point")}Over budget by {inr(spent_total - planned_total)}</p>
@@ -246,7 +257,7 @@ def budget() -> str:
 
 # (label, render, photo ids used, for the frame's credit line)
 SCREENS = [
-    ("S06 Home", home, ["lisbon", "jaipur", "hanoi", "goa", "istanbul", "snow-sun", "foodie", "story-hanoi"]),
+    ("S06 Home", home, ["goa", "jaipur", "istanbul", "kyoto", "snow-sun", "foodie", "story-hanoi"]),
     ("S19 Trip detail · Plan tab", trip, ["lisbon"]),
     ("S22 Budget tab", budget, []),
 ]

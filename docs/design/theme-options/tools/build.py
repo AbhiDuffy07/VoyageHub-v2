@@ -20,7 +20,8 @@ OUT_DIR = HERE.parent
 FONTS = OUT_DIR / "assets" / "fonts"
 PHOTO_DIR = OUT_DIR / "assets" / "photos"
 PREVIEW = ["a"]  # the owner picked A on 2026-11-07; B and C stay documented in the README
-PHOTO_POS = {"hanoi": "center 35%", "story-hanoi": "center 40%", "lisbon": "62% center"}
+# Lisbon: anchored right so the tram at the far left edge is cropped out (owner request); framing stays on arch + statue.
+PHOTO_POS = {"story-hanoi": "center 40%", "lisbon": "100% center", "kyoto": "72% center", "istanbul": "40% center"}
 
 ROLE_NAMES = [  # (css var / token key, M3 or app role name, what it is for)
     ("bg", "surface", "Screen background"),
@@ -246,6 +247,8 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
                 out.append(f"| `{role}` | {use} | `{opt['light'][k]}` | `{opt['dark'][k]}` |")
         for i, name in enumerate(CHART_LABELS):
             out.append(f"| `category.{name.lower()}` | Chart + {'day line ' + str(i + 1) if key == 'b' else 'legend swatch'} | `{opt['light']['ch'][i]}` | `{opt['dark']['ch'][i]}` |")
+        for i, (lc, dc) in enumerate(zip(opt["light"].get("day", []), opt["dark"].get("day", []))):
+            out.append(f"| `dayLine.{i + 1}` | Day {i + 1} (and {i + 8}) route + rail | `{lc}` | `{dc}` |")
         out.append(f"\n### Type\n\nUI: **{ui}** · Story headings only: **{serif}** · both SIL OFL 1.1. {opt['type_notes']}\n")
         out.append("| Material 3 role | Size / line (sp) | Weight | Tracking |\n|---|---|---|---|")
         for role, (w, s, lh, tr) in opt["type"].items():
@@ -273,6 +276,21 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
 - **Activities chart colour** moved from violet to cyan, away from the violet primary. The new order (blue, orange, cyan, yellow, green) passed the dataviz validator in both modes.
 - **labelSmall raised from 11 to 12 sp** (condensed caps at 11 sp were too tight, and "Planned per person per day" wrapped).
 - No ratings, discount badges or booking buttons. "Check flights" stays, because it is the screen plan's link-out (#26).
+
+Final preview round (borrowing specific strengths from B and C, A stays the base):
+
+- **From B:** softer shapes outside the tickets (pill chips, buttons, search and FAB; 20 dp cards; tickets keep a crisper 10 dp), airy spacing (16 dp card padding, 12 dp row gaps), and a **per-day route colour** on the map and the timeline rail from a separate `dayLine` set of 7 colours. The set passed the dataviz validator in light and dark with the wrap pair included (day 7 next to day 8 = colour 1), and every colour reaches 3:1 on the card, because route lines carry no label. No violet (primary) and no red (error). Days 8–14 reuse colours 1–7; the **day number is always shown**, on the day tab and on each stop.
+- **From C:** a clear **next stop** (filled violet marker, tinted row, "Next stop" tag) and bigger key numbers (spent total 44 sp / 750, day numerals 22 sp / 700).
+- **Stops and pins** are station rings (white disc, day-colour ring, dark number), so the number stays readable on every day colour.
+- **Home hero** text sits on a stronger `heroScrim` (7.4:1 for white text even over a white photo) with a soft text shadow.
+- **Photos:** Lisbon replaced (Praça do Comércio, cropped so no tram or advert shows), Istanbul replaced (bright Karaköy waterfront with Galata Tower), Kyoto added.
+
+## How Home behaves (real app)
+
+- **Featured hero:** rotates from an **owner-curated set** of destinations (no usage data at launch); the preview shows Goa.
+- **Category chips:** one chip is selected; tapping a chip **changes the rows below it** (the preview shows "Cities" selected, so the row is Popular cities).
+- **No repeats:** **no destination appears twice on one screen**. On Home the hero, the rows, the collections and the stories never show the same place (the preview: Goa hero; Jaipur, Istanbul, Kyoto; Snow & Sun and Foodie Paradise; a Hanoi story).
+- **Next stop** on the trip timeline appears only on **today's plan during the trip**; before or after the trip no stop is highlighted.
 
 ### Why A (the original recommendation)
 

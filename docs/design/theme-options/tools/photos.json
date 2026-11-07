@@ -2,12 +2,12 @@
  {
   "id": "lisbon",
   "subject": "Lisbon",
-  "file": "Lissabon - Alfama - Largo de Santa Luzia - Streetcar - 2.jpg",
-  "page": "https://commons.wikimedia.org/wiki/File:Lissabon_-_Alfama_-_Largo_de_Santa_Luzia_-_Streetcar_-_2.jpg",
-  "author": "Ingo Mehling",
+  "file": "Lisbon Praça do Comércio BW 2018-10-08 17-42-58.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lisbon_Pra%C3%A7a_do_Com%C3%A9rcio_BW_2018-10-08_17-42-58.jpg",
+  "author": "Berthold Werner",
   "license": "CC BY-SA 4.0",
   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
-  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Lissabon_-_Alfama_-_Largo_de_Santa_Luzia_-_Streetcar_-_2.jpg/960px-Lissabon_-_Alfama_-_Largo_de_Santa_Luzia_-_Streetcar_-_2.jpg"
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Lisbon_Pra%C3%A7a_do_Com%C3%A9rcio_BW_2018-10-08_17-42-58.jpg/960px-Lisbon_Pra%C3%A7a_do_Com%C3%A9rcio_BW_2018-10-08_17-42-58.jpg"
  },
  {
   "id": "jaipur",
@@ -18,16 +18,6 @@
   "license": "CC BY-SA 4.0",
   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Wind_Palace-Jaipur-India0002.JPG/960px-Wind_Palace-Jaipur-India0002.JPG"
- },
- {
-  "id": "hanoi",
-  "subject": "Hanoi",
-  "file": "Hanoi Vietnam Shrine-at-Hoàn-Kiếm-Lake-01.jpg",
-  "page": "https://commons.wikimedia.org/wiki/File:Hanoi_Vietnam_Shrine-at-Ho%C3%A0n-Ki%E1%BA%BFm-Lake-01.jpg",
-  "author": "CEphoto, Uwe Aranas",
-  "license": "CC BY-SA 3.0",
-  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
-  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Hanoi_Vietnam_Shrine-at-Ho%C3%A0n-Ki%E1%BA%BFm-Lake-01.jpg/960px-Hanoi_Vietnam_Shrine-at-Ho%C3%A0n-Ki%E1%BA%BFm-Lake-01.jpg"
  },
  {
   "id": "goa",
@@ -42,12 +32,22 @@
  {
   "id": "istanbul",
   "subject": "Istanbul",
-  "file": "Istanbul Bosphorus Dolmabahce Mosque IMG 7575 1800.jpg",
-  "page": "https://commons.wikimedia.org/wiki/File:Istanbul_Bosphorus_Dolmabahce_Mosque_IMG_7575_1800.jpg",
-  "author": "Alexxx1979",
+  "file": "Karaköy Mars 2013.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Karak%C3%B6y_Mars_2013.jpg",
+  "author": "Arild Vågen",
   "license": "CC BY-SA 3.0",
   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
-  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Istanbul_Bosphorus_Dolmabahce_Mosque_IMG_7575_1800.jpg/960px-Istanbul_Bosphorus_Dolmabahce_Mosque_IMG_7575_1800.jpg"
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Karak%C3%B6y_Mars_2013.jpg/960px-Karak%C3%B6y_Mars_2013.jpg"
+ },
+ {
+  "id": "kyoto",
+  "subject": "Kyoto",
+  "file": "Kiyomizu-dera, Kyoto, November 2016 -01.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Kiyomizu-dera,_Kyoto,_November_2016_-01.jpg",
+  "author": "Martin Falbisoner",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Kiyomizu-dera%2C_Kyoto%2C_November_2016_-01.jpg/960px-Kiyomizu-dera%2C_Kyoto%2C_November_2016_-01.jpg"
  },
  {
   "id": "snow-sun",

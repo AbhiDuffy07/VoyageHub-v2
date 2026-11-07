@@ -39,7 +39,7 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
 
 **Mood:** A trip kept like a wallet of tickets: crisp coupon stock, ruled fare boxes, every rupee printed where you can check it.
 
-**Signature move:** Perforated coupons, used in three places only: trip header, flight card and budget summary (navy head band, ruled fare boxes, a perforated tear line before the money stub, a stamped over-budget state). Everything else is photo-first: full-bleed heroes, tall photo cards with text on a scrim, soft borderless cards.
+**Signature move:** Perforated coupons, used in three places only: trip header, flight card and budget summary (navy head band, ruled fare boxes, a perforated tear line before the money stub, a stamped over-budget state; tickets keep a crisper 10 dp radius). Everything else is photo-first and soft (from B): full-bleed heroes, tall photo cards with text on a scrim, borderless 20 dp cards, pill chips and buttons, a per-day route colour (dayLine) with the day number always shown, and a highlighted next stop (from C).
 
 ### Colour tokens
 
@@ -71,24 +71,32 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
 | `onPhotoPlaceholder (app)` | Label on photo placeholder | `#4A4D55` | `#B4B7C2` |
 | `photoScrim (app)` | Gradient under text on photos | `rgba(10,12,24,0.58)` | `rgba(6,8,16,0.62)` |
 | `mapGround (app)` | Map placeholder ground | `#E2E3DD` | `#22263A` |
-| `mapRoute (app)` | Route line | `#4B33C7` | `#B9ACFF` |
-| `mapRouteCasing (app)` | What the route sits on | `#E2E3DD` | `#22263A` |
-| `mapPin (app)` | Numbered stop pin | `#4B33C7` | `#B9ACFF` |
-| `onMapPin (app)` | Number on pin | `#FFFFFF` | `#23137A` |
+| `mapRoute (app)` | Route line | `#8E4208` | `#B25201` |
+| `mapRouteCasing (app)` | What the route sits on | `#FFFFFF` | `#171B2B` |
+| `mapPin (app)` | Numbered stop pin | `#FFFFFF` | `#171B2B` |
+| `onMapPin (app)` | Number on pin | `#161A26` | `#ECEDF3` |
 | `category.stay` | Chart + legend swatch | `#2F62D6` | `#3F78E0` |
 | `category.food` | Chart + legend swatch | `#E06A2C` | `#D4652B` |
 | `category.activities` | Chart + legend swatch | `#1897B5` | `#1E9CBA` |
 | `category.transport` | Chart + legend swatch | `#E0A100` | `#B8820A` |
 | `category.flights` | Chart + legend swatch | `#12A27A` | `#189E73` |
+| `dayLine.1` | Day 1 (and 8) route + rail | `#2454B3` | `#3E6DC8` |
+| `dayLine.2` | Day 2 (and 9) route + rail | `#8E4208` | `#B25201` |
+| `dayLine.3` | Day 3 (and 10) route + rail | `#31983D` | `#4EA954` |
+| `dayLine.4` | Day 4 (and 11) route + rail | `#972767` | `#AF467E` |
+| `dayLine.5` | Day 5 (and 12) route + rail | `#A57710` | `#BD8708` |
+| `dayLine.6` | Day 6 (and 13) route + rail | `#068FA7` | `#0CA3BE` |
+| `dayLine.7` | Day 7 (and 14) route + rail | `#596103` | `#70790E` |
 
 ### Type
 
-UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. labelSmall is 12 sp (not Material's 11): Archivo at 90% width in caps with 0.07em tracking, used only for fare-box labels (DATES, LOWEST FARE) and day tabs, never above a heading. All money uses tabular figures.
+UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. labelSmall is 12 sp (not Material's 11): Archivo at 90% width in caps with 0.07em tracking, used only for fare-box labels (DATES, LOWEST FARE) and day tabs, never above a heading. Key numbers are big for outdoor legibility (from C): the spent total uses displayMedium 44 sp / 750, day numerals use headlineSmall 22 sp / 700. All money uses tabular figures.
 
 | Material 3 role | Size / line (sp) | Weight | Tracking |
 |---|---|---|---|
+| displayMedium | 44 / 48 | 750 | -0.020 em |
 | displaySmall | 34 / 40 | 650 | -0.010 em |
-| headlineSmall | 22 / 28 | 650 | -0.005 em |
+| headlineSmall | 22 / 28 | 700 | -0.005 em |
 | titleLarge | 20 / 26 | 600 | +0.000 em |
 | titleMedium | 16 / 22 | 600 | +0.000 em |
 | titleSmall | 14 / 20 | 600 | +0.000 em |
@@ -102,8 +110,8 @@ UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. 
 
 ### Shape, density, elevation
 
-- **Radius (dp):** xs 2 · sm 4 · md 6 · lg 10 · xl 16 · full (pill)
-- **Density:** gutter 16 · card padding 12 · row gap 8 dp
+- **Radius (dp):** xs 2 · sm 6 · md 12 · lg 20 · xl 28 · full (pill)
+- **Density:** gutter 16 · card padding 16 · row gap 12 dp
 - **Elevation:** Photo-first and light: cards have no border; light level 1 = 0 1px 2px + 0 6px 16px at 6–7% ink, level 2 (tickets over photos, sheets, FAB) = 0 2px 4px + 0 10px 24px at 8–14% ink. Dark: tonal surfaces, shadow only on level 2.
 
 ### Contrast (WCAG 2.2 AA)
@@ -128,14 +136,25 @@ UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. 
 | Label on photo placeholder | 5.12:1 | 5.41:1 | 4.5:1 | Pass |
 | White text on photo scrim (worst case: white photo) | 4.79:1 | 5.74:1 | 4.5:1 | Pass |
 | Input / control outline | 3.84:1 | 4.29:1 | 3.0:1 | Pass |
-| Map route on what it sits on (map, or the casing in B) | 6.26:1 | 7.40:1 | 3.0:1 | Pass |
-| Number on map pin | 8.08:1 | 7.20:1 | 4.5:1 | Pass |
+| Map route on what it sits on (map, or the casing in B) | 7.16:1 | 3.34:1 | 3.0:1 | Pass |
+| Number on map pin | 17.36:1 | 14.64:1 | 4.5:1 | Pass |
 | Link / text button on card | 8.08:1 | 8.47:1 | 4.5:1 | Pass |
+| Wordmark + greeting on Home hero scrim (worst case: white photo) | 7.43:1 | 8.41:1 | 4.5:1 | Pass |
+| Text in the next-stop highlight | 13.70:1 | 9.79:1 | 4.5:1 | Pass |
+| Secondary text in the next-stop highlight | 5.52:1 | 5.01:1 | 4.5:1 | Pass |
+| Next-stop marker number | 8.08:1 | 7.20:1 | 4.5:1 | Pass |
 | Category 'Stay' on card (labelled) | 5.47:1 | 4.05:1 | 3.0:1 | Pass |
 | Category 'Food' on card (labelled) | 3.35:1 | 4.64:1 | 3.0:1 | Pass |
 | Category 'Activities' on card (labelled) | 3.42:1 | 5.31:1 | 3.0:1 | Pass |
 | Category 'Transport' on card (labelled) | 2.27:1 | 5.08:1 | 3.0:1 | Pass |
 | Category 'Flights' on card (labelled) | 3.24:1 | 5.03:1 | 3.0:1 | Pass |
+| Day line 1 on card / route casing | 7.01:1 | 3.44:1 | 3.0:1 | Pass |
+| Day line 2 on card / route casing | 7.16:1 | 3.34:1 | 3.0:1 | Pass |
+| Day line 3 on card / route casing | 3.69:1 | 5.80:1 | 3.0:1 | Pass |
+| Day line 4 on card / route casing | 7.49:1 | 3.26:1 | 3.0:1 | Pass |
+| Day line 5 on card / route casing | 4.00:1 | 5.40:1 | 3.0:1 | Pass |
+| Day line 6 on card / route casing | 3.82:1 | 5.70:1 | 3.0:1 | Pass |
+| Day line 7 on card / route casing | 6.70:1 | 3.61:1 | 3.0:1 | Pass |
 
 ### Borrowed ideas (not copied)
 
@@ -399,6 +418,21 @@ UI: **Atkinson Hyperlegible Next** · Story headings only: **Spectral** · both 
 - **Activities chart colour** moved from violet to cyan, away from the violet primary. The new order (blue, orange, cyan, yellow, green) passed the dataviz validator in both modes.
 - **labelSmall raised from 11 to 12 sp** (condensed caps at 11 sp were too tight, and "Planned per person per day" wrapped).
 - No ratings, discount badges or booking buttons. "Check flights" stays, because it is the screen plan's link-out (#26).
+
+Final preview round (borrowing specific strengths from B and C, A stays the base):
+
+- **From B:** softer shapes outside the tickets (pill chips, buttons, search and FAB; 20 dp cards; tickets keep a crisper 10 dp), airy spacing (16 dp card padding, 12 dp row gaps), and a **per-day route colour** on the map and the timeline rail from a separate `dayLine` set of 7 colours. The set passed the dataviz validator in light and dark with the wrap pair included (day 7 next to day 8 = colour 1), and every colour reaches 3:1 on the card, because route lines carry no label. No violet (primary) and no red (error). Days 8–14 reuse colours 1–7; the **day number is always shown**, on the day tab and on each stop.
+- **From C:** a clear **next stop** (filled violet marker, tinted row, "Next stop" tag) and bigger key numbers (spent total 44 sp / 750, day numerals 22 sp / 700).
+- **Stops and pins** are station rings (white disc, day-colour ring, dark number), so the number stays readable on every day colour.
+- **Home hero** text sits on a stronger `heroScrim` (7.4:1 for white text even over a white photo) with a soft text shadow.
+- **Photos:** Lisbon replaced (Praça do Comércio, cropped so no tram or advert shows), Istanbul replaced (bright Karaköy waterfront with Galata Tower), Kyoto added.
+
+## How Home behaves (real app)
+
+- **Featured hero:** rotates from an **owner-curated set** of destinations (no usage data at launch); the preview shows Goa.
+- **Category chips:** one chip is selected; tapping a chip **changes the rows below it** (the preview shows "Cities" selected, so the row is Popular cities).
+- **No repeats:** **no destination appears twice on one screen**. On Home the hero, the rows, the collections and the stories never show the same place (the preview: Goa hero; Jaipur, Istanbul, Kyoto; Snow & Sun and Foodie Paradise; a Hanoi story).
+- **Next stop** on the trip timeline appears only on **today's plan during the trip**; before or after the trip no stop is highlighted.
 
 ### Why A (the original recommendation)
 

@@ -5,7 +5,7 @@ import sys
 from tokens import CHART_LABELS, EXTRA_PAIRS, OPTIONS, PAIRS
 
 
-def _rgb(value: str, under: tuple[float, float, float] = (1.0, 1.0, 1.0)) -> tuple[float, float, float]:
+def _rgb(value: str, under: tuple[float, ...] = (1.0, 1.0, 1.0)) -> tuple[float, ...]:
     """Hex or rgba() -> sRGB 0..1. rgba is composited over `under` (default white = worst case for white text)."""
     if value.startswith("#"):
         h = value[1:]
@@ -17,7 +17,7 @@ def _rgb(value: str, under: tuple[float, float, float] = (1.0, 1.0, 1.0)) -> tup
     return tuple(a * c / 255 + (1 - a) * u for c, u in zip((r, g, b), under))
 
 
-def luminance(rgb: tuple[float, float, float]) -> float:
+def luminance(rgb: tuple[float, ...]) -> float:
     lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
     return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
 
@@ -46,6 +46,10 @@ def rows(opt_key: str):
         res = {m: ratio(opt[m]["ch"][i], opt[m]["card"]) for m in ("light", "dark")}
         # Relief rule: below 3:1 is allowed only because every category also has a visible text label.
         yield f"Category '{name}' on card (labelled)", f"ch{i + 1}", "card", res["light"], res["dark"], 3.0, True
+    for i in range(len(opt["light"].get("day", []))):
+        # Day lines are route strokes with no label of their own, so 3:1 on the card/casing is required (no relief).
+        res = {m: ratio(opt[m]["day"][i], opt[m]["card"]) for m in ("light", "dark")}
+        yield f"Day line {i + 1} on card / route casing", f"day{i + 1}", "card", res["light"], res["dark"], 3.0, min(res.values()) >= 3.0
 
 
 if __name__ == "__main__":
