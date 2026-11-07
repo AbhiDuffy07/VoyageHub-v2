@@ -44,6 +44,9 @@ htmlcov/
 graphify-out/
 .claude/settings.local.json
 
+# Theme preview: local only (embeds several MB of fonts; would bloat git history)
+docs/design/theme-options/preview.html
+
 # Editors and OS
 .vscode/*
 !.vscode/extensions.json
