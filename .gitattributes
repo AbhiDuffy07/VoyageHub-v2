@@ -8,3 +8,5 @@
 *.webp binary
 *.jar binary
 *.keystore binary
+*.ttf binary
+*.otf binary

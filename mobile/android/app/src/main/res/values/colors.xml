@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from docs/DESIGN.md by scripts/generate-tokens.js. Do not edit. -->
+<resources>
+    <color name="surface">#F3F3EF</color>
+</resources>
