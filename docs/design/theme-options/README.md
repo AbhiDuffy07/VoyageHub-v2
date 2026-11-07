@@ -1,8 +1,9 @@
 # VoyageHub theme options
 
-- **Date:** 2026-11-07 · **Status:** waiting for the owner's pick. `docs/DESIGN.md` is written from the chosen option, not before.
-- **Inputs:** [`PRODUCT.md`](../../../PRODUCT.md), [`feature-inventory.md`](../feature-inventory.md) (style direction), [`screen-plan.md`](../screen-plan.md), 10 design references viewed (#2, 8, 13, 16, 22, 24, 30, 31, 35, 41) and 4 DESIGN.md examples (airbnb, wise, uber, oura), all used for ideas only.
-- **Preview:** `preview.html` in this folder, a local file that is **not committed** (it embeds a few MB of fonts). It shows S06 Home, S19 Trip detail (Plan tab) and S22 Budget tab for each option, in light and dark, with grey photo and map placeholders and sample content mixing Indian and international cities and two currencies.
+- **Date:** 2026-11-07 · **Status:** **Owner picked A · Boarding Pass** (2026-11-07). `docs/DESIGN.md` comes next, written from Option A below. B and C stay documented as the options not taken.
+- **Inputs:** [`PRODUCT.md`](../../../PRODUCT.md), [`feature-inventory.md`](../feature-inventory.md) (style direction), [`screen-plan.md`](../screen-plan.md), 14 design references viewed (#2, 8, 9, 13, 16, 17, 19, 22, 24, 30, 31, 33, 35, 41) and 4 DESIGN.md examples (airbnb, wise, uber, oura), all used for ideas only.
+- **Preview:** `preview.html` in this folder, a local file that is **not committed** (it embeds fonts and photos). It now shows **Option A only**: S06 Home, S19 Trip detail (Plan tab) and S22 Budget tab, light and dark, with real Wikimedia Commons photos and sample content mixing Indian and international cities and two currencies.
+- **Rebuild:** see [`tools/README.md`](tools/README.md). Photo sources, authors and licences: [`tools/photos.json`](tools/photos.json) (the image files stay local).
 
 ## How these three were chosen
 
@@ -38,7 +39,7 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
 
 **Mood:** A trip kept like a wallet of tickets: crisp coupon stock, ruled fare boxes, every rupee printed where you can check it.
 
-**Signature move:** Perforated coupons. Trip header, flight card and budget summary are tickets: ink head band, ruled fare boxes, a perforated tear line before the stub that holds the money.
+**Signature move:** Perforated coupons, used in three places only: trip header, flight card and budget summary (navy head band, ruled fare boxes, a perforated tear line before the money stub, a stamped over-budget state). Everything else is photo-first: full-bleed heroes, tall photo cards with text on a scrim, soft borderless cards.
 
 ### Colour tokens
 
@@ -76,13 +77,13 @@ Impeccable's direction roll assigned the 7th of my seven grounded ideas (a hoste
 | `onMapPin (app)` | Number on pin | `#FFFFFF` | `#23137A` |
 | `category.stay` | Chart + legend swatch | `#2F62D6` | `#3F78E0` |
 | `category.food` | Chart + legend swatch | `#E06A2C` | `#D4652B` |
-| `category.activities` | Chart + legend swatch | `#8B5CF6` | `#8F72EA` |
-| `category.transport` | Chart + legend swatch | `#12A27A` | `#189E73` |
-| `category.flights` | Chart + legend swatch | `#E0A100` | `#B8820A` |
+| `category.activities` | Chart + legend swatch | `#1897B5` | `#1E9CBA` |
+| `category.transport` | Chart + legend swatch | `#E0A100` | `#B8820A` |
+| `category.flights` | Chart + legend swatch | `#12A27A` | `#189E73` |
 
 ### Type
 
-UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. Archivo at 85% width, in caps with 0.08em tracking, for fare-box labels (DATES, SPENT) only, never above a heading. All money uses tabular figures.
+UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. labelSmall is 12 sp (not Material's 11): Archivo at 90% width in caps with 0.07em tracking, used only for fare-box labels (DATES, LOWEST FARE) and day tabs, never above a heading. All money uses tabular figures.
 
 | Material 3 role | Size / line (sp) | Weight | Tracking |
 |---|---|---|---|
@@ -96,14 +97,14 @@ UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. 
 | bodySmall | 12 / 16 | 400 | +0.005 em |
 | labelLarge | 14 / 20 | 600 | +0.010 em |
 | labelMedium | 12 / 16 | 600 | +0.020 em |
-| labelSmall | 11 / 16 | 650 | +0.080 em |
-| storyHeading (Source Serif 4) | 21 / 27 | 600 | -0.005 em |
+| labelSmall | 12 / 16 | 650 | +0.070 em |
+| storyHeading (Source Serif 4) | 22 / 28 | 600 | -0.005 em |
 
 ### Shape, density, elevation
 
 - **Radius (dp):** xs 2 · sm 4 · md 6 · lg 10 · xl 16 · full (pill)
 - **Density:** gutter 16 · card padding 12 · row gap 8 dp
-- **Elevation:** Flat coupons on a grey page: level 0 = hairline outlineVariant border; level 1 (sheets, FAB) = 0 2px 6px rgba(ink, .18). Tonal surfaces in dark.
+- **Elevation:** Photo-first and light: cards have no border; light level 1 = 0 1px 2px + 0 6px 16px at 6–7% ink, level 2 (tickets over photos, sheets, FAB) = 0 2px 4px + 0 10px 24px at 8–14% ink. Dark: tonal surfaces, shadow only on level 2.
 
 ### Contrast (WCAG 2.2 AA)
 
@@ -132,22 +133,24 @@ UI: **Archivo** · Story headings only: **Source Serif 4** · both SIL OFL 1.1. 
 | Link / text button on card | 8.08:1 | 8.47:1 | 4.5:1 | Pass |
 | Category 'Stay' on card (labelled) | 5.47:1 | 4.05:1 | 3.0:1 | Pass |
 | Category 'Food' on card (labelled) | 3.35:1 | 4.64:1 | 3.0:1 | Pass |
-| Category 'Activities' on card (labelled) | 4.23:1 | 4.69:1 | 3.0:1 | Pass |
-| Category 'Transport' on card (labelled) | 3.24:1 | 5.03:1 | 3.0:1 | Pass |
-| Category 'Flights' on card (labelled) | 2.27:1 | 5.08:1 | 3.0:1 | Pass |
+| Category 'Activities' on card (labelled) | 3.42:1 | 5.31:1 | 3.0:1 | Pass |
+| Category 'Transport' on card (labelled) | 2.27:1 | 5.08:1 | 3.0:1 | Pass |
+| Category 'Flights' on card (labelled) | 3.24:1 | 5.03:1 | 3.0:1 | Pass |
 
 ### Borrowed ideas (not copied)
 
 - Ticket-wallet challenger: coupons, ruled fare boxes, a stamped state for 'over' (translated, no airline colours).
+- Refs 17 / 19 / 33 / 9: full-bleed photo hero, detail photo with the content sheet over it, tall portrait cards with text on a scrim, soft borderless cards.
 - Ref 31: one big 'spent' figure, typed amount with the home-currency value beneath.
 - Ref 22: soft category bars, here kept on one fixed scale.
 - Ref 16: budget categories visible from the plan.
 
 ### Honest risks
 
-- Condensed caps labels turn bureaucratic if they spread beyond fare boxes and day tabs.
-- The perforated edge needs an SVG or mask in React Native, and must not be drawn on every card.
-- The violet primary sits near the violet 'Activities' chart colour; charts never use the primary.
+- Condensed caps labels turn bureaucratic if they spread beyond fare boxes and day tabs (rule: only there).
+- The perforated edge needs an SVG or mask in React Native, and is used on three cards only (trip header, flight, budget summary).
+- Fixed after the pick: 'Activities' moved from violet to cyan (far from the violet primary); caps labels raised from 11 to 12 sp.
+- Text on photos relies on the scrim; real photos vary, so the scrim stays at the token strength even on dark photos.
 
 ## Option B · Metro Line
 
@@ -387,7 +390,17 @@ UI: **Atkinson Hyperlegible Next** · Story headings only: **Spectral** · both 
 - Atkinson Hyperlegible Next has ₹ and Latin accents, but not Vietnamese stacked accents (Hà Nội would fall back).
 - Atkinson draws a slashed zero on purpose (for legibility). In money figures (₹1,20,000) it looks unusual; check this on the preview before choosing C.
 
-## Recommendation
+## Decision
+
+**The owner picked Option A · Boarding Pass** (2026-11-07), which was also the recommendation. Changes made after the pick, all reflected in Option A's tables above:
+
+- **Photo-first:** full-bleed hero on Home and on the Trip cover, tall portrait destination cards with text on a scrim, softer borderless cards with light shadows, tonal chips. The ticket identity (navy head band, ruled fare boxes, perforated edge, stamped over-budget) is kept **only** on the trip header, the flight card and the budget summary.
+- **Caps labels only in fare boxes and day tabs.** The over-budget stamp keeps its outlined box but is set in sentence case.
+- **Activities chart colour** moved from violet to cyan, away from the violet primary. The new order (blue, orange, cyan, yellow, green) passed the dataviz validator in both modes.
+- **labelSmall raised from 11 to 12 sp** (condensed caps at 11 sp were too tight, and "Planned per person per day" wrapped).
+- No ratings, discount badges or booking buttons. "Check flights" stays, because it is the screen plan's link-out (#26).
+
+### Why A (the original recommendation)
 
 **Option A · Boarding Pass.** It answers the two things PRODUCT.md cares about most at once: it feels like travel (every traveller knows a ticket), and it makes money feel checkable (ruled fare boxes, carbon-violet figures, an over-budget state that is stamped, not hidden). It is also the least like the reference set, which is mostly the category default (white, blue or teal accent, glass pills).
 
@@ -395,4 +408,4 @@ Trade-offs: A asks for the most discipline in the build (caps labels only in far
 
 ## Next step
 
-The owner picks A, B or C (or asks for a re-roll or the familiar standard). Then `docs/DESIGN.md` is written from the chosen option with these tokens, the logo step follows, and the shared components are built from DESIGN.md.
+`docs/DESIGN.md` is written from Option A with these tokens; the logo step follows; then the shared components are built from DESIGN.md.

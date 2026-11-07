@@ -46,6 +46,8 @@ graphify-out/
 
 # Theme preview: local only (embeds several MB of fonts; would bloat git history)
 docs/design/theme-options/preview.html
+# Theme preview assets: fonts, icons, Wikimedia photos (re-download, see docs/design/theme-options/tools/README.md)
+docs/design/theme-options/assets/
 
 # Editors and OS
 .vscode/*
