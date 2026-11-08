@@ -58,7 +58,13 @@ Owner: Abhay (learning while building). Explain changes in simple words, and giv
 
 ## Environment
 Windows 11, PowerShell, VS Code. Android emulator: `Medium_Phone_API_36.1`. Python 3.11, Node 22.
-Commands to run, build and test: _added here once the projects are scaffolded and verified._
+Commands to run, build and test (mobile verified 2026-11-08; backend added once scaffolded):
+
+**Mobile** (run in `mobile/`; React Native 0.88.1, JDK 17):
+- `npm start` — Metro bundler. `npm run android` — build, install and open on the running emulator.
+- `npm run lint` · `npm run typecheck` · `npm test` — run all three before saying "done".
+- `npm run tokens` — regenerate `src/theme/tokens.generated.ts` and Android `colors.xml` after editing the `docs/DESIGN.md` front matter; `npm run tokens -- --check` fails if they are out of date. Never edit the generated files by hand.
+- If `npm run android` says `gradlew.bat` is not recognized (some sandboxed shells set `NoDefaultCurrentDirectoryInExePath`): `cd android; ./gradlew app:installDebug`, then open the app on the emulator.
 
 ## Tools and skills — which one for which job
 Use these when the job matches. Items marked (Stage 10) are installed then, project-scoped and pinned; if one is not installed yet, say so instead of improvising.
