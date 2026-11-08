@@ -1,7 +1,7 @@
 # VoyageHub v2 — data sources (research Part 1 of 3, plus Parts 1b and 1c)
 
 - **Date checked:** 2026-11-08 (every limit, term and test below is from this date unless a different date is given).
-- **Status:** research for the owner's decision. Part 2 (backend architecture) and Part 3 (database schema) build on it. **Part 1b** (section 9) goes deeper on every way to get *real* data: affiliate APIs, Indian trains and buses, budgets, place details, extras and more AI capacity. Section 10 is the **real data matrix**. **Part 1c** (section 11, checked 2026-11-09) designs the **day-block planner**, checks **live prices without a contract** (widgets, search boxes, deep links) and compares **country scopes** with real counts from 8 sample cities. Sources are in section 12.
+- **Status:** research for the owner's decision. Part 2 (backend architecture) and Part 3 (database schema) build on it. **Part 1b** (section 9) goes deeper on every way to get *real* data: affiliate APIs, Indian trains and buses, budgets, place details, extras and more AI capacity. Section 10 is the **real data matrix**. **Part 1c** (section 11, checked 2026-11-09) designs the **day-block planner**, checks **live prices without a contract** (widgets, search boxes, deep links) and compares **country scopes** with real counts from 8 sample cities. **Section 11.4** records the owner's decisions after Part 1c and the **Part 2 handoff**. Sources are in section 12.
 - **Owner answers used:** the app **may earn money later** (affiliate links or ads), so every primary source must allow commercial use. AI providers are judged **from docs only**. Their JSON reliability and speed are tested in Part 2 with real keys.
 - **Owner answers, 2026-11-08 (after Part 1):**
   1. Don't approve Gemini's paid tier yet. Decide the public-launch AI fallback after this research (section 9.8 has the recommendation).
@@ -11,6 +11,11 @@
   1. **Yes** to a typical daily cost shown as a **labelled estimate**, with its sources and year.
   2. **Yes** to Viator ratings on tour cards, **credited to Viator, if Viator's display rules allow** (marked "verify at sign-up").
   3. **Yes** to plans built **mainly from pre-made, checked day blocks** (designed in section 11.1).
+- **Owner decisions, 2026-11-09 (after Part 1c)** (details and the Part 2 handoff in section 11.4):
+  1. **Scope: India first, global later.** The app and the database stay global. The first release covers the **Indian cities that pass the readiness report**. More cities are added later through the import pipeline. This replaces the scope B recommendation in section 11.3.
+  2. **No embedded widgets in the app.** "Check on …" buttons open a Custom Tab.
+  3. **Added for Part 2:** official monument entry fees from the Archaeological Survey of India (ASI), a list of per-country equivalents for later, and a v1.1 "Report a price" idea.
+  4. **PRODUCT.md is not edited yet.** Section 11.4 proposes wording for the owner's approval.
 - **How facts are labelled:** **Documented** = read on the provider's own page (link given). **Tested** = a real call made from this machine today, 3 runs each, one after another. **Estimate** = my calculation, with the assumptions written down. **Could not reach** = the page failed or showed nothing; nothing was filled in from memory.
 
 ## 1. Decisions at a glance
@@ -793,15 +798,79 @@ All places, coordinates, prices and hours are real Wikivoyage listings (price an
 | Owner review workload | Lowest | Medium (~5 countries) | Highest (old dataset: 22 countries) |
 | Main risk | Doesn't test multi-currency or a non-Indian city | Nepal and Sri Lanka have thin data; no Nepal transport partner | Thin, unchecked blocks in many countries; trust suffers |
 
+> **Owner decision, 2026-11-09:** India first, global later. The first release has only the Indian cities that pass the readiness report (section 11.4). The scope B analysis below is kept as the plan for later batches.
+
 **Recommendation: scope B.** India first, then Nepal, Sri Lanka, Thailand and Vietnam, plus **Lisbon** as the single global test city (owner's choice in Part 1).
 - **Why:** these are the trips the core users actually take. The countries share one price zone, so budget estimates stay honest. Every currency is covered. It also exercises multi-currency, non-Indian content and a European city.
 - **Trade-offs:** fewer famous global cities at launch, and Nepal and Sri Lanka start with many "Not available" prices.
 - **One product decision this affects:** PRODUCT.md fixes **110 cities at launch**. With scope B, I suggest letting the **readiness report** set the number (likely ~40–60 ready cities). Unready cities can be requested, as the product already allows. That's the owner's call.
 
-**Part 1c open questions for the owner**
-1. **Scope B** (India + Nepal, Sri Lanka, Thailand, Vietnam + Lisbon) for launch?
-2. **City count:** keep "110 at launch", or launch with the cities that pass the readiness report?
-3. **No embedded widgets in the app** (Custom Tab buttons instead; widgets only on the website later): agree?
+**Part 1c open questions: answered 2026-11-09** (section 11.4)
+1. Scope → **India first, global later.** Scope B was not chosen for the first release. Nepal, Sri Lanka, Thailand, Vietnam and Lisbon come later through the import pipeline.
+2. City count → the **Indian cities that pass the readiness report**, not a fixed 110.
+3. Embedded widgets → **agreed: none in the app.** "Check on …" buttons open a Custom Tab.
+
+### 11.4 Owner decisions (2026-11-09) and the Part 2 handoff
+
+**Decisions**
+- **Scope: India first, global later.**
+  - The app and the database stay **global**: any currency, any country code, no India-only fields.
+  - **First release:** only the Indian cities that pass the readiness report (section 8 criteria, with the counts in section 11.3).
+  - **After that:** more cities, in India and then abroad, are added through the import pipeline, in owner-approved batches.
+- **No embedded affiliate widgets in the Android app** (reasons in section 11.2). Native "Check on …" buttons open a **Custom Tab**. Their URLs come from fixed patterns, never from the AI. Affiliate IDs are added once each programme approves us.
+
+**Part 2 handoff, in this order**
+1. **Build the catalogue import pipeline first.** Everything else (day blocks, budgets, the readiness report) reads from it.
+   - Steps: fetch (Wikivoyage, Wikidata, Commons, official fee lists) → normalise → validate → write to **staging** → readiness report per city → owner approves → publish.
+   - Every stored field keeps its **source URL and the date it was read**. Re-running an import must update rows in place, not duplicate them.
+   - The readiness report counts, for each city: mappable sights, approved photos, prices ≤ 2 years old, hours ≤ 2 years old, and missing fares. That report decides which cities go into the first release.
+2. **Pick a routing source that allows commercial use.** The FOSSGIS service's terms couldn't be read (section 11.1), so it is **not** cleared.
+   - Routing is a **batch job** (about one table request per city a month), not a live call. So running an open-source router ourselves only during imports (for example OSRM, Valhalla or GraphHopper with an India OpenStreetMap extract) avoids depending on anyone's hosted terms.
+   - **Part 2 checks:** each router's licence on its own page; whether a stored travel-time table counts as a "derivative database" under OpenStreetMap's ODbL (share-alike) or as a "produced work" (attribution only); and the memory needed for an India extract. *These licence facts are not verified in this research.*
+3. **Strategy for missing opening hours and transport fares.** The rule stays: never guess a value the user sees.
+   - **Hours, in order of trust:**
+     1. An official site or notice, entered by the owner with its link and date.
+     2. Wikivoyage, if edited ≤ 2 years ago.
+     3. Wikidata or OpenStreetMap opening-hours tags. OSM is subject to the same share-alike check as in section 4.2.
+     4. Otherwise the app shows **"Check opening times before you go"**.
+   - **Scheduling a stop with unknown hours:** the assembler may assume a cautious daytime window only to place it. It never shows that window. It also never puts such a stop first or last in the day, so a closed gate costs the least.
+   - **Weekly closing days** (for example, a monument closed one day a week) are their own field with a source. Without one, the day is treated as unknown.
+   - **Fares:** no per-trip fare is ever shown without a dated source. Each leg shows the travel mode and time, plus **"Fare: Not available"**.
+     - The budget's local-transport line uses the **labelled daily-cost estimate** (owner answer 1, 2026-11-09), not per-trip fares.
+     - Official fare tables (metro fares, published auto or taxi tariffs) can be added per city by the owner, with their link and date.
+4. **Official monument entry fees: ASI first.**
+   - **Tested 2026-11-09:**
+     - `asi.nic.in` loads (HTTP 200, 9–13 s, an 8.4 MB page ×3).
+     - A guessed `/entry-fee/` path just returned the same home page.
+     - The home page links only to ticket booking at `asi.paygov.org.in`.
+     - So the **official fee list's location is not found yet**. Part 2 finds the official notice or page and records its date.
+   - **Not every monument is ASI's.** In Jaipur, Wikidata marks Jantar Mantar and Albert Hall Museum as **"State Protected Monument"** (tested in Part 1c), and City Palace is not a state site. So fees need a field for **which body set them**, and each state's archaeology department is a separate source.
+   - **Per-country equivalents for later** (candidate bodies only; *not checked in this research*):
+
+     | Country | Candidate official source to check |
+     |---|---|
+     | Nepal | Department of Archaeology; some heritage zones set their own fees |
+     | Sri Lanka | Central Cultural Fund (Cultural Triangle sites); Department of Archaeology |
+     | Thailand | Fine Arts Department (historical parks and national museums) |
+     | Vietnam | Provincial authorities and site management boards (for example Hue and Hoi An) |
+     | Portugal | The national body for museums and monuments |
+
+5. **v1.1 idea: "Report a price"**, written down now so the Part 3 schema leaves room for it.
+   - **How it works:** a signed-in user taps a price, opening hours or a fare and reports "changed", "closed" or "wrong". They can add the amount and currency they saw (stored as typed) and the date they saw it.
+   - **Review:** reports go to an **owner review queue**. Nothing is published automatically.
+   - **Once approved,** the value is shown as *"Reported by a traveller, <month year>, checked by VoyageHub"*. The original source stays in the history.
+   - **Abuse guard:** one report per user, per item, per day. Part 2 sets the rate limits; Part 3 adds RLS.
+   - **Why it helps:** the cities in section 11.3 with 0–2 dated prices are exactly where travellers' reports would fill gaps.
+
+**Proposed PRODUCT.md wording (for the owner's approval; PRODUCT.md is not edited)**
+
+| Where | Now | Proposed |
+|---|---|---|
+| Capabilities, first bullet | "Planner accepts only destinations in the VoyageHub catalogue (110 cities at launch); a missing city can be requested." | "Planner accepts only destinations in the VoyageHub catalogue. The first release covers the Indian cities that pass the catalogue readiness report; more cities, in India and then other countries, are added through the import pipeline. A missing city can be requested." |
+| Users, "First market" | "…Indian cities must work perfectly; India is also where the app is first tested." | Add: "The launch catalogue is India only; the app and data model stay global from day one." |
+| Capabilities, "AI content is labelled" | "…a booking-site search link…" | "…a **'Check on …' button** that opens the booking site in an in-app browser tab (Custom Tab). No embedded partner widgets in the app." |
+| Capabilities, "Real data only" | (no rule on how plans are built) | Add: "Day plans are assembled from owner-checked day blocks made only of catalogue places. The AI may order, fit and describe them, but never adds a place." |
+| Operating Context, v1.1 line | "Group trips … arrive in v1.1…" | Add: "'Report a price' (travellers flag a changed price, hours or fare for owner review) also arrives in v1.1." |
 
 ## 12. Sources (all read 2026-11-08 unless noted; Part 1c read 2026-11-09)
 
@@ -858,6 +927,7 @@ All places, coordinates, prices and hours are real Wikivoyage listings (price an
 
 **Not verified anywhere in this document:**
 - Part 1c: mobile-app or WebView placement rules for any affiliate programme; whether any widget shows live prices; Viator's commission % and rating display rules; Agoda, Klook and 12Go direct terms; FOSSGIS commercial-use terms; Viator coverage per country; whether Groq's strict mode enforces `enum`; block durations, travel buffers and token counts (estimates); whether the ixigo pattern shows results in a browser.
+- Section 11.4: where ASI publishes its official fee list (only [asi.nic.in](https://asi.nic.in/) and its ticket link were tested, 2026-11-09); the per-country fee bodies; router licences and the ODbL status of a stored travel-time table.
 - AI: JSON reliability and latency; Groq, Gemini, Cloudflare and other paid prices; Cloudflare's Neurons-to-tokens conversion; Mistral's free limits.
 - Key-only APIs: none was called.
 - Partners: Travelpayouts INR and mobile-app rules; Viator display rules and India coverage; GetYourGuide and Klook access; Agoda's display rules.
