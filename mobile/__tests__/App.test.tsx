@@ -1,0 +1,62 @@
+import { render, screen, userEvent } from '@testing-library/react-native';
+import App from '../src/App';
+import { colors } from '../src/theme/tokens.generated';
+
+// The module behind react-native's useColorScheme export; `mock` prefix lets the factory read the variable.
+let mockColorScheme: 'light' | 'dark' = 'light';
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: () => mockColorScheme,
+}));
+
+// The Jest preset runs as iOS, where React Navigation names tabs "Home, tab, 1 of 5".
+const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+
+describe('App shell', () => {
+  beforeEach(() => {
+    mockColorScheme = 'light';
+  });
+
+  test('shows the five tabs, with Home open by default', async () => {
+    await render(<App />);
+
+    for (const name of ['Home', 'Explore', 'Plan a trip', 'Trips', 'Profile']) {
+      expect(tab(name)).toBeOnTheScreen();
+    }
+    expect(tab('Home')).toBeSelected();
+    expect(screen.getByRole('header', { name: 'Home' })).toBeOnTheScreen();
+  });
+
+  test('opens Trips when its tab is pressed', async () => {
+    const user = userEvent.setup();
+    await render(<App />);
+
+    await user.press(tab('Trips'));
+
+    expect(tab('Trips')).toBeSelected();
+    expect(screen.getByRole('header', { name: 'Trips' })).toBeOnTheScreen();
+  });
+
+  test('opens the Planner full screen from the Plan button, without selecting a Plan tab', async () => {
+    const user = userEvent.setup();
+    await render(<App />);
+
+    await user.press(tab('Plan a trip'));
+
+    expect(await screen.findByText(/destination, dates, travellers, budget/)).toBeOnTheScreen();
+  });
+
+  test('uses the light surface colour in light mode', async () => {
+    await render(<App />);
+
+    expect(screen.getByTestId('screen-home')).toHaveStyle({ backgroundColor: colors.light.surface });
+  });
+
+  test('uses the dark surface colour in dark mode', async () => {
+    mockColorScheme = 'dark';
+
+    await render(<App />);
+
+    expect(screen.getByTestId('screen-home')).toHaveStyle({ backgroundColor: colors.dark.surface });
+  });
+});
