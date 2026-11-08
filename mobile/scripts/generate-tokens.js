@@ -130,10 +130,11 @@ function buildOutputs(frontMatter) {
   };
 }
 
-function main(check) {
+/** Writes the output files (or, with `check`, only reports stale ones). Returns the process exit code. */
+function main(check, files = OUTPUT_FILES) {
   const outputs = buildOutputs(readDesignMd());
   const stale = [];
-  for (const [key, file] of Object.entries(OUTPUT_FILES)) {
+  for (const [key, file] of Object.entries(files)) {
     const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
     if (current === outputs[key]) {
       continue;
@@ -148,12 +149,13 @@ function main(check) {
   }
   if (stale.length) {
     console.error(`Out of date with docs/DESIGN.md: ${stale.join(', ')}. Run \`npm run tokens\`.`);
-    process.exit(1);
+    return 1;
   }
+  return 0;
 }
 
 if (require.main === module) {
-  main(process.argv.includes('--check'));
+  process.exitCode = main(process.argv.includes('--check'));
 }
 
-module.exports = { toTokens, buildOutputs, readDesignMd, OUTPUT_FILES, FONT_DIR };
+module.exports = { toTokens, buildOutputs, readDesignMd, main, OUTPUT_FILES, FONT_DIR };

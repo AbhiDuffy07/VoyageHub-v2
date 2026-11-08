@@ -2,12 +2,15 @@
  * @jest-environment node
  */
 // Node environment: the generator is a Node script, and the RN environment would resolve yaml's browser ESM build.
+const { spawnSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const {
   toTokens,
   buildOutputs,
   readDesignMd,
+  main,
   OUTPUT_FILES,
   FONT_DIR,
 } = require('../scripts/generate-tokens');
@@ -118,7 +121,7 @@ describe('generate-tokens', () => {
   });
 
   test('throws when DESIGN.md has no front matter', () => {
-    const file = path.join(require('os').tmpdir(), `design-no-front-matter-${process.pid}.md`);
+    const file = path.join(os.tmpdir(), `design-no-front-matter-${process.pid}.md`);
     fs.writeFileSync(file, '# Design System\n\nNo tokens here.\n');
     try {
       expect(() => readDesignMd(file)).toThrow(/no YAML front matter/);
@@ -138,5 +141,78 @@ describe('generate-tokens', () => {
     for (const family of families) {
       expect(fs.existsSync(path.join(FONT_DIR, `${family}.ttf`))).toBe(true);
     }
+  });
+});
+
+describe('generate-tokens command line', () => {
+  let dir;
+  let files;
+  let log;
+  let error;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tokens-'));
+    // Nested folders that don't exist yet, like values-night/ on a fresh checkout.
+    files = {
+      ts: path.join(dir, 'theme', 'tokens.generated.ts'),
+      colorsXmlLight: path.join(dir, 'values', 'colors.xml'),
+      colorsXmlDark: path.join(dir, 'values-night', 'colors.xml'),
+    };
+    log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('writes every missing file, creating folders, and exits 0', () => {
+    expect(main(false, files)).toBe(0);
+
+    const outputs = buildOutputs(readDesignMd());
+    for (const [key, file] of Object.entries(files)) {
+      expect(fs.readFileSync(file, 'utf8')).toBe(outputs[key]);
+    }
+    expect(log).toHaveBeenCalledTimes(3);
+  });
+
+  test('writes nothing and stays quiet when files are already up to date', () => {
+    main(false, files);
+    log.mockClear();
+
+    expect(main(false, files)).toBe(0);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  test('--check exits 0 when up to date', () => {
+    main(false, files);
+
+    expect(main(true, files)).toBe(0);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  test('--check exits 1, names each stale or missing file, and writes nothing', () => {
+    main(false, files);
+    fs.writeFileSync(files.ts, '// hand-edited\n');
+    fs.rmSync(files.colorsXmlDark);
+
+    expect(main(true, files)).toBe(1);
+
+    const message = error.mock.calls[0][0];
+    expect(message).toContain(path.join('theme', 'tokens.generated.ts'));
+    expect(message).toContain(path.join('values-night', 'colors.xml'));
+    expect(message).not.toContain(path.join('values', 'colors.xml'));
+    expect(fs.readFileSync(files.ts, 'utf8')).toBe('// hand-edited\n');
+    expect(fs.existsSync(files.colorsXmlDark)).toBe(false);
+  });
+
+  test('the real script exits 0 with --check against the committed files', () => {
+    const script = path.join(__dirname, '..', 'scripts', 'generate-tokens.js');
+
+    const result = spawnSync(process.execPath, [script, '--check'], { encoding: 'utf8' });
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
   });
 });
