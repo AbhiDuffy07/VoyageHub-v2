@@ -1,12 +1,16 @@
-# VoyageHub v2 — data sources (research Part 1 of 3, plus Part 1b)
+# VoyageHub v2 — data sources (research Part 1 of 3, plus Parts 1b and 1c)
 
 - **Date checked:** 2026-11-08 (every limit, term and test below is from this date unless a different date is given).
-- **Status:** research for the owner's decision. Part 2 (backend architecture) and Part 3 (database schema) build on it. **Part 1b** (section 9) goes deeper on every way to get *real* data: affiliate APIs, Indian trains and buses, budgets, place details, extras and more AI capacity. Section 10 is the **real data matrix**.
+- **Status:** research for the owner's decision. Part 2 (backend architecture) and Part 3 (database schema) build on it. **Part 1b** (section 9) goes deeper on every way to get *real* data: affiliate APIs, Indian trains and buses, budgets, place details, extras and more AI capacity. Section 10 is the **real data matrix**. **Part 1c** (section 11, checked 2026-11-09) designs the **day-block planner**, checks **live prices without a contract** (widgets, search boxes, deep links) and compares **country scopes** with real counts from 8 sample cities. Sources are in section 12.
 - **Owner answers used:** the app **may earn money later** (affiliate links or ads), so every primary source must allow commercial use. AI providers are judged **from docs only**. Their JSON reliability and speed are tested in Part 2 with real keys.
 - **Owner answers, 2026-11-08 (after Part 1):**
   1. Don't approve Gemini's paid tier yet. Decide the public-launch AI fallback after this research (section 9.8 has the recommendation).
   2. Show Wikivoyage prices **only if they are 2 years old or less, always with the year**.
   3. The launch city list comes after this research (section 8 proposes how to choose it).
+- **Owner answers, 2026-11-09 (after Part 1b):**
+  1. **Yes** to a typical daily cost shown as a **labelled estimate**, with its sources and year.
+  2. **Yes** to Viator ratings on tour cards, **credited to Viator, if Viator's display rules allow** (marked "verify at sign-up").
+  3. **Yes** to plans built **mainly from pre-made, checked day blocks** (designed in section 11.1).
 - **How facts are labelled:** **Documented** = read on the provider's own page (link given). **Tested** = a real call made from this machine today, 3 runs each, one after another. **Estimate** = my calculation, with the assumptions written down. **Could not reach** = the page failed or showed nothing; nothing was filled in from memory.
 
 ## 1. Decisions at a glance
@@ -33,11 +37,12 @@
 2. **The free AI tier is the bottleneck.** It's enough for development and a closed beta, but not for a public launch. The approved plan says "Gemini and other free models as fallbacks". That is no longer safe: Gemini's free tier trains on prompts and is not allowed for EEA/UK/Swiss users. Part 1b found a better free fallback (**Cloudflare Workers AI**: no training, and it stops at the limit rather than billing). It also found a way to cut AI calls sharply: **pre-built day plans** made offline from the catalogue (section 9.8).
 3. **The "wow" is real and free.** Commons photos of Jaipur and Lisbon are sharp, bright, correctly placed and properly licensed. Wikivoyage plus Wikidata give 22–35 real attractions per city with coordinates (section 5).
 4. **Live prices for hotels, flights and train or bus fares are not free for a new app** (Part 1b). Booking.com's and Agoda's APIs need a signed contract, Skyscanner wants a large audience, Kiwi is invitation-only, Hotellook closed, and India has no legal fare API. The honest real sources are **cached flight prices** (Travelpayouts), **live tour prices** (Viator Basic Access, free on sign-up), **dated Wikivoyage prices**, and **World Bank price levels** for budget estimates. Everything else is a link-out (section 10).
+5. **Part 1c:** day blocks can be built **only from catalogue rows** and still feel personal: code picks and orders blocks, the AI may only choose from IDs it is given, and prices, hours and photos are shown from the catalogue, never written by the AI (section 11.1). **Affiliate widgets are for websites, not the Android app**: the app uses native "Check prices on …" buttons that open the browser in a Custom Tab (section 11.2). **Recommended scope: India plus Nepal, Sri Lanka, Thailand and Vietnam, with Lisbon as the one global test city** (section 11.3). Dated entry prices are thin everywhere except Jaipur.
 
 ## 2. Method
 
 - **Tested:** about 25 endpoints, each called 3 times in a row with `curl`. Raw responses were kept in a scratchpad outside the repo. User-Agent `VoyageHub-research/0.1 (https://github.com/AbhiDuffy07)`. Times are total request time from Windows 11 on a home connection in India. The first run is usually slower (cold cache).
-- **Documented:** official docs, terms and status pages read on 2026-11-08 (links in section 11).
+- **Documented:** official docs, terms and status pages read on 2026-11-08 (links in section 12).
 - **Not tested:** anything that needs a key: Groq, Gemini, Unsplash, Pexels, OpenTripMap, Travelpayouts. Also AI JSON reliability and latency (owner's choice: Part 2).
 - **Could not reach:**
   - Travelpayouts support articles (HTTP 403).
@@ -429,14 +434,14 @@ Across all 35 Jaipur "See" listings, 14 carry a price and **11 of those 14 pass 
 
 **How to choose the launch city list (proposal):** Part 2's import job prints a **readiness report** for every candidate city. A city is ready when it has a Wikivoyage article at usable/guide/star level, ≥ 10 attractions with coordinates, ≥ 3 approved hero-quality Commons photos, a currency Frankfurter covers, and ideally ≥ 3 Wikivoyage prices that pass the 2-year rule. The owner picks the launch list from that report, Indian cities first, plus Lisbon.
 
-**Open questions for the owner (new from Part 1b)**
+**Open questions from Part 1b: all three answered "yes" on 2026-11-09** (see the header). The new Part 1c questions are at the end of section 11.
 1. **Daily cost as a labelled estimate?** PRODUCT.md says "prices only with a named source and date". A figure scaled from World Bank price levels has a source and year, but it is an *estimate*, not a price. Allow it with an "Estimate" label, or show daily cost only where real Wikivoyage prices exist?
 2. **Third-party ratings on tour cards?** Viator Basic Access gives review ratings and counts. They are real, but PRODUCT.md currently shows no ratings until VoyageHub has its own reviews. Show "4.6 ★ on Viator (1,203 reviews)" with the source, or hide them?
 3. **Pre-built day plans** (section 9.8): agree that plans are assembled mainly from AI-drafted, catalogue-checked day blocks made offline, with live AI only for the personal touches?
 
 ## 9. Part 1b: every way to get real data
 
-Same rules as Part 1: official pages with links (section 11), real keyless calls (3 runs each, same User-Agent), no sign-ups, no installs. Many partner portals are JavaScript-only or block automated readers (HTTP 403); each one is named as **could not reach**.
+Same rules as Part 1: official pages with links (section 12), real keyless calls (3 runs each, same User-Agent), no sign-ups, no installs. Many partner portals are JavaScript-only or block automated readers (HTTP 403); each one is named as **could not reach**.
 
 ### 9.1 Hotels and hostels: real prices
 
@@ -459,7 +464,7 @@ Same rules as Part 1: official pages with links (section 11), real keyless calls
 | Caching rules | Search and single-product results "may be cached for up to 1 hour"; search "must not be used for ingestion"; at most 50 products per call; destinations, attractions and tags cached and refreshed weekly; locations monthly. Going past the guidelines "may result in your integration being shut off" (summary) | — | — |
 | Display rules | **Could not reach** (`docs.viator.com` returned 403) | — | — |
 
-**Decision:** **Viator Basic Access, provisional, at the activities stage.** It's the only real, free, self-serve source of live tour prices found. It fits "plan here, book there": the user books on viator.com. Shown as clearly labelled partner content ("Tours on Viator · prices from Viator, live"), never mixed into the AI plan as fact. **Before use, confirm:** India coverage, the display rules, and whether ratings may be shown (owner question 2 in section 8). **Cookie caveat:** attribution relies on a browser cookie, so link-outs should open the system browser, not an in-app web view (worth checking at that stage).
+**Decision:** **Viator Basic Access, provisional, at the activities stage.** It's the only real, free, self-serve source of live tour prices found. It fits "plan here, book there": the user books on viator.com. Shown as clearly labelled partner content ("Tours on Viator · prices from Viator, live"), never mixed into the AI plan as fact. **Before use, confirm:** India coverage and the display rules. **Ratings (owner, 2026-11-09):** show them credited to Viator ("4.6 on Viator · 1,203 reviews") **only if Viator's display rules allow it: verify at sign-up**. Part 1c read Viator's affiliate, widget and access pages and found no rule either way (section 11.2). **Cookie caveat:** attribution relies on a browser cookie, so link-outs should open the system browser, not an in-app web view (worth checking at that stage).
 
 ### 9.3 Flights
 
@@ -477,7 +482,7 @@ Same rules as Part 1: official pages with links (section 11), real keyless calls
 - **data.gov.in:** **could not reach**. Every page, including the "Indian Railways Train Time Table" catalogue entry, the API docs and the Government Open Data License page, returned **HTTP 403**, both to the page reader and to `curl` from this machine in India (3 runs, 0.03–0.19 s). I did not try to get around the block. Secondary sources say the API needs a free key and that the timetable dataset has no fares. **Unverified.**
 - **Indian Railways / IRCTC:** the Ministry home page (updated 08-Nov-2026) links "Trains at a Glance – 2026" (a document) and IRCTC booking. No public API or data licence. `enquiry.indianrail.gov.in` failed to load. Secondary sources: no free official fare or availability API; the unofficial eRail API is "suspended".
 - **City transit (GTFS)**, from the Mobility Database catalogue (CC0, tested: 6,687 feeds, 1.4–4.7 s):
-  - **20 Indian feeds, 11 marked active:** Hyderabad Metro, Hyderabad TGSRTC buses, BMTC Bengaluru, Mumbai BEST, PMPML Pune, Ahmedabad (Janmarg + AMTS), Chennai, Hubli–Dharwad BRTS, Rajkot, Vapi.
+  - **20 Indian feeds, 10 marked active** (corrected in Part 1c; Ahmedabad's Janmarg + AMTS is one feed): Hyderabad Metro, Hyderabad TGSRTC buses, BMTC Bengaluru, Mumbai BEST, PMPML Pune, Ahmedabad (Janmarg + AMTS), Chennai, Hubli–Dharwad BRTS, Rajkot, Vapi.
   - The Indian Railways feed is inactive.
   - **No Jaipur feed.**
   - Each feed has its own licence (for example Hyderabad Metro's open-data page, Kochi Metro's terms PDF).
@@ -560,7 +565,7 @@ Read it as: restaurants and hotels cost about **2.4× more in Portugal than in I
 **Caching identical plans: how much it really saves**
 - **Exact-match cache** (key = every input, as in section 8): safe, but few hits. Exact budgets, dates and interest mixes rarely repeat. Even after normalising (budget into 3 bands, groups into solo / pair / group, interests sorted and capped at 3, month → season), the 20 most popular cities × 4 trip lengths × 3 bands × 3 group types × ~20 interest sets × 4 seasons is **~57,600 keys**. Early on, most requests miss. *Estimate, not measured.*
 - **Better: pre-built day plans (recommended).** Generate a library of **themed day blocks** per destination *offline*: "old city and bazaars", "forts day", "food walk" × budget band. Each block uses only catalogue attractions, is checked against real coordinates and carries the "AI suggestion" label. A user's plan is then **assembled by the backend** (no AI call): choose blocks by interests, order them by days, apply real money figures (section 9.5) and dates. An optional small AI call adds personal touches.
-  - **Rough cost:** 110 cities × ~10 themes × 3 bands = **~3,300 blocks** × ~1,500 tokens ≈ **5 M tokens**. That's about **13 nights** of Groq's free 400K tokens/day (two models), run once, then refreshed only when the catalogue changes. *Estimate.*
+  - **Rough cost:** 110 cities × ~10 themes × 3 bands = **~3,300 blocks** × ~1,500 tokens ≈ **5 M tokens**. That's about **13 nights** of Groq's free 400K tokens/day (two models), run once, then refreshed only when the catalogue changes. *Estimate, revised in section 11.1: budget bands are applied when a plan is assembled, not baked into blocks, so ~2,000 blocks and ~3 M tokens.*
   - **Effect:** browsing and most plan generation need no live AI, so the free tier serves far more than ~30 planners a day. Live AI covers only the personal touches (~1,500 tokens: ~130/day per Groq model) and odd requests.
   - **Trade-off:** plans are less unique, and quality depends on the block library. The owner can't review 3,300 blocks by hand, so spot checks plus automatic catalogue validation.
 - **Also:** cache packing lists per destination × season × trip-length band, and cache suggestions per destination. Both repeat a lot.
@@ -603,12 +608,202 @@ Every data type the app shows (from the feature inventory) → the best **real**
 | 22 | Travel advisories | FCDO (OGL v3) + Canada (OGL-Canada) | Yes | — | Written for UK/Canadian citizens; India MEA not checked; US licence unclear |
 | 23 | Events and festivals | Wikidata/Wikipedia festivals by month, owner-reviewed | Yes | Yearly date check | **No free live event listings for India** |
 | 24 | Category chips / collections (6, 12) | Wikidata types + Wikivoyage + owner tags | Yes | Owner curation | — |
-| 25 | Booking links (25, 26) | Fixed URL patterns (+ affiliate IDs later) | Yes | Booking.com (CJ), Hostelworld (Partnerize), Viator, Travelpayouts sign-ups | Patterns are observed, not documented → hand-tested |
+| 25 | Booking links (25, 26) | Fixed URL patterns (+ affiliate IDs later), opened in a **Custom Tab**; no embedded widgets in the app (section 11.2) | Yes | Booking.com (CJ, needs an active website), Hostelworld (Partnerize), Viator, Travelpayouts (Agoda, Klook, 12Go, Aviasales) sign-ups | Patterns are observed, not documented → hand-tested; no programme documents app or WebView rules |
 | 26 | Scratch map / country shapes (43) | Not researched | — | — | Part 2/3 |
 
 **What can't be filled for free, in one line:** live hotel prices, live flight fares, Indian train or bus fares and availability, ratings and reviews, reliable opening hours for most places, and live events in India. Each of these shows "Not available" or a link-out, never a guess.
 
-## 11. Sources (all read 2026-11-08 unless noted)
+## 11. Part 1c: day-block planner, live prices without a contract, country scope
+
+Checked **2026-11-09**. Same rules: official pages with links (section 12), keyless read-only calls (3 runs each unless stated), no sign-ups, no installs, no project code. The small counting scripts ran in the scratchpad only.
+
+### 11.1 Day-block planner
+
+**The idea in one line:** a city's catalogue is grouped, once and offline, into checked **day blocks** (a morning, an afternoon or an evening in one area). When a user asks for a plan, **code** chooses and orders blocks for their dates, interests, budget and pace. The AI may only add short personal notes and swaps, picking from IDs it is given. **Every place in a plan is a catalogue row**, so nothing can be invented.
+
+**Published methods and apps that do something similar**
+
+| Example | What it shows | What we take from it |
+|---|---|---|
+| **TravelPlanner** benchmark (Xie et al., ICML 2024) | LLM agents asked to plan trips alone: GPT-4 managed a **0.6%** success rate; agents "struggle to stay on task… or keep track of multiple constraints" | Don't let the AI do the planning. Let code enforce the rules |
+| **TRIP-PAL** (J.P. Morgan AI Research, 2024) | "LLMs get and translate travel information… into data structures"; "automated planners generate travel plans that guarantee constraint satisfaction" | Same split: the AI interprets and describes, code schedules |
+| **ItiNera** (EMNLP 2024 Industry Track, a deployed system) | Selects candidate places, orders them with "cluster-aware spatial optimization", then writes the itinerary; LLM-only routes were roundabout | Group places by **area** first, then order inside the area |
+| **Google Trips "day plans"** (Google blog, 19 Sep 2016) | "For the top 200 cities… a variety of day plans featuring the most popular daily itineraries", available offline, with a "magic wand" that rebuilds a plan from nearby places | Pre-made day plans per city, offline, and adjustable, are a proven product pattern. The post doesn't say whether the app still exists (not checked) |
+| **Tourist trip design / orienteering with time windows** (Gavalas et al. 2014 survey; Gunawan et al. 2016) | The research name for "choose the best places that fit the time, with opening hours" | Our version is small (a few blocks a day), so simple rules plus a short search are enough. No solver needed |
+
+**Block structure (one row per block, stored in the database)**
+
+| Field | Example | Where it comes from |
+|---|---|---|
+| `block_id`, `destination_id`, `version`, `status` | `jai-oldcity-am-01`, v1, `owner_approved` | Generator; status moves `draft → auto_checked → claude_reviewed → owner_approved` (or `needs_recheck`) |
+| `slot` | `morning` / `afternoon` / `evening` / `full_day` | Generator rule from stop hours and the type of place |
+| `area_id` | `jaipur-old-city` | **Clustering by real walking distance** (stops in one block ≤ ~1.2 km apart) |
+| `stops[]` | catalogue `place_id`, order, suggested minutes (min–max) | Catalogue only. **Duration** is an estimate per place type (palace 90–120 min, museum 60–90, temple 30–45), owner-adjustable |
+| `walk_m`, `inner_travel_min` | 877 m, 11 min | Routing table (below) |
+| `interests[]` | history, architecture, spiritual, food, nature, markets, photography, family, nightlife | From Wikidata types + Wikivoyage section, owner-adjustable |
+| `pace` and effort notes | easy / moderate / active; "steep climb" | Generator + owner |
+| `season` | good months; `avoid_midday_heat`; `indoor_share` | Owner's best-season months per city + place type (indoor or outdoor) |
+| Opening days and hours | *not stored in the block* | **Read from each stop's catalogue row at plan time** (Wikivoyage `hours`, 2-year rule) |
+| Cost | *not stored in the block* | **Summed from the stops' catalogue prices at plan time**, each with its year |
+| `text` | title (≤ 8 words), intro (≤ 60 words), one tip per stop (≤ 30 words) | AI draft from the stops' **source text only**, labelled "AI suggestion" |
+| `provenance` | each stop's source, page revision ID, `lastedit`; model ID, prompt version; reviewer and date | Import job + generator |
+
+**Key design choice:** prices, opening hours, photos and credits are **never written into AI text**. They are shown from the catalogue when the plan is displayed. So a price change needs no new AI text, and the AI can't state a wrong price.
+
+**How many blocks a city needs** *(estimate)*
+- About **1–3 blocks per area cluster** (different times of day or interest focus), plus **day trips** (for Jaipur, the Amber–Jaigarh fort hill is a full-day block).
+- A small city with 25–30 mappable sights (Pokhara, Hoi An): **~10–14 blocks**, enough for 4–5 different days. A large one with 60–80 (Kathmandu, Chiang Mai, Lisbon): **~25–35 blocks**.
+- Average ~18, so **~2,000 blocks for 110 cities**. Budget bands are **not** separate blocks; the assembler filters on the real stop prices. This revises Part 1b's 3,300.
+- Trips longer than the block library allows (up to 14 days) get honest **free time** slots ("Free afternoon: no more checked plans for this city"), not invented stops.
+
+**How blocks chain into a day (the assembler, plain code)**
+1. **Filter** the city's approved blocks: interests overlap, the trip's month is in `season`, the stops are open on that weekday (where hours are known), and entry prices fit the day's activity budget.
+2. **Fill slots:** morning → lunch → rest (optional) → afternoon → evening. Pace sets how many: relaxed = 2 blocks, standard = 2–3, packed = 3.
+3. **Travel between blocks** comes from a stored area-to-area **routing table** (walking and road). Rule *(estimate, Part 2 calibrates)*: walk when ≤ ~1.2 km (routing time + 5 min buffer). Otherwise take an auto-rickshaw or taxi: the free-flow road time × 3 + 10 min, because routing data has no traffic.
+4. **Meal and rest slots:** lunch about 12:30–14:30 and dinner after 19:30 (country defaults the owner sets). A **rest break** after lunch when `avoid_midday_heat` applies in hot months. Meal slots name an **area, a dish type and a price band** (product rule), never a restaurant as fact.
+5. **Check the result:** every stop is inside its known hours, no day is over the pace limit, and no single hop is over ~30 min. If a check fails, the assembler tries the next candidate block. These are small searches (a few blocks a day), the "orienteering with time windows" problem at toy size.
+6. **Weather swap (real data):** if MET Norway forecasts rain or high heat for a trip day, an outdoor afternoon block can be swapped for an indoor one from the same area.
+
+**How the AI personalises without inventing places**
+- **Input:** the user's free-text wish ("we love street food and hate early mornings") + the assembled plan (block and place IDs with names) + a list of **allowed alternative block IDs**.
+- **Output (strict JSON schema):** `swaps[]` (day, slot, `block_id` from an **enum of allowed IDs**), `notes[]` (`place_id` from an enum, text ≤ 25 words), and day titles. If the provider's strict JSON mode enforces `enum` values (to confirm in Part 2's benchmark; not checked here), an unknown ID can't even be generated. Either way, the backend rejects any ID that isn't on the list.
+- **Text checks (code):** any number in AI text must appear in that stop's source text (so "built in 1799" passes, "entry ₹50" is rejected). Capitalised names must match a catalogue name or the city (otherwise the note is dropped). Word limits. No "best", "must", "cheapest" or similar claims.
+- If the AI call fails, the plan still works without notes. Live AI is an extra, not a dependency.
+
+**Generated once, then checked twice (by Claude, then by the owner)**
+1. **Import** (monthly job): catalogue rows from Wikivoyage, Wikidata and Commons, each with source, revision ID and date.
+2. **Cluster and draft (code):** areas from walking distance; candidate blocks from areas × slot rules.
+3. **Write text (AI, offline batch):** title, intro and tips from the stops' source text only.
+4. **Automatic checks (code):** every `place_id` exists and has real coordinates; a photo with an allowed licence or the placeholder; slot within known hours; walking within limits; text rules (above). A failure keeps the block in `draft` with the reason.
+5. **Claude review (in a Claude Code session, using the owner's Pro plan, no API cost):** per city, read every block against its source rows. Flag invented claims, odd orders, wrong areas and tone problems. Write a short review file per city.
+6. **Owner review:** the owner reads the flagged blocks plus a sample in a simple review list (spreadsheet export or a dashboard view, decided in Part 2/3) and approves. **Only `owner_approved` blocks are served.**
+
+**Refreshing when prices or hours change**
+- **Prices, hours, photos:** nothing to regenerate; they're read live from the catalogue. The 2-year rule is re-applied on every monthly import.
+- **A stop's hours or closing days change:** the assembler re-validates automatically.
+- **A stop is removed, or its coordinates move more than ~200 m:** the block becomes `needs_recheck` and is **hidden** until it's regenerated and approved.
+- **The source text changes a lot**, or the prompt version is bumped: re-run the text step for that block and send it back through review.
+
+**Token cost and storage** *(estimates)*
+- Text generation: ~900 input + ~350 output tokens per block ≈ 1,250. With ~20% retries, **~2,000 blocks ≈ 3 M tokens**, about **8 days** of Groq's free 400K tokens/day (two models). That's a one-off, then only changed blocks.
+- Per user: **no AI call is needed** for a plan. The optional personal-touch call is ~1,500 tokens.
+- Storage: ~3 KB per block × 2,000 ≈ **6 MB**, ~18 MB with 3 versions kept. Small next to a free-tier database (the limit is checked in Part 3).
+- **Routing table:** one "table" request per city (all its places at once) gives every walking and road time. 110 cities ≈ 110 requests a month.
+  - Tested on the FOSSGIS routing service (`routing.openstreetmap.de`, profiles car, bike and foot): 3 runs per profile, 0.9–9.0 s.
+  - Its page sets "One request per second max" and "No scraping, no heavy usage", with attribution. The full German terms were blocked by bot protection, so whether a commercial app may use it is **unknown**.
+  - **Part 2 decides:** self-host OSRM (open source, needs a small server) or that service if its terms allow. Times come from OpenStreetMap data, so the credit is "© OpenStreetMap contributors".
+
+**Sample day: Jaipur, Old City (a weekday in November), built only from catalogue rows**
+
+All places, coordinates, prices and hours are real Wikivoyage listings (price and hours shown only when the listing was edited ≤ 2 years ago, with the year). Photos come from Wikidata P18 → Commons, with licences read from Commons. Travel times are from the routing test above.
+
+| Time | Item | Real data shown (source, year) | Photo (Commons) |
+|---|---|---|---|
+| 09:00–09:45 | **Hawa Mahal** (26.924000, 75.826720 · Q836531) | Open 9AM–5PM · Entry ₹10 Indian / ₹200 foreigner · Wikivoyage, 2026 | East façade, 3345×2509 · CC BY-SA 4.0 · Chainwit. |
+| 09:45–10:00 | Walk 622 m (routing: 8 min + buffer) | — | — |
+| 10:00–11:00 | **Jantar Mantar** (26.924722, 75.825000 · Q508634) | Open 9AM–5PM · ₹40 / ₹200 · Wikivoyage, 2026 · UNESCO (from the listing text) | 1984×1248 · Public domain · Knowledge Seeker |
+| 11:00–11:10 | Walk 255 m (3 min + buffer) | — | — |
+| 11:10–12:45 | **City Palace** (26.925500, 75.823600 · Q2723395) | ₹400 Indian / ₹1,200 foreigner · Wikivoyage, 2026 · **Hours: "Check opening times before you go"** (none in the listing) | 5300×2650 · FAL · A.Savin |
+| 12:45–13:10 | Auto-rickshaw or taxi, 2.6 km (4.3 min free-flow → plan ~23 min) | Fare: **Not available** (no dated source) | — |
+| 13:10–14:00 | **Lunch: MI Road area, lassi and snacks** (a dish type and area, no business named) | Price band ₹50–150 · from 1 Wikivoyage price, 2025. **Thin:** Jaipur has only 3 Eat prices edited since Nov 2024 | — |
+| 14:00–15:15 | Rest: back at your stay, or the shade of **Ram Niwas Garden** (26.915300, 75.818700 · Q2770471), which Wikivoyage says contains the museum | No price or hours in the listing (edited 2026) → "Check opening times before you go". It can be suggested **because it is a catalogue row**; a park that isn't in the catalogue couldn't be | — |
+| 15:15–15:40 | Walk 1.6 km (22 min) or auto (~16 min) | — | — |
+| 15:40–17:15 | **Albert Hall Museum** (26.911800, 75.819500 · Q4710411) | Open 9AM–5:30PM (the plan ends 15 min before closing) · ₹40 / ₹300 · Wikivoyage, 2026 | 4128×3096 · CC BY-SA 4.0 · Anjaliup79 |
+| 17:15–17:35 | Auto or taxi, 2.5 km (~18 min planned) | Fare: Not available | — |
+| 17:35–18:30 | **Birla Mandir** (26.892161, 75.815530 · Q4916529) | Free · Wikivoyage, 2026 · Hours: "Check opening times before you go" | 4672×3104 · CC BY-SA 2.0 · Jean-Marc Astesana |
+
+- **Blocks used:** `jai-oldcity-am` (Hawa Mahal → Jantar Mantar → City Palace; 877 m on foot), a lunch slot (MI Road area), `jai-ramniwas-pm` (Ram Niwas Garden + Albert Hall Museum: the museum is indoor, good in hot months), `jai-south-eve` (Birla Mandir).
+- **Day's entry total, shown with the year:** ₹490 for an Indian adult, ₹1,900 for a foreign adult (Wikivoyage, 2026). Plus food ₹50–150, an estimate from 1 price point. **Local transport: Not available.**
+- **Sample AI intro**, written only from the listing text: "Three old-city landmarks a short walk apart: the 1799 Hawa Mahal façade, the UNESCO-listed Jantar Mantar observatory and the City Palace complex." *AI suggestion.* The "1799" passes the number check because it's in the Hawa Mahal source text.
+- **What the sample shows honestly:** 3 of 6 places have no hours, transport fares are missing, and the food band rests on one price. The plan says so instead of guessing.
+
+### 11.2 Live prices without a contract: widgets, search boxes and deep links
+
+**Two rules that apply to every partner below**
+- **Google Play spam policy:** "We don't allow apps whose primary purpose is to drive affiliate traffic to a website or provide a webview of a website without permission from the website owner or administrator." VoyageHub's primary purpose is planning, so affiliate **links** are fine. But a screen that is mostly a partner's web widget sits close to that line.
+- **Attribution needs the browser:** Chrome Custom Tabs share the browser's state, a "shared cookie jar", so a booking made later in the same browser can still count. A WebView doesn't "share state with the browser". Booking.com's CJ programme is "**session based**": commission is earned only if the booking finishes in the same browser after the click. **So the app opens partner links in a Custom Tab, not a WebView.**
+
+| Partner | Way in without a contract | Tools (documented) | Mobile app placement | Live prices in the tool? | Commission (documented) | Approval and limits |
+|---|---|---|---|---|---|---|
+| **Booking.com** | CJ affiliate programme | "customizable banners, text links, and search box widgets", deep links | Not stated. CJ: "Booking.com has the capability to track mobile app purchases" | Not stated | "starts at 4% for completed accommodation stays"; session-based | "you need an active website, blog or social media profile"; **no social-media-only publishers**; no discount-voucher listings |
+| **Agoda** | Travelpayouts (Agoda's own partner pages are JavaScript-only) | Links only on the Travelpayouts page ("suitable for any type of traffic") | Not stated | No widget listed | **6%** of booking value before taxes (accommodation only) | **Cookie 1 day**, last click. Test: `agoda.com/search?textToSearch=Jaipur…` **redirected to the home page** ×3, so text search links don't work; links need Agoda's city IDs |
+| **Hostelworld** | Travelpayouts or Partnerize (Part 1b) | Links, search form | Not stated (Part 1b: app-to-app tracking exists) | Not stated | 40% "of the deposit" (stat box 5–7%); cookie 30 days | Terms ban bots or AI tools gathering prices (Part 1b). Test: `/st/hostels/asia/india/jaipur/` → 200 ×3, redirected to `/hostels/asia/india/jaipur/` (title "Best Hostels in Jaipur from €0.48", their own claim) |
+| **Klook** | Travelpayouts (Klook's own portal is JavaScript-only) | "Dynamic Widget" | Not stated. Accepts "Content Sites" and "Travel related websites" | Not stated | 5% (2% "Special Activities"); cookie 30 days | No PPC, no brand bidding, no unofficial discount codes. Test: search URL → **403** ×3 (bot block) |
+| **Viator** | Own programme, self-serve | Widgets: "up to 30 unique Viator experiences on your website"; links; Basic API | Not stated ("Embed a widget on your website") | Not stated for widgets. **Real-time availability and pricing is Full access only** | "a standard commission rate" (no % given); 30-day cookie | Basic Access instant. **No rule on showing ratings found** → verify at sign-up. Test: search URL → **403** ×3 |
+| **Aviasales** (flights) | Travelpayouts | Search form, calendar, schedule and popular-routes widgets; White Label; Data API | Not stated. Partners can promote the Aviasales app (secondary) | Not stated for widgets; the Data API is cached (Part 1b) | 40% of Aviasales' commission, "on average… 1.1% of the ticket price"; 30 days | No ad hijacking or direct linking; only network-provided materials. Test: `aviasales.com/search/DEL1012JAI1` → 200 ×3 |
+| **12Go** (trains, buses, ferries in Asia) | Travelpayouts (12Go's own agent site returned 405) | Links, search form | Not stated | No widget listed | 50% (stat box 4–5.5%); "about $2.9 per booking"; 30 days | Covers "Thailand, Sri Lanka, India, Vietnam, Laos, Cambodia" and more; **Nepal not named**. Test: route URL → 202 with an empty body ×3 (bot check) |
+| **IRCTC** | **None found.** Booking is only through IRCTC and its licensed partners | — | — | — | — | Test: `irctc.co.in/nget/train-search` **timed out** (25 s) ×3. Link to the home page only |
+| **ixigo** (trains) | Affiliate campaigns listed as **paused or closed** on Cuelinks and Admitad (secondary) | — | — | — | — | Test: `/search/result/train/NDLS/JP/10122026//` → **404** ×3; `…//1/0/0/0/ALL` → 200 ×3 (an app shell; whether it shows results wasn't verified). Observed, undocumented pattern |
+| **redBus** (buses) | Via the EarnKaro network (secondary: "up to ₹150 per conversion", 2024) | — | — | Route pages show offers, not a fare API | — | Test: `redbus.in/bus-tickets/delhi-to-jaipur` → 200 ×3, title "Delhi to Jaipur Bus - Book from 391 Buses…" |
+
+**Read the tests carefully:** a 403, 202 or bot page for our script doesn't mean the link fails in a real browser, and a 200 doesn't prove the page shows results. Every pattern stays **hand-tested on a phone** before release (as in section 8).
+
+**Decision**
+- **Android app: no embedded affiliate widgets.** None of the programmes read says apps or WebViews are an allowed placement. WebViews break session and cookie attribution. And widget prices can't carry our "source + date" label or our design tokens.
+- **Instead:** native buttons ("Check stays on Booking.com", "See tours on Viator", "Find trains on ixigo") that open **Custom Tabs**, with affiliate deep links added once each programme approves us. Buttons are built from fixed patterns, never from AI-made URLs.
+- **Live prices in the app** come only from APIs we can label: **Viator Basic Access** (tours) and **Travelpayouts Data API** (cached flights, "found n hours ago").
+- **Website (later):** search-box widgets fit naturally there, and most programmes ask for a website. The website is also the "active website" Booking.com's CJ programme requires.
+- **Honest gap:** no programme read documents mobile-app or WebView rules. Ask each programme at sign-up.
+
+### 11.3 Country scope
+
+**Real counts from 8 sample cities** (Wikivoyage "See" + "Do" listings, plus Wikidata and Commons; tested 2026-11-09). Kathmandu and Lisbon are counted across their district pages (3 and 6).
+
+| City (country) | Wikivoyage status | See + Do listings | Mappable (WV or Wikidata coordinates) | Linked photo (Wikidata P18) | Entry price ≤ 2 years | Hours ≤ 2 years | Sleep / Eat prices ≤ 2 years |
+|---|---|---|---|---|---|---|---|
+| **Jaipur** (India) | guide | 43 | 42 | 23 | **12** | 8 | 11 / 3 |
+| **Varanasi** (India) | usable | 28 | 24 | 12 | 2 | 2 | 0 / 0 |
+| **Kathmandu** (Nepal) | guide | 79 | 59 | 10 | 4 | 3 | 1 / 0 |
+| **Pokhara** (Nepal) | usable | 25 | 18 | 2 | 0 | 1 | 1 / 0 |
+| **Kandy** (Sri Lanka) | usable | 30 | 29 | 10 | 0 | 0 | 1 / 0 |
+| **Chiang Mai** (Thailand) | guide | 75 | 60 | 21 | 5 | 4 | 1 / 1 |
+| **Hoi An** (Vietnam) | guide | 27 | 25 | 2 | 1 | 1 | 0 / 0 |
+| **Lisbon** (Portugal) | guide | 76 | 68 | 58 | 4 | 5 | 0 / 0 |
+
+- **Photos beyond Wikidata** (single runs, 4 of 70 calls got "search too busy", not retried): many mappable sights without a Wikidata photo still have a geotagged Commons file within 150 m. Hoi An 18 of 20, Varanasi 11 of 12, Pokhara 10 of 16, Kandy 9 of 18. These need the owner to check that the photo shows the right place.
+- **Readiness check** (section 8 criteria):
+  - All 8 cities pass the Wikivoyage status test and the "≥ 10 mappable" test.
+  - Only **Jaipur, Chiang Mai, Kathmandu and Lisbon** pass "≥ 3 recent prices". Varanasi, Pokhara, Kandy and Hoi An would launch with prices shown as "Not available".
+
+**Country-level data (tested 2026-11-09)**
+
+| | India | Nepal | Sri Lanka | Thailand | Vietnam | Portugal |
+|---|---|---|---|---|---|---|
+| Price level, 2025 (US = 100, WDI) | 23.0 | 24.9 | 29.3 | 30.7 | 28.0 | 60.4 |
+| Restaurants and hotels, 2021 (World = 100, ICP) | 39.1 | 36.6 | 34.6 | 41.6 | 36.0 | 93.9 |
+| Household consumption, 2021 (ICP) | 43.2 | 46.9 | 50.6 | 64.9 | 53.4 | 112.8 |
+| Currency in Frankfurter v2 | INR ✓ | NPR ✓ | LKR ✓ | THB ✓ | VND ✓ | EUR ✓ |
+| Active GTFS transit feeds (Mobility Database) | 10 static | **0** | 1 static + 3 real-time (Colombo) | 2 static (none for Chiang Mai) | **0** | 26 static + 7 real-time |
+| Ground transport links | Link-out (IRCTC, ixigo, redBus) | **No partner found** | 12Go | 12Go | 12Go | Link-out |
+| Indian passport (scraped dataset, not for facts; section 9.7) | — | visa free | visa on arrival | 60 days | e-visa | visa required |
+| Advisories (FCDO, Canada) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Viator tours | Not testable without a key | same | same | same | same | same |
+| Cities in the old dataset (22 countries × 5) | Delhi, Mumbai, Jaipur, Agra, Goa | — | — | Bangkok, Phuket, Chiang Mai, Pattaya, Krabi | Hanoi, Ho Chi Minh City, Hoi An, Da Nang, Halong Bay | — (no Lisbon) |
+
+**The three scopes compared**
+
+| | A. India only | **B. India + Nepal, Sri Lanka, Thailand, Vietnam (+ Lisbon as the one global test city)** | C. Global |
+|---|---|---|---|
+| Attractions with coordinates | Good in tourist cities; smaller towns not measured | Good: every sample has 18–68 mappable sights | Good in big cities; Lisbon strongest |
+| Dated entry prices | Uneven (Jaipur 12, Varanasi 2) | Thin outside Jaipur (0–5 per city) | Thin (Lisbon 4) |
+| Photos | Good (Jaipur 23 linked) | Fewer linked; Commons geotags fill many gaps with owner checks | Best in Europe |
+| Budget estimates | One price zone | **One price zone:** restaurant and hotel levels 34.6–41.6, so Indian price anchors scale with small, documented factors | Price levels vary up to ~3×, so many more anchors are needed |
+| Transport | Link-outs, no fares | Link-outs + 12Go for 3 countries; Nepal has none | Uneven; strong GTFS in Europe |
+| Fit with PRODUCT.md users | Strong for "first market India" | **Strong:** budget students from India; easy visas for Indians in all four countries; same budget style | Matches "global product", but much of the effort serves non-core trips |
+| Owner review workload | Lowest | Medium (~5 countries) | Highest (old dataset: 22 countries) |
+| Main risk | Doesn't test multi-currency or a non-Indian city | Nepal and Sri Lanka have thin data; no Nepal transport partner | Thin, unchecked blocks in many countries; trust suffers |
+
+**Recommendation: scope B.** India first, then Nepal, Sri Lanka, Thailand and Vietnam, plus **Lisbon** as the single global test city (owner's choice in Part 1).
+- **Why:** these are the trips the core users actually take. The countries share one price zone, so budget estimates stay honest. Every currency is covered. It also exercises multi-currency, non-Indian content and a European city.
+- **Trade-offs:** fewer famous global cities at launch, and Nepal and Sri Lanka start with many "Not available" prices.
+- **One product decision this affects:** PRODUCT.md fixes **110 cities at launch**. With scope B, I suggest letting the **readiness report** set the number (likely ~40–60 ready cities). Unready cities can be requested, as the product already allows. That's the owner's call.
+
+**Part 1c open questions for the owner**
+1. **Scope B** (India + Nepal, Sri Lanka, Thailand, Vietnam + Lisbon) for launch?
+2. **City count:** keep "110 at launch", or launch with the cities that pass the readiness report?
+3. **No embedded widgets in the app** (Custom Tab buttons instead; widgets only on the website later): agree?
+
+## 12. Sources (all read 2026-11-08 unless noted; Part 1c read 2026-11-09)
 
 **Photos:**
 - Unsplash: [documentation](https://unsplash.com/documentation), [API terms](https://unsplash.com/api-terms), [API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines), [attribution](https://help.unsplash.com/en/articles/2511315-guideline-attribution), [hotlinking](https://help.unsplash.com/en/articles/2511271-guideline-hotlinking-images), [download tracking](https://help.unsplash.com/en/articles/2511258-guideline-triggering-a-download), [changelog](https://unsplash.com/documentation/changelog), [status](https://status.unsplash.com/).
@@ -653,7 +848,16 @@ Every data type the app shows (from the feature inventory) → the best **real**
 - Extras: [Ticketmaster getting started](https://developer.ticketmaster.com/products-and-docs/apis/getting-started/), [Ticketmaster terms](https://developer.ticketmaster.com/support/terms-of-use/) (27 Jun 2023), [Ticketmaster International Discovery](https://developer.ticketmaster.com/products-and-docs/apis/international-discovery/v2/); [Passport Index dataset](https://github.com/ilyankou/passport-index-dataset) (tested), [successor dataset](https://github.com/imorte/passport-index-data); [GOV.UK reuse](https://www.gov.uk/help/reuse-govuk-content), [OGL v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), [GOV.UK Content API](https://content-api.publishing.service.gov.uk/) (tested); [Canada advisories](https://travel.gc.ca/travelling/advisories), [Canada advisories JSON](https://data.international.gc.ca/travel-voyage/index-alpha-eng.json) (tested), [OGL-Canada](https://open.canada.ca/en/open-government-licence-canada); [US advisories API](https://cadataapi.state.gov/) (tested); [US advisories page](https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html) and [Smartraveller](https://www.smartraveller.gov.au/) (both could not reach, 403); [Transitland pricing](https://www.transit.land/plans-pricing/), [Transitland terms](https://www.transit.land/terms) (9 May 2025); [Openverse terms](https://docs.openverse.org/terms_of_service.html), [Openverse throttling](https://docs.openverse.org/api/reference/authentication_and_throttling.html), [Openverse API](https://api.openverse.org/v1/images/) (tested); [Flickr API terms](https://www.flickr.com/services/api/tos/) (9 May 2018); [Unsplash licence](https://unsplash.com/license), [Unsplash API terms](https://unsplash.com/api-terms).
 - AI: [Cerebras rate limits](https://inference-docs.cerebras.ai/support/rate-limits), [Cerebras pricing](https://www.cerebras.ai/pricing), [Cerebras structured outputs](https://inference-docs.cerebras.ai/capabilities/structured-outputs), [Cerebras privacy policy](https://www.cerebras.ai/privacy-policy); [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) (20 Oct 2026), [limits](https://developers.cloudflare.com/workers-ai/platform/limits/), [data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/) (16 Oct 2026), [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/); [Mistral rate limits help](https://help.mistral.ai/en/articles/698531-why-am-i-hitting-api-rate-limits-and-how-do-i-increase-them) (12 Aug 2026), [Mistral training opt-out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training) (3 Sep 2026); [GitHub Models](https://docs.github.com/en/github-models/use-github-models/prototyping-with-ai-models) (retired); [SambaNova rate limits](https://docs.sambanova.ai/docs/en/models/rate-limits); [Hugging Face Inference Providers pricing](https://huggingface.co/docs/inference-providers/pricing); [NVIDIA build](https://build.nvidia.com/), [NVIDIA API docs](https://docs.api.nvidia.com/); [OpenRouter limits](https://openrouter.ai/docs/api-reference/limits).
 
+**Part 1c (section 11, read 2026-11-09):**
+- Day-block methods: [TravelPlanner (ICML 2024)](https://proceedings.mlr.press/v235/xie24j.html), [TRIP-PAL (arXiv 2406.10196)](https://arxiv.org/abs/2406.10196), [ItiNera (arXiv 2402.07204)](https://arxiv.org/abs/2402.07204) ([EMNLP 2024 Industry](https://preview.aclanthology.org/fix-8040/2024.emnlp-industry.104), [code](https://github.com/YihongT/ITINERA)), [Google Trips announcement (19 Sep 2016)](https://blog.google/products/travel/see-more-plan-less-try-google-trips/), Gavalas et al. 2014 survey (DOI 10.1007/s10732-014-9242-5; abstract only, via search), Gunawan, Lau and Vansteenwegen 2016 (EJOR 255(2); via search).
+- Routing: [FOSSGIS routing service](https://routing.openstreetmap.de/about.html) (tested, foot and car tables); [FOSSGIS terms](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) (could not reach, bot protection); [OSRM API usage policy](https://github.com/Project-OSRM/osrm-backend/wiki/API%20Usage%20Policy) (via search).
+- Play and Android: [Google Play spam policy: Webviews and Affiliate Spam](https://support.google.com/googleplay/android-developer/answer/9899034?hl=en), [Chrome Custom Tabs](https://developer.chrome.com/docs/android/custom-tabs), [Android WebView guide](https://developer.android.com/develop/ui/views/layout/webapps/webview).
+- Affiliates: [Booking.com on CJ](https://www.cj.com/en-gb/publisher/partners/booking.com), [Booking.com affiliate programme](https://www.booking.com/affiliate-program/v2/index.html) (no specifics); Travelpayouts offers for [Aviasales](https://www.travelpayouts.com/en/offers/aviasales-affiliate-program), [12Go](https://www.travelpayouts.com/en/offers/12go-affiliate-program), [Klook](https://travelpayouts.com/en/offers/klook-affiliate-program), [Hostelworld](https://travelpayouts.com/en/offers/hostelworld-affiliate-program), [Agoda](https://www.travelpayouts.com/en/offers/agoda-affiliate-program); Viator [affiliate](https://partnerresources.viator.com/travel-commerce/affiliate/), [widgets](https://partnerresources.viator.com/travel-content/widgets/), [levels of access](https://partnerresources.viator.com/travel-commerce/levels-of-access/) (dated 27 Sep 2021). Could not reach: [Agoda partners](https://partners.agoda.com/) and [FAQ](https://partners.agoda.com/en-us/faq.html) (JavaScript-only), [Klook affiliate](https://affiliate.klook.com/) (JavaScript-only), [12Go agent site](https://agent.12go.asia/) (HTTP 405). Secondary (search results only): [redBus via EarnKaro](https://earnkaro.com/blog/redbus-affiliate-program/), [ixigo on Cuelinks](https://www.cuelinks.com/campaigns/ixigo-affiliate-program), [ixigo on affi.io](https://affi.io/m/ixigo-cps-in).
+- Link-pattern tests (3 runs each): booking.com, agoda.com, hostelworld.com, klook.com, viator.com, 12go.asia, aviasales.com, irctc.co.in, ixigo.com, redbus.in (results in section 11.2).
+- Country scope (tested): Wikivoyage parse API for Jaipur, Varanasi, Kathmandu (+3 districts), Pokhara, Kandy, Chiang Mai, Hoi An, Lisbon (+6 districts); Wikidata `wbgetentities` (149 items); Commons `geosearch` (single runs) and `imageinfo`; [WDI price level](https://api.worldbank.org/v2/country/IND;NPL;LKA;THA;VNM;PRT/indicator/PA.NUS.GDP.PLI?format=json&date=2025); ICP 2021 series 1111000 and 9260000; [Frankfurter v2 currencies](https://api.frankfurter.dev/v2/currencies); Mobility Database feeds CSV and Passport Index CSV (downloaded 2026-11-08).
+
 **Not verified anywhere in this document:**
+- Part 1c: mobile-app or WebView placement rules for any affiliate programme; whether any widget shows live prices; Viator's commission % and rating display rules; Agoda, Klook and 12Go direct terms; FOSSGIS commercial-use terms; Viator coverage per country; whether Groq's strict mode enforces `enum`; block durations, travel buffers and token counts (estimates); whether the ixigo pattern shows results in a browser.
 - AI: JSON reliability and latency; Groq, Gemini, Cloudflare and other paid prices; Cloudflare's Neurons-to-tokens conversion; Mistral's free limits.
 - Key-only APIs: none was called.
 - Partners: Travelpayouts INR and mobile-app rules; Viator display rules and India coverage; GetYourGuide and Klook access; Agoda's display rules.
