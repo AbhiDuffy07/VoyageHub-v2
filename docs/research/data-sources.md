@@ -1,8 +1,12 @@
-# VoyageHub v2 — data sources (research Part 1 of 3)
+# VoyageHub v2 — data sources (research Part 1 of 3, plus Part 1b)
 
 - **Date checked:** 2026-11-08 (every limit, term and test below is from this date unless a different date is given).
-- **Status:** research for the owner's decision. Part 2 (backend architecture) and Part 3 (database schema) build on it.
+- **Status:** research for the owner's decision. Part 2 (backend architecture) and Part 3 (database schema) build on it. **Part 1b** (section 9) goes deeper on every way to get *real* data: affiliate APIs, Indian trains and buses, budgets, place details, extras and more AI capacity. Section 10 is the **real data matrix**.
 - **Owner answers used:** the app **may earn money later** (affiliate links or ads), so every primary source must allow commercial use. AI providers are judged **from docs only**. Their JSON reliability and speed are tested in Part 2 with real keys.
+- **Owner answers, 2026-11-08 (after Part 1):**
+  1. Don't approve Gemini's paid tier yet. Decide the public-launch AI fallback after this research (section 9.8 has the recommendation).
+  2. Show Wikivoyage prices **only if they are 2 years old or less, always with the year**.
+  3. The launch city list comes after this research (section 8 proposes how to choose it).
 - **How facts are labelled:** **Documented** = read on the provider's own page (link given). **Tested** = a real call made from this machine today, 3 runs each, one after another. **Estimate** = my calculation, with the assumptions written down. **Could not reach** = the page failed or showed nothing; nothing was filled in from memory.
 
 ## 1. Decisions at a glance
@@ -11,25 +15,29 @@
 |---|---|---|---|---|---|---|---|
 | 1 | Photos | **Wikimedia Commons** (copies stored by us, owner-approved) | Commons hotlink at a standard width, then the photo placeholder. Unsplash API only for a place with no usable Commons photo | Pexels (new API keys paused; the old dataset's Pexels photos were wrong) | No | API: 200 req/min with a proper User-Agent; image files: no documented cap | **No user limit.** Photos are fetched once per destination at import time, not per user |
 | 2 | Catalogue (destinations + attractions) | **Wikidata** (CC0) as the backbone + **Wikivoyage** "See" listings (CC BY-SA) for the curated attraction list | The owner adds or fixes rows by hand in the Supabase dashboard | OpenStreetMap/Overpass (share-alike risk, public server bans app backends, timed out 2 of 3 runs); OpenTripMap (free tier non-commercial, looks unmaintained) | No | Offline import only; the app never calls these live | **No user limit** (data lives in our database) |
-| 3 | AI itinerary | **Groq `openai/gpt-oss-120b`** with strict JSON schema | Groq `openai/gpt-oss-20b` (separate quota) → **Gemini paid tier** → honest "We couldn't build this plan" | OpenRouter free models in production (50 requests/day, small models, some providers may train on prompts); **Gemini free tier for real users** (trains on prompts; not allowed for EEA/UK/Swiss users) | Yes (backend only) | Groq free: 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD per model | **~30 active planners per day, about 1 plan per minute at most.** This is the real bottleneck |
+| 3 | AI itinerary | **Groq `openai/gpt-oss-120b`** with strict JSON schema | Groq `openai/gpt-oss-20b` (separate quota) → **Cloudflare Workers AI** (free 10,000 Neurons/day, no training, requests fail at the limit instead of billing) → honest "We couldn't build this plan". Paid fallback for public launch: decided in Part 2 (section 9.8) | OpenRouter free models in production (50 requests/day, some providers may train on prompts); **Gemini free tier for real users** (trains on prompts; not allowed for EEA/UK/Swiss users); GitHub Models (retired 30 Jul 2026); SambaNova free (20 requests/day); Cerebras (no permanent free tier) | Yes (backend only) | Groq free: 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD per model | **~30 active planners per day, about 1 plan per minute at most.** This is the real bottleneck. Pre-built day plans (section 9.8) remove most per-user AI calls |
 | 4 | Weather | **MET Norway** (`api.met.no`, commercial use allowed) | Open-Meteo, **only while the app has no ads or subscriptions**, then "Weather not available" | Open-Meteo as primary (free tier is non-commercial only) | No (User-Agent required) | 20 requests/second total for the whole app | **No user limit.** Cached per destination: at most ~900 calls/day for 110 cities |
 | 5 | Currency rates | **Frankfurter v2** (161 currencies, daily, commercial use allowed) | ExchangeRate-API open endpoint (needs a credit link) → last stored rate with its date → "Conversion not available" | fawazahmed0 currency-api (terms page unreachable, data sources unclear) | No | No quotas; rate-limited only to stop abuse | **No user limit** (1–2 calls per day) |
 | 6 | Wikipedia summary (Overview tab) | **Wikipedia REST `page/summary`** | MediaWiki Action API `extracts`, then the stored copy | — | No | 200 req/min with a proper User-Agent | **No user limit** (stored at import time, refreshed monthly) |
-| 7a | Flight prices (later) | **Travelpayouts Data API: provisional** (decide after sign-up) | Hide the price card (product rule) and keep a plain "Check flights" link | Amadeus Self-Service (shut down July 2026); Kiwi Tequila (could not confirm it's open) | Yes (backend only) | Cached prices (48 h for "latest"); search API 200 queries/hour per IP | Data API cache: not measured |
+| 7a | Flight prices (later) | **Travelpayouts Data API: provisional** (decide after sign-up) | Hide the price card (product rule) and keep a plain "Check flights" link | Amadeus Self-Service (shut down July 2026); Kiwi Tequila (invitation only since May 2024); Skyscanner Travel API ("established business with a large audience"); Duffel (a booking API that charges for excess searches) | Yes (backend only) | Cached prices (48 h for "latest"); search API 200 queries/hour per IP | Data API cache: not measured |
 | 7b | Maps (later) | **MapLibre + OpenFreeMap tiles** (no key, commercial use allowed) | Self-hosted Protomaps file (one static file) | Google Maps SDK (key inside the app); OSM's own tile server; Stadia and MapTiler free plans (non-commercial) | No | "No limits on the number of map views" | **No documented limit** (donation-funded, no SLA) |
 | 7c | Trains and buses in India (later) | **Link out only**, with no prices | — | Any "train API" (no official public API exists; IRCTC works only through licensed partners) | No | — | — |
-| 7d | Booking links (later) | Plain search links to well-known sites, built from fixed patterns (never AI-made URLs) | The site's home page | — | No | — | — |
+| 7d | Booking links (later) | Plain search links to well-known sites, built from fixed patterns (never AI-made URLs); affiliate IDs added once the programmes approve us | The site's home page | — | No | — | — |
+| 7e | Tours and activities with live prices (later) | **Viator Basic Access** (free, self-serve, commission-based) | Plain "Find tours" link-out | GetYourGuide and Klook APIs (access not confirmed; their pages are JavaScript-only) | Yes (backend only) | Not documented on a readable page; search results may be cached for 1 hour only | Not measured |
+| 7f | Typical daily cost | **Wikivoyage price points (≤ 2 years old, with year)**, scaled by **World Bank ICP price levels** where a city has gaps, always labelled as an estimate | "Daily cost not available" | Numbeo (paid from $260/month; scraping banned); any hotel price API (none is free and open to a new app) | No | Keyless; yearly data | **No user limit** (stored) |
+| 7g | Opening hours and ratings | **Wikivoyage `hours`** (dated) | "Check opening times before you go" | Google Places, Foursquare and Tripadvisor (paid or no storage allowed, section 9.6) | No | — | **No user limit** (stored) |
 
 **The three things to know first**
 
 1. **The old dataset can't be imported as it is.** 52 of 110 cities share one tropical-beach photo. 35% of attractions have no coordinates. Every description is template filler ("Explore Jaipur, a vibrant destination in India."), and every cost is a meaningless string ("₹100L"). It also has **no Lisbon** (only 22 countries, exactly 5 cities each). Section 3 has the details.
-2. **The free AI tier is the bottleneck.** It's enough for development and a closed beta, but not for a public launch. The approved plan says "Gemini and other free models as fallbacks". That is no longer safe: Gemini's free tier trains on prompts and is not allowed for EEA/UK/Swiss users. The realistic fallback is **Gemini's paid tier**, which needs a billing account and therefore the owner's approval (section 4.3).
+2. **The free AI tier is the bottleneck.** It's enough for development and a closed beta, but not for a public launch. The approved plan says "Gemini and other free models as fallbacks". That is no longer safe: Gemini's free tier trains on prompts and is not allowed for EEA/UK/Swiss users. Part 1b found a better free fallback (**Cloudflare Workers AI**: no training, and it stops at the limit rather than billing). It also found a way to cut AI calls sharply: **pre-built day plans** made offline from the catalogue (section 9.8).
 3. **The "wow" is real and free.** Commons photos of Jaipur and Lisbon are sharp, bright, correctly placed and properly licensed. Wikivoyage plus Wikidata give 22–35 real attractions per city with coordinates (section 5).
+4. **Live prices for hotels, flights and train or bus fares are not free for a new app** (Part 1b). Booking.com's and Agoda's APIs need a signed contract, Skyscanner wants a large audience, Kiwi is invitation-only, Hotellook closed, and India has no legal fare API. The honest real sources are **cached flight prices** (Travelpayouts), **live tour prices** (Viator Basic Access, free on sign-up), **dated Wikivoyage prices**, and **World Bank price levels** for budget estimates. Everything else is a link-out (section 10).
 
 ## 2. Method
 
 - **Tested:** about 25 endpoints, each called 3 times in a row with `curl`. Raw responses were kept in a scratchpad outside the repo. User-Agent `VoyageHub-research/0.1 (https://github.com/AbhiDuffy07)`. Times are total request time from Windows 11 on a home connection in India. The first run is usually slower (cold cache).
-- **Documented:** official docs, terms and status pages read on 2026-11-08 (links in section 9).
+- **Documented:** official docs, terms and status pages read on 2026-11-08 (links in section 11).
 - **Not tested:** anything that needs a key: Groq, Gemini, Unsplash, Pexels, OpenTripMap, Travelpayouts. Also AI JSON reliability and latency (owner's choice: Part 2).
 - **Could not reach:**
   - Travelpayouts support articles (HTTP 403).
@@ -164,14 +172,14 @@
 - With packing lists and suggestions (cached), assume ~12,000 tokens per active planner per day. That gives **about 30 active planners per day** in total.
 - People who only browse use no AI at all.
 
-**Decision:** **USE Groq `openai/gpt-oss-120b`** with a strict JSON schema, and Pydantic validation after it anyway. **Fallbacks:**
+**Decision:** **USE Groq `openai/gpt-oss-120b`** with a strict JSON schema, and Pydantic validation after it anyway. **Fallbacks** (updated by Part 1b, section 9.8):
 1. Groq `openai/gpt-oss-20b` (same API, separate quota).
-2. **Gemini, paid tier** (no training, allowed for EEA/UK/Swiss users). Gemini's free tier is for development only, with test data, never real users.
+2. **Cloudflare Workers AI, free allocation** (no training on customer content; on the free plan requests fail at the daily limit, so it can never bill).
 3. Then S18's honest error.
 
-**NOT USING** OpenRouter's free models in production.
+Gemini's free tier is for development only, with test data, never real users. **NOT USING** OpenRouter's free models in production.
 
-**Owner decision needed before a public launch:** a Gemini or Groq billing account. It's free to set up, pay per use, and spend caps exist (Gemini added project spend caps on 12 Mar 2026). Prices were **not checked** here (Groq's pricing page didn't load); check them in Part 2. Until then, the free tier supports development and a small closed beta.
+**Public-launch paid fallback:** the owner deferred this (2026-11-08). Section 9.8 recommends choosing **one pay-per-use, no-training tier with a hard spend cap** after Part 2's benchmark. Prices were **not checked** here (Groq's pricing page didn't load). Until then, the free chain supports development and a small closed beta.
 
 ### 4.4 Weather
 
@@ -296,20 +304,22 @@ All sources agree within ~0.7%.
 
 **Currency** (Frankfurter v2, 2026-11-08): ₹1,000 = €9.48 · €100 ≈ ₹10,549 (from 0.0094792).
 
-**Attractions: Jaipur** (Wikivoyage "See", all with coordinates; 10 of 22 rows that have a Wikidata ID and a description)
+**Attractions: Jaipur** (Wikivoyage "See", all with coordinates; 10 of 22 rows that have a Wikidata ID and a description). The price column applies the owner's rule: shown only when the listing was edited in the last 2 years, with the year.
 
-| Name | Lat, long | Wikidata | Entry price (Wikivoyage, as written) | Description (start) |
+| Name | Lat, long | Wikidata | Entry price as the app would show it | Description (start) |
 |---|---|---|---|---|
-| Amber Fort | 26.985486, 75.851345 | Q456817 | ₹100/20 Indian adult/student; ₹500/100 foreign | "This massive fort-palace complex built in hybrid Hindu-Muslim style…" |
-| Jaigarh Fort | 26.986654, 75.845654 | Q2722759 | ₹35/100 Indian/foreigner | "Never conquered in battle… world's largest cannon…" |
-| Nahargarh Fort | 26.939946, 75.816768 | Q2723401 | ₹50/200 | "…excellent views over Man Sagar lake…" |
-| Hawa Mahal | 26.924000, 75.826720 | Q836531 | ₹10 Indians, ₹200 foreigners | "Built in 1799 by Maharaja Sawai Singh as part of City Palace…" |
-| Jal Mahal | 26.953333, 75.846111 | Q2757538 | Free to view (private property, as of 2015) | "…water palace… in the middle of the Man Sagar Lake…" |
-| Jantar Mantar | 26.924722, 75.825000 | Q508634 | ₹40 Indians, ₹200 foreigners | UNESCO World Heritage site |
-| Albert Hall Museum | 26.911800, 75.819500 | Q4710411 | ₹40/300 Indian/foreigner | "A fine example of Indo-Saracenic architecture… opened… in 1887" |
-| Galtaji | 26.916920, 75.858120 | Q3635211 | ₹100 foreigners | "An ancient Hindu pilgrimage site…" |
-| Birla Mandir | 26.892161, 75.815530 | Q4916529 | Free | "…white marble with beautiful carvings…" |
-| Sisodia Rani Palace and Garden | 26.899269, 75.858629 | Q7530898 | ₹50/200 | "…tiered multi-level gardens…" |
+| Amber Fort | 26.985486, 75.851345 | Q456817 | **Not available** (listing last edited Oct 2018) | "This massive fort-palace complex built in hybrid Hindu-Muslim style…" |
+| Jaigarh Fort | 26.986654, 75.845654 | Q2722759 | ₹35 Indian / ₹100 foreigner · Wikivoyage, 2026 | "Never conquered in battle… world's largest cannon…" |
+| Nahargarh Fort | 26.939946, 75.816768 | Q2723401 | **Not available** (last edited Aug 2017) | "…excellent views over Man Sagar lake…" |
+| Hawa Mahal | 26.924000, 75.826720 | Q836531 | ₹10 Indian / ₹200 foreigner · Wikivoyage, 2026 | "Built in 1799 by Maharaja Sawai Singh as part of City Palace…" |
+| Jal Mahal | 26.953333, 75.846111 | Q2757538 | Free to view · Wikivoyage, 2026 | "…water palace… in the middle of the Man Sagar Lake…" |
+| Jantar Mantar | 26.924722, 75.825000 | Q508634 | ₹40 Indian / ₹200 foreigner · Wikivoyage, 2026 | UNESCO World Heritage site |
+| Albert Hall Museum | 26.911800, 75.819500 | Q4710411 | ₹40 Indian / ₹300 foreigner · Wikivoyage, 2026 | "A fine example of Indo-Saracenic architecture… opened… in 1887" |
+| Galtaji | 26.916920, 75.858120 | Q3635211 | ₹100 foreigner · Wikivoyage, 2026 | "An ancient Hindu pilgrimage site…" |
+| Birla Mandir | 26.892161, 75.815530 | Q4916529 | Free · Wikivoyage, 2026 | "…white marble with beautiful carvings…" |
+| Sisodia Rani Palace and Garden | 26.899269, 75.858629 | Q7530898 | ₹50 Indian / ₹200 foreigner · Wikivoyage, 2026 | "…tiered multi-level gardens…" |
+
+Across all 35 Jaipur "See" listings, 14 carry a price and **11 of those 14 pass the 2-year rule**. One caveat: `lastedit` is the date someone last edited the listing, not proof the price was re-checked that day. That's the best date Wikivoyage offers, so the app shows it as "Wikivoyage, {year}", never "verified".
 
 **Attractions: Lisbon** (Wikidata highlights linked from the Wikivoyage Lisbon guide; 22 of 22 with coordinates and a photo)
 
@@ -331,7 +341,7 @@ All sources agree within ~0.7%.
 - **Attractions: solid and honest.** Jaipur is excellent: 35 sights, all mappable, with dated prices. Lisbon highlights are excellent too. Lisbon's district lists are thinner (11 of 35 lack both coordinates and a Wikidata ID; 23 of 35 have no description), so the owner will need to fill some gaps.
 - **Weak spots:**
   - Wikidata descriptions are dry ("square in Lisbon"). Use the Wikivoyage or Wikipedia text with credit, or owner-reviewed AI drafts labelled as such.
-  - Wikivoyage prices can be old (`lastedit` back to 2017). Show them **only with their date** ("Entry ₹200 · Wikivoyage, Mar 2026"), or hide anything older than ~2 years (owner decision).
+  - Wikivoyage prices can be old (`lastedit` back to 2017). **Owner rule (2026-11-08):** show a price only when its listing was edited 2 years ago or less, always with the year ("Entry ₹200 · Wikivoyage, 2026"). Otherwise show "Not available".
 
 ## 6. Attribution and caching rules (also feeds S37 Privacy & legal)
 
@@ -339,7 +349,11 @@ All sources agree within ~0.7%.
 |---|---|---|---|---|
 | Commons photo | On each photo (S12 credit line; info button elsewhere) | "Photo: {Author} · {Licence} · Wikimedia Commons" (links to the file page + licence), "cropped" when cropped | CC0 / PD / CC BY / BY-SA / FAL | Indefinitely, while the licence holds (check monthly) |
 | Wikipedia summary | Under the Overview text | "From Wikipedia · CC BY-SA 4.0" (links to the article + licence) | CC BY-SA 4.0 | Indefinitely; refresh monthly |
-| Wikivoyage text / prices | Under the attraction text | "From Wikivoyage · CC BY-SA 4.0" (links to the article); price shows its `lastedit` date | CC BY-SA 4.0 | Indefinitely; refresh monthly |
+| Wikivoyage text / prices / hours | Under the attraction text | "From Wikivoyage · CC BY-SA 4.0" (links to the article). A price or opening hours appear **only if `lastedit` ≤ 2 years ago, with the year** | CC BY-SA 4.0 | Indefinitely; refresh monthly (re-apply the 2-year rule each time) |
+| World Bank (WDI price level, ICP 2021) | Under any budget estimate + S37 | "Estimate based on World Bank price levels ({year})" | CC BY 4.0 per the World Bank catalogue default (the ICP page itself states no licence; confirm) | Indefinitely; refresh yearly |
+| Eurostat price levels (EU cities only) | Same as above | "Source: Eurostat ({dataset DOI}), {access date}" | CC BY 4.0, but **not for non-EU countries' data commercially** | Indefinitely; refresh yearly |
+| Viator (later) | On each tour card | Viator name and link as the programme requires (exact display rules not readable, section 9.2) | Affiliate terms | **Search and product results ≤ 1 hour**; destinations and attractions weekly |
+| FCDO / Canada advisories (later) | Advisory card | "Contains public sector information licensed under the Open Government Licence v3.0" / "Contains information licensed under the Open Government Licence – Canada" | OGL v3 / OGL-Canada | Refresh daily; show the "updated" date |
 | Wikidata | S37 | "Place data from Wikidata (CC0)" | CC0 | Indefinitely |
 | MET Norway | Next to weather | "Weather: MET Norway" | CC BY 4.0 / NLOD | Until the `Expires` header (≥ 3 h outside the Nordic region) |
 | Open-Meteo (fallback only) | Next to weather | "Weather data by Open-Meteo.com" (link) | CC BY 4.0 | No rule found; cache 1 h |
@@ -357,6 +371,8 @@ All sources agree within ~0.7%.
 5. **Open-Meteo's terms block monetisation.** → It's fallback only, with a reminder in Part 2's config.
 6. **ExchangeRate-API's free plan "can be discontinued without notice".** → It's the second source only; stored history covers gaps.
 7. **Travelpayouts details unverified** (403 pages). → The card stays hidden until verified.
+8. **Affiliate programmes change terms and close without much notice** (Part 1b): Hotellook closed (Oct 2025), Kiwi went invitation-only (May 2024), Tripadvisor's Content API is deprecated, GitHub Models retired (Jul 2026). → Every partner feature is optional: if a partner disappears, the card hides and a plain link-out remains. Nothing in the trip plan depends on a partner.
+9. **Scraped "open" datasets** (Passport Index visa data) look free but copy another site. → Not used for facts a traveller acts on (section 9.7).
 
 ## 8. What Part 2 (backend) must handle
 
@@ -370,6 +386,10 @@ All sources agree within ~0.7%.
 | FX rates | Table (date, base, quote, rate, provider) | Once a day (after ~16:30 CET); never overwrite history |
 | AI plans / suggestions / packing | Database; the cache key holds **every input** (destination, days or dates, travellers, budget minor units + currency, sorted interests, category, prompt version, model ID) | Only schema-valid output is cached |
 | Flight prices (later) | Cache per origin, destination and month | 24 h, and never past the source's `expires_at` |
+| Pre-built day plans (section 9.8) | Database, per destination × theme × budget band × prompt version | Rebuilt when the catalogue or prompt version changes; owner spot-checks |
+| Budget anchors (Wikivoyage prices, World Bank / Eurostat price levels) | Database, with source and year | Wikivoyage monthly; World Bank and Eurostat yearly |
+| Tours (Viator, later) | Backend cache per destination search | **≤ 1 hour** (Viator's rule); destinations/attractions weekly, locations monthly |
+| Travel advisories (later) | Backend cache per country | Daily |
 
 **Rate limiting and protection**
 - Per user: a daily plan limit (start at ~5/day; S18 shows "today's plan limit"), **one generation in flight per user**, and a general per-user request limit.
@@ -378,7 +398,7 @@ All sources agree within ~0.7%.
 - MET Norway: total < 20 req/s (automatic with caching).
 
 **Fallback order** (each step logged server-side; clients never see raw errors)
-- AI: Groq gpt-oss-120b → Groq gpt-oss-20b → Gemini paid → "We couldn't build this plan". Users in the EEA, UK or Switzerland **never** go to Gemini's free tier.
+- AI: pre-built day plans where they fit (no live call) → Groq gpt-oss-120b → Groq gpt-oss-20b → Cloudflare Workers AI (free) → [paid tier chosen in Part 2] → "We couldn't build this plan". Real users **never** go to Gemini's free tier.
 - Weather: MET Norway → Open-Meteo (non-commercial period only) → "Weather not available".
 - FX: Frankfurter v2 → ExchangeRate-API open → last stored rate with its date → "Conversion not available".
 - Wikipedia: stored copy (live REST, then Action API, only in the refresh job).
@@ -395,18 +415,200 @@ All sources agree within ~0.7%.
 |---|---|---|---|
 | 1 | **Groq** account + API key (free) | Before Part 2's AI benchmark | Primary AI; also confirms the free-plan limits on the console's Limits page |
 | 2 | **Google AI Studio** Gemini key (free, dev and test data only) | Part 2 | Fallback testing |
-| 3 | **Decision: a billing account** for a paid AI fallback (Gemini paid tier, or Groq's Developer plan), with spend caps | Before public launch | The free tiers can't legally or practically serve real users at scale (section 4.3) |
+| 3 | **Decision: a billing account** for one paid, no-training AI fallback (Groq Developer, Cloudflare Workers Paid or Gemini paid), with a hard spend cap | Before public launch, after Part 2's benchmark | The free tiers can't serve a public launch (sections 4.3, 9.8) |
+| 3b | **Cloudflare** account (free) + Workers AI API token | Part 2 | Free, no-training AI fallback |
 | 4 | A **project contact email** (e.g. a VoyageHub mailbox) | Part 2 | Goes in the User-Agent required by Wikimedia and MET Norway (your personal email shouldn't be used) |
 | 5 | **Travelpayouts** affiliate account + Data API token | Flight stage | Confirm INR, India routes and mobile-app eligibility |
 | 6 | Unsplash developer app (+ production application) | Only if Commons leaves gaps | Photo fallback |
-| — | **No key needed:** Wikimedia Commons, Wikipedia, Wikidata, Wikivoyage, MET Norway, Open-Meteo, Frankfurter, ExchangeRate-API open, OpenFreeMap | — | — |
+| 7 | **Viator** affiliate account (self-serve, gives a Basic Access API key at once) | Activities stage | Live tour prices; confirm India coverage and the display rules we couldn't read |
+| 8 | Affiliate programmes for links: **Booking.com** (via CJ), **Hostelworld** (via Partnerize), Travelpayouts (also carries other brands) | After the Play Store listing or a website exists | Earn commission on link-outs. Travelpayouts asks for "a public channel", and others review applications, so apply once there is something public to show |
+| — | **No key needed:** Wikimedia Commons, Wikipedia, Wikidata, Wikivoyage, MET Norway, Open-Meteo, Frankfurter, ExchangeRate-API open, OpenFreeMap, World Bank API, Eurostat API, GOV.UK Content API, Canada advisories JSON, Mobility Database catalogue | — | — |
+| ✗ | **Not needed:** a Google Cloud billing account (Places is not used, section 9.6) | — | — |
 
-**Open questions for the owner**
-1. Approve "Gemini **paid** tier, not free, as the AI fallback for real users"? This changes the approved stack's wording in CLAUDE.md.
-2. Show Wikivoyage entry prices with their date, or hide prices older than ~2 years?
-3. Lisbon is not in the old 110. Which cities make up the launch catalogue (keep the 110 names, swap some, add Lisbon)?
+**Owner answers (2026-11-08)** are applied above: no Gemini paid tier yet; Wikivoyage prices ≤ 2 years old with the year; launch list after this research.
 
-## 9. Sources (all read 2026-11-08 unless noted)
+**How to choose the launch city list (proposal):** Part 2's import job prints a **readiness report** for every candidate city. A city is ready when it has a Wikivoyage article at usable/guide/star level, ≥ 10 attractions with coordinates, ≥ 3 approved hero-quality Commons photos, a currency Frankfurter covers, and ideally ≥ 3 Wikivoyage prices that pass the 2-year rule. The owner picks the launch list from that report, Indian cities first, plus Lisbon.
+
+**Open questions for the owner (new from Part 1b)**
+1. **Daily cost as a labelled estimate?** PRODUCT.md says "prices only with a named source and date". A figure scaled from World Bank price levels has a source and year, but it is an *estimate*, not a price. Allow it with an "Estimate" label, or show daily cost only where real Wikivoyage prices exist?
+2. **Third-party ratings on tour cards?** Viator Basic Access gives review ratings and counts. They are real, but PRODUCT.md currently shows no ratings until VoyageHub has its own reviews. Show "4.6 ★ on Viator (1,203 reviews)" with the source, or hide them?
+3. **Pre-built day plans** (section 9.8): agree that plans are assembled mainly from AI-drafted, catalogue-checked day blocks made offline, with live AI only for the personal touches?
+
+## 9. Part 1b: every way to get real data
+
+Same rules as Part 1: official pages with links (section 11), real keyless calls (3 runs each, same User-Agent), no sign-ups, no installs. Many partner portals are JavaScript-only or block automated readers (HTTP 403); each one is named as **could not reach**.
+
+### 9.1 Hotels and hostels: real prices
+
+| | Booking.com | Agoda | Hostelworld | Travelpayouts (hotels) |
+|---|---|---|---|---|
+| Price API | **Demand API**: needs "Managed Affiliate Partner" status; Partner Centre access "provided by your Booking.com Account Manager after signing the agreed contract" | Affiliate Search API returns price and availability; access only after a commercial agreement ("Agoda does not provide demo accounts"); IP whitelist; rate limits "provided during onboarding" | API "offered on a case by case basis"; the affiliate terms say Hostelworld offers its Partner API "at its sole discretion" | **Hotellook API closed 20 Oct 2025** (Travelpayouts FAQ, via search summary; the FAQ itself returned 403) |
+| Plain affiliate links | Yes, via CJ. The page states no website, app or traffic minimum | Not checked (affiliate pages JavaScript-only in Part 1) | Yes, free, via Partnerize; applications reviewed. App-to-app tracking into the Hostelworld app exists | Home page names Booking.com, Viator and GetYourGuide among "90+ trusted brands"; Hostelworld and Klook have Travelpayouts offer pages (seen in search results only); the brand list page returned 403 |
+| Price display / caching rules | Not on the readable pages | "Do not compare the price/inventory you receive in the API with our website"; cache by `blockId` | **No bots or AI tools to gather prices** without written permission; links may not be used on price-comparison or metasearch sites without agreement | — |
+| Fit for VoyageHub now | **No.** Contract and account manager | **No.** Commercial agreement | **No API**; links yes | **No** |
+
+**Decision:** no free live hotel prices exist for a new app, so **NOT USING any hotel price API**. Stay suggestions stay as the product already defines them: **areas plus a price band plus a booking-site search link**. The price band comes from **Wikivoyage "Sleep" listings**. Jaipur has 48, 43 with a price, and **11 edited since 2024**: for example a budget room at ₹750 (2025) or a mid-range chain hotel at ₹4,038–4,560 per night (2026). Bands are aggregated, and no business is named as a fact. Wikivoyage's own city price key (Jaipur "Eat": budget under ₹200, mid-range up to ₹800, splurge above) gives the band edges. **Honest gap:** Lisbon's city page has no Sleep listings (they live on district pages), and many cities will have fewer than 3 recent prices. Then the band is "Not available".
+
+### 9.2 Tours and activities
+
+| | Viator | GetYourGuide | Klook |
+|---|---|---|---|
+| Access | **Basic Access: free and self-serve.** "By creating an affiliate account, you'll immediately get Basic Access to our API." "No prior approval or minimum requirements are needed" | Partner API spec is public (Apache-2.0 repo, token auth). Who qualifies: **could not reach** (partner portal JavaScript-only). Secondary sources say a commercial agreement is needed | Affiliate programme exists (via networks such as Travelpayouts). An affiliate API: **not confirmed** (portal JavaScript-only) |
+| Data | Basic: search summaries, single-product content and availability, **review ratings and counts**. Full reviews, photos, bulk data and real-time availability need **Full Access** ("Requires approval and certification") | Tours and activities marketplace; real-time calls, no caching (secondary source) | — |
+| Money | Commission on bookings made within **30 days** (cookie-based) | Commission | Commission |
+| Caching rules | Search and single-product results "may be cached for up to 1 hour"; search "must not be used for ingestion"; at most 50 products per call; destinations, attractions and tags cached and refreshed weekly; locations monthly. Going past the guidelines "may result in your integration being shut off" (summary) | — | — |
+| Display rules | **Could not reach** (`docs.viator.com` returned 403) | — | — |
+
+**Decision:** **Viator Basic Access, provisional, at the activities stage.** It's the only real, free, self-serve source of live tour prices found. It fits "plan here, book there": the user books on viator.com. Shown as clearly labelled partner content ("Tours on Viator · prices from Viator, live"), never mixed into the AI plan as fact. **Before use, confirm:** India coverage, the display rules, and whether ratings may be shown (owner question 2 in section 8). **Cookie caveat:** attribution relies on a browser cookie, so link-outs should open the system browser, not an in-app web view (worth checking at that stage).
+
+### 9.3 Flights
+
+| | Travelpayouts (Aviasales Data API) | Skyscanner Travel API | Kiwi Tequila | Duffel | Amadeus Self-Service |
+|---|---|---|---|---|---|
+| Access | Free affiliate sign-up: "Anyone with a public channel, such as a blog, website, or social media platform". Mobile apps not mentioned | "If you're an established business with a large audience, you can apply"; reviewed in 2 weeks; account manager | "Any new partnerships on the Tequila platform will be on an invitation only basis" (30 May 2024) | Self-serve sign-up | **Shut down 17 Jul 2026** |
+| Data and freshness | **Cached** prices found by users' searches; `/v2/prices/latest` = last 48 hours; each price has `expires_at` ("not recommended to use expired prices"); "recommended to use them to generate static pages" | "A blend of realtime and cached data" | — | Live airline offers, but it's a **booking** API: $3 per order; searches above a 1,500:1 search-to-book ratio cost $0.005 each | — |
+| Currency | `currency` parameter, default RUB. **INR not confirmed** | — | — | — | — |
+| Tested | `prices_for_dates` DEL→JAI without a token: **HTTP 401** ×3 (0.32–0.76 s), so a token is required | — | — | — | — |
+
+**Decision:** unchanged. **Travelpayouts is the only free, real flight-price source** open to us, and it's cached, not live. Show it as "From ₹X · found {n} hours ago on Aviasales", or hide the card. **NOT USING** Skyscanner, Kiwi or Amadeus (closed to us), nor Duffel (we never sell tickets, so every search would count against the booking ratio). **Honest gap:** live fares aren't free.
+
+### 9.4 India trains and buses
+
+- **data.gov.in:** **could not reach**. Every page, including the "Indian Railways Train Time Table" catalogue entry, the API docs and the Government Open Data License page, returned **HTTP 403**, both to the page reader and to `curl` from this machine in India (3 runs, 0.03–0.19 s). I did not try to get around the block. Secondary sources say the API needs a free key and that the timetable dataset has no fares. **Unverified.**
+- **Indian Railways / IRCTC:** the Ministry home page (updated 08-Nov-2026) links "Trains at a Glance – 2026" (a document) and IRCTC booking. No public API or data licence. `enquiry.indianrail.gov.in` failed to load. Secondary sources: no free official fare or availability API; the unofficial eRail API is "suspended".
+- **City transit (GTFS)**, from the Mobility Database catalogue (CC0, tested: 6,687 feeds, 1.4–4.7 s):
+  - **20 Indian feeds, 11 marked active:** Hyderabad Metro, Hyderabad TGSRTC buses, BMTC Bengaluru, Mumbai BEST, PMPML Pune, Ahmedabad (Janmarg + AMTS), Chennai, Hubli–Dharwad BRTS, Rajkot, Vapi.
+  - The Indian Railways feed is inactive.
+  - **No Jaipur feed.**
+  - Each feed has its own licence (for example Hyderabad Metro's open-data page, Kochi Metro's terms PDF).
+- **Delhi Open Transit Data** (`otd.delhi.gov.in`, Delhi Transport Dept + IIIT-Delhi): static GTFS (3,464 stops, 543 routes) **last updated 20 Jun 2024**. The download asks for a stated purpose and "Commercial / Non-Commercial"; real-time data needs an access-request form. Terms PDF: text not extracted (unverified).
+- **Decision:** **link-out only for trains and long-distance buses** (unchanged), with no fares and no scraping. **Later (v1.1+):** local transit help from active GTFS feeds for the cities that have them, after checking each feed's licence. **Honest gap:** no legal free source of Indian train or bus fares or seat availability.
+
+### 9.5 Realistic budgets: official price data
+
+| Source | What it gives | Tested | Licence |
+|---|---|---|---|
+| **World Bank WDI "Price level index (GDP)"** (`PA.NUS.GDP.PLI`; the old code `PA.NUS.PPPC.RF` now returns "indicator not found") | Country price level vs the US (= 100), yearly to **2025** | 0.08–0.50 s ×3. 2025: **India 23.0**, Vietnam 28.0, Indonesia 28.7, Thailand 30.7, Portugal 60.4, Japan 64.9, France 76.6 | CC BY 4.0 (World Bank catalogue default, commercial use allowed; check each dataset's label) |
+| **World Bank ICP 2021** (source 90) | Price levels **by spending category** (World = 100): restaurants and hotels, transport services, food, household consumption | 0.10–1.19 s ×3. Table below | ICP pages state no licence; CC BY 4.0 assumed from the catalogue default, **to confirm** |
+| **Eurostat price levels** (`prc_ppp_ind`, EU27 = 100) | Same idea for EU countries, newer (2024) | 0.53–1.35 s ×3. Portugal 2024: restaurants and hotels **75.5**, transport 89.2, overall consumption 85.0; France 110.0 / 108.9 / 107.9 | CC BY 4.0, but **"data for countries outside the EU" may not be reused commercially** |
+| Wikivoyage prices | Real local prices (rooms, meals, entry fees) with an edit date | See 9.1 and section 5 | CC BY-SA 4.0 |
+| Numbeo | City cost-of-living prices | — | **Paid**: API from $260/month; "free for personal use"; scraping "strictly prohibited". **NOT USING** |
+| BudgetYourTrip | — | **Could not reach** (403) | — |
+
+**ICP 2021 price level index (World = 100)**
+
+| Country | Household consumption | Restaurants and hotels | Transport services | Food |
+|---|---|---|---|---|
+| India | 43.2 | **39.1** | 61.6 | 58.2 |
+| Vietnam | 53.4 | 36.0 | 77.9 | 79.5 |
+| Indonesia | 62.5 | 44.8 | 71.8 | 89.5 |
+| Thailand | 64.9 | 41.6 | 66.7 | 84.2 |
+| Portugal | 112.8 | **93.9** | 173.3 | 117.8 |
+| France | 134.6 | 157.6 | 239.1 | 132.1 |
+| United States | 141.4 | 142.0 | 151.9 | 117.5 |
+| Japan | 150.0 | 147.9 | 338.2 | 199.5 |
+
+Read it as: restaurants and hotels cost about **2.4× more in Portugal than in India** (93.9 ÷ 39.1) at market exchange rates in 2021.
+
+**How to ground daily budgets (recommendation for Part 2/3):**
+1. **Anchor** each city on real Wikivoyage prices that pass the 2-year rule: a budget room, a cheap meal, typical entry fees.
+2. Where a city has too few anchors, **scale** a well-covered reference city in the same price zone with the ICP category ratio: restaurants and hotels for stay and food, transport services for transport. Prefer Eurostat (2024) inside the EU.
+3. Show the result as an **estimate with its sources and years** ("Estimate · Wikivoyage 2026 prices, World Bank 2021 price levels"). Never show it as a quoted price. Whether that is allowed is owner question 1 in section 8.
+
+**Honest gaps:** country price levels hide city differences (Mumbai vs a small town). ICP data is from 2021 (the next cycle's date wasn't found). There is no free, licensed source of current hotel rates.
+
+### 9.6 Place details: opening hours, ratings, photos
+
+| | Google Places (New) | Foursquare Places API | Tripadvisor Content API | Overture Places / FSQ OS Places (open data) |
+|---|---|---|---|---|
+| Free | Per SKU per month: Essentials 10,000, Pro 5,000, **Enterprise 1,000**, Photos 1,000. **`rating`, `userRatingCount` and `regularOpeningHours` are Enterprise fields** ($20 per 1,000 after the free 1,000); reviews are Enterprise + Atmosphere ($25). A call is "billed at the highest SKU rate among the fields requested" | Pro endpoints: "up to 10,000 free calls" in the marketing text, but the price table says **0–500 free** (conflict). **Rating, hours, photos and tips are Premium**, with no free band ($18.75 per 1,000) | **5,000 free calls/month**; a credit card is required; you set a daily budget (429 above it). **Deprecated:** "The legacy Tripadvisor Content API is no longer being updated. Please migrate to Terra" | Free download. Overture: **~88 million places**, monthly, CDLA-Permissive-2.0 + Apache-2.0, no OSM data. FSQ OS Places: Apache-2.0, 100M+ rows (Hugging Face, gated with automatic approval; last modified 15 Oct 2026) |
+| Storing | Only **place IDs** forever; latitude/longitude ≤ 30 days; don't "copy and save business names, addresses, or user reviews" | Pay-as-you-go: **"no caching permitted"** except place and photo IDs | **"No caching, storing or indexing is permitted"** except `location_id`; logos and rating images must be served from Tripadvisor URLs; displays "non-indexable by search engines" | Yes (permissive licences) |
+| Display | "Google Maps" attribution; credit photo and review authors with a link | Credit Foursquare | Tripadvisor bubble ratings and logo required | Attribution per source |
+| What it lacks | — | — | — | **No ratings, hours or photos.** Overture warns of "duplicates, a high junk rate, and low property completeness" |
+| Tested | — (needs a key) | — | — | Overture STAC catalogue 0.18–0.28 s ×3 (release 2026-10-21.0, ~5.5 M rows per file); FSQ metadata 0.57–0.78 s ×3 |
+
+**Can hard limits guarantee $0 on Google?** Mostly yes. Google documents that if you "lower its per-day quota… requests to that API fail for the rest of the day", while budgets "do *not* automatically cap… spending". Capping each SKU at its free amount ÷ 31 (Google's own example: 1,000 ÷ 31 = **32 Enterprise calls a day**) keeps usage inside the free tier. The risks: it still needs a billing account; every SKU (including Photos) must be capped; billing data can lag 48 hours; and one stray Enterprise field upgrades a whole call. **32 detail calls a day can't serve users, and the results can't be stored.**
+
+**Decision:** **NOT USING** Google Places, Foursquare's API or Tripadvisor for v1. The free amounts are tiny, storage is forbidden, and they demand third-party branding. **Opening hours come from Wikivoyage's `hours` field under the same 2-year rule.** Jaipur: 11 of 35 "See" listings have hours, 8 edited since 2024 (Hawa Mahal "9AM-5PM", 2026). Everywhere else the app shows "Check opening times before you go". **Ratings:** none in v1 (PRODUCT.md), with VoyageHub community reviews in v1.1 as planned. Overture / FSQ OS Places are kept in mind for a future "cafés nearby" feature, not for attractions. **Honest gap:** reliable opening hours and ratings for most attractions can't be had free and storable.
+
+### 9.7 Extras: events, visas, advisories, public transport, more photos
+
+| Need | Source checked | Finding | Decision |
+|---|---|---|---|
+| **Events** | Ticketmaster Discovery API | 5,000 calls/day, 5 req/s, key required. India not named in the coverage list. Terms: you shall not "derive revenues from the use or provision of the Ticketmaster API". The International Discovery API is "no longer accepting new API key requests" | **NOT USING.** Instead: **festivals by month** (Diwali, Jaipur Literature Festival, Santo António in Lisbon…) from Wikidata/Wikipedia, owner-reviewed, with dates checked each year. **Gap:** no free live event listings for India |
+| **Visa rules** | Passport Index dataset (`ilyankou`, MIT, **archived 12 Jan 2025**; successor `imorte`, MIT, updated 17 Feb 2026; both "scraped from passportindex.org") | Tested (0.27–0.67 s ×3, 39,601 pairs). Indian passport: Portugal and France "visa required", Japan "e-visa", Thailand "60" (visa-free days), Nepal "visa free", Sri Lanka "visa on arrival" | **NOT USING for facts.** A scraped, unofficial source can be out of date, and a wrong visa answer can ruin a trip. Show a **"Check visa rules" link to the destination's official government page** instead |
+| **Travel advisories** | UK FCDO via GOV.UK Content API · Canada `data.international.gc.ca` JSON · US `cadataapi.state.gov` · Australia Smartraveller | **FCDO:** keyless, "Anyone can use this API for any purpose", 10 req/s, beta; OGL v3 allows commercial reuse. Tested 0.07–1.07 s: India advice updated 2026-10-07, status "avoid all travel to parts". **Canada:** keyless, tested 2.2–3.9 s, 230 countries: India "Exercise a high degree of caution (with regional advisories)" (6 Nov 2026), Portugal "normal security precautions"; OGL-Canada allows commercial use (that it covers this feed is assumed, confirm). **US:** keyless, tested 2.5–3.7 s, 218 entries (India Level 2, published 15 Jun 2025); **no licence statement found**. **Australia:** could not reach (403) | **USE later (v1.1), FCDO + Canada**: level + "updated" date + link, labelled whose advice it is ("UK government advice"). They are written for UK and Canadian citizens, which the card must say. India's own MEA advisories: not checked |
+| **Public transport** | Transitland · Mobility Database | Transitland: free Explorer plan (5,000 queries/month) **excludes commercial use**; Pay-as-you-go includes 10,000 free/month with commercial use, then $1.50 per 1,000; attribution required. Mobility Database: CC0 catalogue, free GTFS downloads, feeds under their own licences; Lisbon has 8 feeds (Metro de Lisboa, Transportes Metropolitanos de Lisboa incl. real-time, Rodoviária de Lisboa) | **Later.** Use Mobility Database feeds directly (download, own licence check) for travel times (feature 23, v1.1); Transitland only if its API saves real work |
+| **More photos** | Openverse API · Flickr API · Unsplash API | **Openverse:** worked **without a key** (first call 504, then 7.7 s and 0.08 s); "Hawa Mahal" with commercial + modification licences gave 240 results from Flickr (CC BY 2.0, ~1024 px) and Commons. Terms: no scraping, and they "reserve the right to charge fees for commercial uses". **Flickr:** commercial API keys need manual approval and maybe fees; ≤ 30 photos per page; a non-endorsement notice is required (terms dated 2018). **Unsplash:** must hotlink and attribute; "compiling images… to replicate a similar or competing service" is banned | **Openverse as an owner-run search tool in the import job** to find CC BY / BY-SA Flickr photos where Commons has gaps. Files are stored under their CC licence, with the same quality rules. Commons stays primary; Unsplash stays the last resort |
+
+### 9.8 More AI capacity, and how caching cuts AI calls
+
+| Provider | Free limits (documented) | Production / real users | Trains on prompts? | Strict JSON schema |
+|---|---|---|---|---|
+| **Groq** (Part 1) | 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD per model | Unclear wording ("not for consumer use") | No | Yes (gpt-oss) |
+| **Cloudflare Workers AI** | **10,000 Neurons/day** (resets 00:00 UTC); text generation 300 RPM. On the free plan "further operations will fail with an error", so **no surprise bill** | No restriction found on the pages read (terms not read) | **No**: "Cloudflare does not use Customer Content processed by Workers AI to train AI models" | `json_schema` supported, but "can't guarantee that the model responds according to the requested JSON Schema"; no streaming |
+| **Cerebras** | **No permanent free tier**: a one-time $5 credit after adding a card, expires in 30 days; 5 RPM, 1M tokens/day | Free tier "not intended for production use" | Not stated | Yes (`strict: true` on gpt-oss-120b) |
+| **Mistral** | Free mode limits shown only in the console (not read) | "intended for evaluation and prototyping" | **Opt-out toggle**: inputs and outputs "may be included in Mistral's model training programs" | Docs page 404 (not checked) |
+| **OpenRouter `:free`** (Part 1) | 20 RPM; 50/day (1,000/day after buying 10 credits) | "Usually not suitable for production" | Depends on provider | Some models |
+| **SambaNova** | **20 RPM, 20 requests/day**, 200K tokens/day | Free tier: not described as production | Not stated | Not stated |
+| **GitHub Models** | — | **Retired 30 Jul 2026** | — | — |
+| **Hugging Face Inference Providers** | **No free credits** for free users ($2/month for PRO) | — | — | — |
+| **NVIDIA build.nvidia.com** | "Free inference"; limits not stated | Framed as "build prototype applications" (terms not read) | Not checked | Not checked |
+
+**Neurons vs tokens:** Cloudflare bills per model in "Neurons", and the conversion wasn't checked. Part 2 measures how many plans 10,000 Neurons buys.
+
+**Caching identical plans: how much it really saves**
+- **Exact-match cache** (key = every input, as in section 8): safe, but few hits. Exact budgets, dates and interest mixes rarely repeat. Even after normalising (budget into 3 bands, groups into solo / pair / group, interests sorted and capped at 3, month → season), the 20 most popular cities × 4 trip lengths × 3 bands × 3 group types × ~20 interest sets × 4 seasons is **~57,600 keys**. Early on, most requests miss. *Estimate, not measured.*
+- **Better: pre-built day plans (recommended).** Generate a library of **themed day blocks** per destination *offline*: "old city and bazaars", "forts day", "food walk" × budget band. Each block uses only catalogue attractions, is checked against real coordinates and carries the "AI suggestion" label. A user's plan is then **assembled by the backend** (no AI call): choose blocks by interests, order them by days, apply real money figures (section 9.5) and dates. An optional small AI call adds personal touches.
+  - **Rough cost:** 110 cities × ~10 themes × 3 bands = **~3,300 blocks** × ~1,500 tokens ≈ **5 M tokens**. That's about **13 nights** of Groq's free 400K tokens/day (two models), run once, then refreshed only when the catalogue changes. *Estimate.*
+  - **Effect:** browsing and most plan generation need no live AI, so the free tier serves far more than ~30 planners a day. Live AI covers only the personal touches (~1,500 tokens: ~130/day per Groq model) and odd requests.
+  - **Trade-off:** plans are less unique, and quality depends on the block library. The owner can't review 3,300 blocks by hand, so spot checks plus automatic catalogue validation.
+- **Also:** cache packing lists per destination × season × trip-length band, and cache suggestions per destination. Both repeat a lot.
+
+**Public-launch fallback: recommendation (the owner decides after Part 2)**
+- **Beta (free):** day blocks → Groq 120b → Groq 20b → Cloudflare Workers AI free → honest error. Total cost $0, guaranteed by Cloudflare failing at the limit and by Groq's hard limits.
+- **Public launch:** add **one paid, pay-per-use, no-training tier with a hard spend cap**. Candidates:
+  - **Groq Developer:** same API and models as the primary, so the least code.
+  - **Cloudflare Workers Paid:** a different company, so better resilience.
+  - **Gemini paid:** allowed for EEA users.
+- Part 2's benchmark (JSON validity, latency, cost per plan with real keys) picks one. My lean: **Groq Developer as the paid tier, with Cloudflare kept as the independent free backup**. Prices were not checked here.
+
+## 10. Real data matrix
+
+Every data type the app shows (from the feature inventory) → the best **real** source → whether it's free and legal for a commercial app → what it needs → the honest gaps.
+
+| # | Data type (feature #) | Best real source | Free + legal (commercial)? | Needs | Honest gaps that can't be filled for free |
+|---|---|---|---|---|---|
+| 1 | Destination photos (7, 14) | Wikimedia Commons, stored copies; Openverse/Flickr CC as gap-filler | Yes | User-Agent; owner approval | Small towns may lack hero-quality photos → placeholder |
+| 2 | Attraction photos (17) | Wikidata P18 → Commons | Yes | — | Some attractions have none → placeholder |
+| 3 | Overview text (16) | Wikipedia REST summary | Yes (CC BY-SA) | Credit line | — |
+| 4 | Attractions + map pins (17, 22) | Wikivoyage "See" + Wikidata | Yes | Import job | Thin district pages (Lisbon); no pin without real coordinates |
+| 5 | Attraction descriptions | Wikivoyage text; Wikidata | Yes | Credit line | Wikidata text is dry; some listings have none |
+| 6 | Opening hours | Wikivoyage `hours` (≤ 2 years old) | Yes | — | **Most attractions** (Jaipur: 8 of 35 recent) → "Check opening times" |
+| 7 | Entry prices | Wikivoyage `price` (≤ 2 years, with year) | Yes | — | Old or missing → "Not available" (Jaipur: 11 of 35 pass) |
+| 8 | Ratings and reviews (9, 15, 18) | None free and storable → VoyageHub community reviews (v1.1) | — | — | Google/Foursquare/Tripadvisor: paid, no storage, or branding |
+| 9 | Best season (15) | Owner-written months (Wikivoyage climate text as input) | Yes | Owner time | Free commercial climate normals **not researched** |
+| 10 | Weather now + trip forecast (15, 28) | MET Norway | Yes | User-Agent | No observed "current" weather; 9-day horizon |
+| 11 | Typical daily cost (15, 34) | Wikivoyage anchors + World Bank ICP / Eurostat scaling | Yes (CC BY-SA / CC BY 4.0; ICP licence to confirm) | Owner decision on estimates | City-level differences; ICP is 2021; no live hotel rates |
+| 12 | Stay suggestions + price band (25) | Areas + Wikivoyage Sleep prices aggregated + booking search link | Yes | Affiliate sign-up for commission (optional) | **No free live hotel prices** (Booking/Agoda need contracts; Hostelworld discretionary; Hotellook closed) |
+| 13 | Food suggestions + price band (25) | Dish types + Wikivoyage Eat prices / price key + ICP restaurants level | Yes | — | Few recent Eat prices (Jaipur: 3 since 2024) |
+| 14 | Tours and activities + live prices (25) | Viator Basic Access | Free (commission) | Viator affiliate sign-up (self-serve) | India coverage and display rules unconfirmed; reviews and photos need Full Access |
+| 15 | Flight prices "from ₹X" (26) | Travelpayouts Data API (cached ≤ 48 h) | Free (affiliate) | Sign-up + token; a "public channel" | **No free live fares**; INR and mobile-app eligibility unconfirmed |
+| 16 | Train and bus options (India) | Link-out (IRCTC, redBus, ixigo) | Yes (links) | Hand-tested URL patterns | **No legal free fares, schedules API or availability**; data.gov.in unreachable |
+| 17 | Local transit / travel time (23) | Mobility Database GTFS feeds | Catalogue CC0; feeds own licences | Per-feed licence check | **No Jaipur feed**; Delhi data from 2024; routing engine not researched |
+| 18 | Map tiles (10, 22) | OpenFreeMap | Yes | — | No SLA |
+| 19 | Currency conversion (37) | Frankfurter v2 | Yes | — | — |
+| 20 | AI plan, packing list, stories (13, 21, 30) | Day-block library + Groq → Cloudflare Workers AI | Yes (no training) | Groq + Cloudflare keys | Free capacity; a paid tier is needed for a public launch |
+| 21 | Visa rules | Link to official government pages | Yes | Owner-curated link table | No free, official, structured visa dataset |
+| 22 | Travel advisories | FCDO (OGL v3) + Canada (OGL-Canada) | Yes | — | Written for UK/Canadian citizens; India MEA not checked; US licence unclear |
+| 23 | Events and festivals | Wikidata/Wikipedia festivals by month, owner-reviewed | Yes | Yearly date check | **No free live event listings for India** |
+| 24 | Category chips / collections (6, 12) | Wikidata types + Wikivoyage + owner tags | Yes | Owner curation | — |
+| 25 | Booking links (25, 26) | Fixed URL patterns (+ affiliate IDs later) | Yes | Booking.com (CJ), Hostelworld (Partnerize), Viator, Travelpayouts sign-ups | Patterns are observed, not documented → hand-tested |
+| 26 | Scratch map / country shapes (43) | Not researched | — | — | Part 2/3 |
+
+**What can't be filled for free, in one line:** live hotel prices, live flight fares, Indian train or bus fares and availability, ratings and reviews, reliable opening hours for most places, and live events in India. Each of these shows "Not available" or a link-out, never a guess.
+
+## 11. Sources (all read 2026-11-08 unless noted)
 
 **Photos:**
 - Unsplash: [documentation](https://unsplash.com/documentation), [API terms](https://unsplash.com/api-terms), [API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines), [attribution](https://help.unsplash.com/en/articles/2511315-guideline-attribution), [hotlinking](https://help.unsplash.com/en/articles/2511271-guideline-hotlinking-images), [download tracking](https://help.unsplash.com/en/articles/2511258-guideline-triggering-a-download), [changelog](https://unsplash.com/documentation/changelog), [status](https://status.unsplash.com/).
@@ -441,4 +643,19 @@ All sources agree within ~0.7%.
 - Maps: [OpenFreeMap](https://openfreemap.org/), [OpenFreeMap terms](https://openfreemap.org/tos/) (14 Oct 2026), [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/), [MapTiler pricing](https://www.maptiler.com/cloud/pricing/), [Stadia pricing](https://stadiamaps.com/pricing/), [Protomaps](https://protomaps.com/), [Google Maps pricing](https://developers.google.com/maps/billing-and-pricing/pricing), [Google Maps India pricing](https://mapsplatform.google.com/pricing/).
 - Booking and transport: [Booking.com affiliate programme](https://www.booking.com/affiliate-program/v2/index.html), [Skyscanner affiliates](https://www.partners.skyscanner.net/product/affiliates), [ConfirmTkt](https://www.confirmtkt.com/), [ixigo](https://www.ixigo.com/).
 
-**Not verified anywhere in this document:** AI JSON reliability and latency; any key-only API; Groq and Gemini paid prices; Travelpayouts INR and mobile rules; free egress for photo storage; GitHub project activity for Frankfurter, Open-Meteo and OpenFreeMap.
+**Part 1b (section 9):**
+- Hotels and hostels: [Booking.com Demand API prerequisites](https://developers.booking.com/demand/docs/getting-started/prerequisites), [Booking.com affiliate programme](https://www.booking.com/affiliate-program/v2/index.html), [Agoda affiliate API FAQ](https://developer.pps.agoda.com/docs/faq) (updated 4 Jun 2026), [Hostelworld partner solutions](https://partners.hostelworld.com/solutions), [Hostelworld affiliate terms PDF](https://partners.hostelworld.com/wp-content/uploads/2026/05/new-affiliate-tcs-1.pdf) (file dated 19 May 2026), [Travelpayouts: closure of Hotellook](https://support.travelpayouts.com/hc/en-us/articles/29534131568530-FAQ-on-the-closure-of-Hotellook) (could not reach, 403; date from search summary).
+- Activities: [Viator affiliate programme](https://partnerresources.viator.com/travel-commerce/affiliate/), [Viator levels of access](https://partnerresources.viator.com/travel-commerce/levels-of-access/), [Viator technical guide](https://partnerresources.viator.com/travel-commerce/technical-guide/), [Viator attribution](https://partnerresources.viator.com/blog/attribution/), [Viator API docs](https://docs.viator.com/partner-api/affiliate/technical) (could not reach, 403), [GetYourGuide partner API spec](https://github.com/getyourguide/partner-api-spec), [GetYourGuide partner portal](https://partner.getyourguide.com/) and [Klook affiliate](https://affiliate.klook.com/) (both JavaScript-only).
+- Flights: [Travelpayouts API docs](https://travelpayouts.github.io/slate/), [Travelpayouts home and FAQ](https://www.travelpayouts.com/en/), [Kiwi.com partnerships (30 May 2024)](https://media.kiwi.com/articles-and-interviews/better-for-business-kiwi-com-takes-a-new-approach-to-partnerships/), [Skyscanner Travel API](https://www.partners.skyscanner.net/product/travel-api), [Duffel pricing](https://duffel.com/pricing).
+- India transport: [data.gov.in timetable catalogue](https://www.data.gov.in/catalog/indian-railways-train-time-table), [data.gov.in APIs](https://www.data.gov.in/apis) and [GODL](https://www.data.gov.in/government-open-data-license-india) (all could not reach, 403), [Indian Railways](https://indianrailways.gov.in/), [Delhi Open Transit Data](https://otd.delhi.gov.in/) ([static data](https://otd.delhi.gov.in/data/static); [terms PDF](https://otd.delhi.gov.in/terms) not extracted), [Mobility Database](https://mobilitydatabase.org/) ([terms](https://mobilitydatabase.org/terms-and-conditions), [feeds CSV](https://files.mobilitydatabase.org/feeds_v2.csv), tested).
+- Budgets: [World Bank ICP](https://www.worldbank.org/en/programs/icp), [ICP data](https://www.worldbank.org/en/programs/icp/data), [World Bank data licences](https://datacatalog.worldbank.org/public-licenses), [World Bank terms](https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets), [WDI price level API](https://api.worldbank.org/v2/country/IND/indicator/PA.NUS.GDP.PLI?format=json) and [ICP 2021 API](https://api.worldbank.org/v2/sources/90/series?format=json) (tested), [Eurostat PPPs](https://ec.europa.eu/eurostat/web/purchasing-power-parities), [Eurostat copyright](https://ec.europa.eu/eurostat/help/copyright-notice), [Numbeo API](https://www.numbeo.com/common/api.jsp), [Numbeo terms](https://www.numbeo.com/common/terms_of_use.jsp), [BudgetYourTrip](https://www.budgetyourtrip.com/) (could not reach, 403).
+- Place details: [Google Maps pricing](https://developers.google.com/maps/billing-and-pricing/pricing), [billing FAQ](https://developers.google.com/maps/billing-and-pricing/faq), [Places SKU details](https://developers.google.com/maps/billing-and-pricing/sku-details/places), [Places policies](https://developers.google.com/maps/documentation/places/web-service/policies), [manage costs](https://developers.google.com/maps/billing-and-pricing/manage-costs); [Foursquare pricing](https://foursquare.com/pricing/), [Foursquare response fields](https://docs.foursquare.com/fsq-developers-places/reference/response-fields), [Foursquare usage guidelines](https://docs.foursquare.com/fsq-developers-places/reference/usage-guidelines) (12 Feb 2026), [FSQ OS Places access](https://docs.foursquare.com/data-products/docs/access-fsq-os-places) (31 Mar 2026); [Tripadvisor Content API overview](https://tripadvisor-content-api.readme.io/reference/overview), [FAQ](https://tripadvisor-content-api.readme.io/reference/faq), [display requirements](https://tripadvisor-content-api.readme.io/reference/display-requirements), [caching policy](https://tripadvisor-content-api.readme.io/reference/caching-policy); [Overture attribution](https://docs.overturemaps.org/attribution/), [Overture places guide](https://docs.overturemaps.org/guides/places/) (21 Oct 2026), [Overture STAC catalogue](https://stac.overturemaps.org/catalog.json) (tested).
+- Extras: [Ticketmaster getting started](https://developer.ticketmaster.com/products-and-docs/apis/getting-started/), [Ticketmaster terms](https://developer.ticketmaster.com/support/terms-of-use/) (27 Jun 2023), [Ticketmaster International Discovery](https://developer.ticketmaster.com/products-and-docs/apis/international-discovery/v2/); [Passport Index dataset](https://github.com/ilyankou/passport-index-dataset) (tested), [successor dataset](https://github.com/imorte/passport-index-data); [GOV.UK reuse](https://www.gov.uk/help/reuse-govuk-content), [OGL v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), [GOV.UK Content API](https://content-api.publishing.service.gov.uk/) (tested); [Canada advisories](https://travel.gc.ca/travelling/advisories), [Canada advisories JSON](https://data.international.gc.ca/travel-voyage/index-alpha-eng.json) (tested), [OGL-Canada](https://open.canada.ca/en/open-government-licence-canada); [US advisories API](https://cadataapi.state.gov/) (tested); [US advisories page](https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html) and [Smartraveller](https://www.smartraveller.gov.au/) (both could not reach, 403); [Transitland pricing](https://www.transit.land/plans-pricing/), [Transitland terms](https://www.transit.land/terms) (9 May 2025); [Openverse terms](https://docs.openverse.org/terms_of_service.html), [Openverse throttling](https://docs.openverse.org/api/reference/authentication_and_throttling.html), [Openverse API](https://api.openverse.org/v1/images/) (tested); [Flickr API terms](https://www.flickr.com/services/api/tos/) (9 May 2018); [Unsplash licence](https://unsplash.com/license), [Unsplash API terms](https://unsplash.com/api-terms).
+- AI: [Cerebras rate limits](https://inference-docs.cerebras.ai/support/rate-limits), [Cerebras pricing](https://www.cerebras.ai/pricing), [Cerebras structured outputs](https://inference-docs.cerebras.ai/capabilities/structured-outputs), [Cerebras privacy policy](https://www.cerebras.ai/privacy-policy); [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) (20 Oct 2026), [limits](https://developers.cloudflare.com/workers-ai/platform/limits/), [data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/) (16 Oct 2026), [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/); [Mistral rate limits help](https://help.mistral.ai/en/articles/698531-why-am-i-hitting-api-rate-limits-and-how-do-i-increase-them) (12 Aug 2026), [Mistral training opt-out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training) (3 Sep 2026); [GitHub Models](https://docs.github.com/en/github-models/use-github-models/prototyping-with-ai-models) (retired); [SambaNova rate limits](https://docs.sambanova.ai/docs/en/models/rate-limits); [Hugging Face Inference Providers pricing](https://huggingface.co/docs/inference-providers/pricing); [NVIDIA build](https://build.nvidia.com/), [NVIDIA API docs](https://docs.api.nvidia.com/); [OpenRouter limits](https://openrouter.ai/docs/api-reference/limits).
+
+**Not verified anywhere in this document:**
+- AI: JSON reliability and latency; Groq, Gemini, Cloudflare and other paid prices; Cloudflare's Neurons-to-tokens conversion; Mistral's free limits.
+- Key-only APIs: none was called.
+- Partners: Travelpayouts INR and mobile-app rules; Viator display rules and India coverage; GetYourGuide and Klook access; Agoda's display rules.
+- Data: data.gov.in contents and licence; the ICP licence and next-cycle date; whether OGL-Canada covers the advisories feed; the US advisories' reuse status.
+- Infrastructure: free egress for photo storage; GitHub project activity for Frankfurter, Open-Meteo and OpenFreeMap.
