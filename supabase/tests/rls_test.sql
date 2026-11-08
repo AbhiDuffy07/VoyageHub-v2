@@ -1,0 +1,217 @@
+-- LOCAL DRY-RUN ONLY: checks the migrations' RLS, grants and triggers in a throwaway
+-- postgres:17 container (after supabase_stubs.sql and all 7 migrations).
+-- Run with: psql -v ON_ERROR_STOP=1 -f rls_test.sql   → any failed check aborts with its message.
+\set ON_ERROR_STOP on
+
+-- ---------- helpers (run as the container superuser) ----------
+create schema test;
+grant usage on schema test to public;
+
+create function test.expect(ok boolean, msg text) returns void language plpgsql as $$
+begin
+  if ok is not true then raise exception 'FAILED: %', msg; end if;
+  raise notice 'ok: %', msg;
+end $$;
+
+-- Runs a statement as the current role and expects it to fail with one SQLSTATE.
+create function test.expect_error(stmt text, state text, msg text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    if sqlstate = state then raise notice 'ok: % (%)', msg, sqlstate; return; end if;
+    raise exception 'FAILED: % — got % %', msg, sqlstate, sqlerrm;
+  end;
+  raise exception 'FAILED: % — statement succeeded', msg;
+end $$;
+
+create function test.claims(p_user uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+$$;
+grant execute on all functions in schema test to public;
+
+-- ---------- seed (superuser; bypasses RLS) ----------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'a@example.test', '{"full_name": "Asha"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'b@example.test', '{}');
+
+insert into public.countries (code, name, currency_code, continent) values ('IN', 'India', 'INR', 'Asia');
+insert into public.destinations (id, slug, name, country_code, lat, lng, timezone, status, published_at) values
+  ('10000000-0000-0000-0000-000000000001', 'jaipur', 'Jaipur', 'IN', 26.9124, 75.7873, 'Asia/Kolkata', 'published', now()),
+  ('10000000-0000-0000-0000-000000000002', 'agra',   'Agra',   'IN', 27.1767, 78.0081, 'Asia/Kolkata', 'draft', null);
+
+insert into public.places (id, destination_id, name, kind, lat, lng, hours_text, hours_source, hours_source_url, hours_as_of, source_url, source_read_at) values
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Amber Fort', 'fort_palace', 26.985486, 75.851345,
+   '8AM-5:30PM', 'wikivoyage', 'https://en.wikivoyage.org/wiki/Jaipur', '2018-10-01', 'https://en.wikivoyage.org/wiki/Jaipur', now()),
+  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'Hawa Mahal', 'fort_palace', 26.924, 75.82672,
+   '9AM-5PM', 'wikivoyage', 'https://en.wikivoyage.org/wiki/Jaipur', '2026-03-01', 'https://en.wikivoyage.org/wiki/Jaipur', now()),
+  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'Taj Mahal', 'sight', 27.175, 78.042,
+   null, null, null, null, 'https://en.wikivoyage.org/wiki/Agra', now());
+
+insert into public.place_prices (place_id, audience, amount_minor, currency_code, source, set_by, source_url, as_of) values
+  ('20000000-0000-0000-0000-000000000002', 'indian',    1000,  'INR', 'wikivoyage', null,    'https://en.wikivoyage.org/wiki/Jaipur', '2026-01-01'),
+  ('20000000-0000-0000-0000-000000000002', 'indian',    5000,  'INR', 'official',   'state', 'https://example.test/rajasthan-fees', '2025-04-01'),
+  ('20000000-0000-0000-0000-000000000001', 'foreigner', 50000, 'INR', 'wikivoyage', null,    'https://en.wikivoyage.org/wiki/Jaipur', '2018-10-01');
+
+insert into public.photos (destination_id, commons_file, file_page_url, author, licence_code, licence_url, width, height, status, approved_at) values
+  ('10000000-0000-0000-0000-000000000001', 'File:Amber.jpg', 'https://commons.wikimedia.org/wiki/File:Amber.jpg', 'A.Savin', 'FAL', 'https://artlibre.org/licence/lal/en/', 5304, 3315, 'approved', now()),
+  ('10000000-0000-0000-0000-000000000001', 'File:Other.jpg', 'https://commons.wikimedia.org/wiki/File:Other.jpg', 'X', 'CC-BY-SA-4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 4000, 3000, 'candidate', null);
+
+insert into public.day_blocks (key, destination_id, slot, status, title, approved_at) values
+  ('jai-oldcity-am-01', '10000000-0000-0000-0000-000000000001', 'morning', 'owner_approved', 'Old city landmarks', now()),
+  ('jai-draft-pm-01',   '10000000-0000-0000-0000-000000000001', 'afternoon', 'draft', null, null);
+
+-- ---------- 1. profile created at sign-up ----------
+select test.expect((select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a') = 'Asha',
+                   'sign-up creates a profile with the Google name');
+select test.expect((select count(*) from public.profiles) = 2, 'every new user gets a profile');
+
+-- ---------- 2. signed-out (anon) sees only published catalogue ----------
+begin;
+set local role anon;
+select test.expect((select count(*) from public.destinations) = 1, 'anon sees only the published destination');
+select test.expect((select count(*) from public.places_visible) = 2, 'anon sees only places of published destinations');
+select test.expect_error('select count(*) from public.places', '42501',
+                         'anon cannot read the places base table (would bypass the 2-year rule)');
+select test.expect_error('select count(*) from public.place_prices', '42501',
+                         'anon cannot read the prices base table');
+select test.expect((select hours_text from public.places_visible where name = 'Amber Fort') is null,
+                   'Wikivoyage hours older than 2 years are hidden');
+select test.expect((select hours_text from public.places_visible where name = 'Hawa Mahal') = '9AM-5PM',
+                   'recent Wikivoyage hours are shown');
+select test.expect((select source::text from public.place_prices_visible
+                    where place_id = '20000000-0000-0000-0000-000000000002' and audience = 'indian') = 'official',
+                   'an official fee beats a Wikivoyage price');
+select test.expect(not exists (select 1 from public.place_prices_visible where place_id = '20000000-0000-0000-0000-000000000001'),
+                   'Wikivoyage prices older than 2 years are hidden');
+select test.expect((select count(*) from public.photos) = 1, 'anon sees only approved photos');
+select test.expect_error('select count(*) from public.day_blocks', '42501', 'anon cannot read day blocks');
+select test.expect_error('select count(*) from public.trips', '42501', 'anon cannot read trips');
+select test.expect_error($s$insert into public.destinations (slug, name, country_code, timezone) values ('x', 'X', 'IN', 'UTC')$s$,
+                         '42501', 'anon cannot write the catalogue');
+select test.expect_error($s$select public.set_trip_dates(gen_random_uuid(), current_date)$s$, '42501',
+                         'anon cannot call set_trip_dates');
+commit;
+
+-- ---------- 3. user A creates and edits a trip ----------
+begin;
+set local role authenticated;
+select test.claims('00000000-0000-0000-0000-00000000000a');
+insert into public.trips (id, destination_id, title, days, travellers, budget_minor, budget_currency)
+values ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001', 'Jaipur weekend', 3, 2, 1500000, 'INR');
+select test.expect((select count(*) from public.trips) = 1, 'A sees the trip A created');
+select test.expect((select role::text from public.trip_members where trip_id = '30000000-0000-0000-0000-00000000000a') = 'owner',
+                   'the owner row is created with the trip');
+-- Documents a known limit: RETURNING fails because the owner row doesn't exist yet when it is
+-- checked. The backend therefore makes trip ids itself and inserts without RETURNING.
+select test.expect_error($s$insert into public.trips (destination_id, title, days, travellers, budget_minor, budget_currency)
+                           values ('10000000-0000-0000-0000-000000000001', 'Returning', 1, 1, 100000, 'INR') returning id$s$,
+                         '42501', 'insert … returning on trips is refused (backend inserts without RETURNING)');
+select test.expect_error($s$insert into public.favourites (destination_id) values ('10000000-0000-0000-0000-000000000002')$s$,
+                         '42501', 'cannot favourite a draft destination');
+select test.expect_error($s$insert into public.trips (destination_id, title, days, travellers, budget_minor, budget_currency)
+                           values ('10000000-0000-0000-0000-000000000002', 'Agra', 2, 1, 100000, 'INR')$s$,
+                         '42501', 'trips only for published destinations');
+select test.expect_error($s$insert into public.trips (created_by, destination_id, title, days, travellers, budget_minor, budget_currency)
+                           values ('00000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000001', 'Spoof', 2, 1, 100000, 'INR')$s$,
+                         '42501', 'cannot create a trip in someone else''s name');
+select test.expect_error($s$insert into public.trips (destination_id, title, start_date, end_date, days, travellers, budget_minor, budget_currency)
+                           values ('10000000-0000-0000-0000-000000000001', 'Bad', '2026-12-01', '2026-12-03', 2, 1, 100000, 'INR')$s$,
+                         '23514', 'days must match the dates (first and last day both count)');
+
+insert into public.trip_days (id, trip_id, day_number) values
+  ('40000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000a', 1),
+  ('40000000-0000-0000-0000-0000000000a2', '30000000-0000-0000-0000-00000000000a', 2),
+  ('40000000-0000-0000-0000-0000000000a3', '30000000-0000-0000-0000-00000000000a', 3);
+insert into public.activities (trip_id, day_id, position, kind, title, place_id, source)
+values ('30000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 1, 'sight', 'Hawa Mahal',
+        '20000000-0000-0000-0000-000000000002', 'plan');
+insert into public.expenses (trip_id, title, amount_minor, currency_code, category)
+values ('30000000-0000-0000-0000-00000000000a', 'Lassi', 6000, 'INR', 'food');
+insert into public.packing_items (trip_id, label, source) values ('30000000-0000-0000-0000-00000000000a', 'Sunscreen', 'ai');
+insert into public.packing_items (trip_id, label, source) values ('30000000-0000-0000-0000-00000000000a', ' sunscreen', 'ai')
+  on conflict do nothing;
+select test.expect((select count(*) from public.packing_items) = 1, 'refreshing packing never duplicates an item');
+
+update public.trips set title = 'Pink City weekend' where id = '30000000-0000-0000-0000-00000000000a';
+select test.expect((select version from public.trips where id = '30000000-0000-0000-0000-00000000000a') = 2,
+                   'every trip update bumps the version');
+select test.expect_error($s$update public.trips set created_by = '00000000-0000-0000-0000-00000000000b'$s$,
+                         '42501', 'created_by cannot be changed by a client');
+select test.expect_error($s$update public.activities set trip_id = gen_random_uuid()$s$,
+                         '42501', 'an activity cannot be moved to another trip by changing trip_id');
+
+select public.set_trip_dates('30000000-0000-0000-0000-00000000000a', '2026-12-10');
+select test.expect((select end_date from public.trips where id = '30000000-0000-0000-0000-00000000000a') = '2026-12-12',
+                   'set_trip_dates sets the end date from days');
+select test.expect((select date from public.trip_days where id = '40000000-0000-0000-0000-0000000000a3') = '2026-12-12',
+                   'day dates follow the trip dates');
+commit;
+
+-- ---------- 4. user B cannot see or change A's trip ----------
+begin;
+set local role authenticated;
+select test.claims('00000000-0000-0000-0000-00000000000b');
+select test.expect((select count(*) from public.trips) = 0, 'B cannot see A''s trip');
+select test.expect((select count(*) from public.activities) = 0, 'B cannot see A''s activities');
+select test.expect((select count(*) from public.expenses) = 0, 'B cannot see A''s expenses');
+select test.expect((select count(*) from public.profiles) = 1, 'B sees only B''s own profile');
+select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
+                           values ('30000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 2, 'custom', 'Sneaky')$s$,
+                         '42501', 'B cannot add an activity to A''s trip');
+select test.expect_error($s$select public.set_trip_dates('30000000-0000-0000-0000-00000000000a', '2027-01-01')$s$,
+                         '42501', 'B cannot change A''s dates');
+update public.trips set title = 'Hacked' where id = '30000000-0000-0000-0000-00000000000a';
+delete from public.trips where id = '30000000-0000-0000-0000-00000000000a';
+insert into public.trips (id, destination_id, title, days, travellers, budget_minor, budget_currency)
+values ('30000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000001', 'B trip', 1, 1, 100000, 'INR');
+insert into public.trip_days (id, trip_id, day_number) values ('40000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-00000000000b', 1);
+select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
+                           values ('30000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-00000000000a', 1, 'custom', 'Wrong day')$s$,
+                         '23503', 'an activity''s day must belong to the same trip');
+commit;
+select test.expect((select title from public.trips where id = '30000000-0000-0000-0000-00000000000a') = 'Pink City weekend',
+                   'B''s update and delete of A''s trip changed nothing');
+
+-- ---------- 5. backend role (api_server) ----------
+begin;
+set local session authorization api_server;
+select test.expect((select count(*) from public.day_blocks) = 1, 'the backend sees only owner-approved blocks');
+select test.expect((select count(*) from public.trips) = 0, 'the backend without a user JWT sees no trips');
+set local role authenticated;
+select test.claims('00000000-0000-0000-0000-00000000000a');
+select test.expect((select count(*) from public.trips) = 1, 'the backend acting as A sees exactly A''s trips');
+commit;
+
+-- ---------- 6. import role (catalogue_importer) ----------
+begin;
+set local session authorization catalogue_importer;
+select test.expect((select count(*) from public.destinations) = 2, 'the importer sees draft destinations too');
+update public.destinations set intro = 'Pink City' where slug = 'agra';
+select test.expect_error('select count(*) from public.trips', '42501', 'the importer cannot read trips');
+select test.expect_error('select count(*) from public.profiles', '42501', 'the importer cannot read profiles');
+commit;
+
+-- ---------- 7. account deletion leaves nothing behind ----------
+insert into public.favourites (user_id, destination_id) values ('00000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001');
+delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
+select test.expect(not exists (select 1 from public.trips where id = '30000000-0000-0000-0000-00000000000a'),
+                   'deleting the account deletes the trip it owned');
+select test.expect(not exists (select 1 from public.activities where trip_id = '30000000-0000-0000-0000-00000000000a')
+               and not exists (select 1 from public.expenses where trip_id = '30000000-0000-0000-0000-00000000000a')
+               and not exists (select 1 from public.packing_items where trip_id = '30000000-0000-0000-0000-00000000000a')
+               and not exists (select 1 from public.trip_days where trip_id = '30000000-0000-0000-0000-00000000000a'),
+                   'its days, activities, expenses and packing items are gone');
+select test.expect(not exists (select 1 from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a')
+               and not exists (select 1 from public.favourites where user_id = '00000000-0000-0000-0000-00000000000a'),
+                   'profile and favourites are gone');
+select test.expect(exists (select 1 from public.trips where id = '30000000-0000-0000-0000-00000000000b'),
+                   'other users'' trips are untouched');
+
+-- ---------- 8. every public table has RLS on ----------
+select test.expect(not exists (
+  select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+), 'every table in public has RLS enabled');
+
+\echo 'ALL RLS CHECKS PASSED'
