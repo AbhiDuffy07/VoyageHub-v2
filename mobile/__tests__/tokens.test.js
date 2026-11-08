@@ -117,6 +117,16 @@ describe('generate-tokens', () => {
     expect(tokens.spacing).toEqual({ 4: 16, cardPadding: 16 });
   });
 
+  test('throws when DESIGN.md has no front matter', () => {
+    const file = path.join(require('os').tmpdir(), `design-no-front-matter-${process.pid}.md`);
+    fs.writeFileSync(file, '# Design System\n\nNo tokens here.\n');
+    try {
+      expect(() => readDesignMd(file)).toThrow(/no YAML front matter/);
+    } finally {
+      fs.unlinkSync(file);
+    }
+  });
+
   test('throws on an unknown unit', () => {
     expect(() => toTokens(minimal({ spacing: { 4: '16px' } }))).toThrow(/16px/);
   });
