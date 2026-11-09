@@ -1,5 +1,5 @@
 # Exact pins. Newest versions that were >= 14 days old on 2026-11-09 (uploaded on or before 2026-10-26).
-# Direct dependencies: fastapi, uvicorn, pydantic-settings, pytest, ruff. The rest are what they pull in.
+# Direct dependencies: fastapi, uvicorn, pydantic-settings, pytest, ruff, psycopg. The rest are what they pull in.
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
@@ -12,8 +12,10 @@ iniconfig==2.3.1
 opentelemetry-api==1.45.1
 packaging==26.3
 pluggy==1.7.0
-pydantic==2.14.1
+psycopg-binary==3.3.6
+psycopg==3.3.6
 pydantic-settings==2.16.1
+pydantic==2.14.1
 pydantic_core==2.50.1
 Pygments==2.21.0
 pytest==9.1.1
@@ -22,4 +24,5 @@ ruff==0.17.2
 starlette==1.10.0
 typing-inspection==0.4.4
 typing_extensions==4.16.0
+tzdata==2026.5
 uvicorn==0.54.0
