@@ -1,6 +1,6 @@
 # Database (Supabase Postgres)
 
-- **Date:** 2026-11-09 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/) as **reviewed files that have not been applied**. Applying them to a dev project is Phase A, with your approval.
+- **Date:** 2026-11-09 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–7 are **applied** to the dev project and frozen (change them only with a new migration). File 8 (Supabase advisor fixes) is written and passed a rolled-back rehearsal, but is **not applied yet**; it is waiting for the owner's approval.
 - **Based on:** screen-plan §4 (data per entity and the group-trip rules), data-sources §11 (day blocks, fees, "Report a price").
 
 ## 1. Rules the schema enforces
@@ -8,7 +8,7 @@
 - **RLS is on for every table** (the test script checks this).
 - **User-owned tables** have `user_id uuid NOT NULL` → `auth.users`, deleted with the account. **Shared trip rows** use `created_by` + trip membership. **Catalogue tables** are public read-only. (The CLAUDE.md rule was updated with your approval, screen-plan §5 answer 11.)
 - **Money** is always an integer in minor units (`*_minor bigint`) plus a 3-letter ISO code, exactly as typed. No floats anywhere for money. Exchange rates are `numeric`.
-- **Real data only.** Coordinates may be empty (= no pin). Wikivoyage prices and hours are hidden after 2 years by two views, `places_visible` and `place_prices_visible`. Clients have **no grant on the base tables** `places` and `place_prices`, so the views are the only way in and every reader applies the rule the same way. The views run with their owner's rights and filter to active places of published cities themselves. (Supabase's security advisor flags such "definer" views; these are deliberate and read-only.)
+- **Real data only.** Coordinates may be empty (= no pin). Wikivoyage prices and hours are hidden after 2 years **by row policies** (migration 8): a stale `place_hours` or `place_prices` row simply isn't visible, so a left join gives empty hours. `places` has a policy for active places of published cities. The views `places_visible` and `place_prices_visible` are `security_invoker`, so the caller's own RLS applies, and they only add the joins and the "official fee first" choice. Column grants keep import bookkeeping (`source_read_at`, `source_revid`, `wikivoyage_listing_key`, `source_url`, timestamps) private. (Migrations 2 and 7 first used definer views with no grants on the base tables; the Supabase advisor flagged that as an ERROR.)
 - **Group trips later, without rework:** membership-based access from day one, an owner row created with every trip, `created_by` on shared rows, `paid_by` on expenses, `version` on trips and activities, and fractional `position` for ordering.
 - Clients get only the grants they need (migration 7 starts from nothing). Update grants list columns, so a client can't change `created_by`, `trip_id`, `destination_id` or `version`.
 
@@ -23,8 +23,9 @@
 | 5 | `…120500_trips.sql` | trips, trip_members, trip_days, activities, trip_budget_lines, expenses, packing_items; owner and clean-up triggers; membership helpers; `set_trip_dates()`; policies |
 | 6 | `…120600_backend_ops.sql` | fx_rates, ext_cache, ai_cache, ai_usage, plan_requests, import_runs (no client access) |
 | 7 | `…120700_roles_and_grants.sql` | roles `catalogue_importer` and `api_server` (NOLOGIN), all grants, importer and backend policies |
+| 8 | `…150000_security_advisor_fixes.sql` | new table `place_hours` (hours moved out of `places`), row policies and column grants on `places`, `place_hours`, `place_prices`, invoker views, membership helpers moved to schema `private`, index `activities (trip_id, day_id)` replacing `activities_trip_idx` |
 
-`supabase/tests/supabase_stubs.sql` + `rls_test.sql` are for a **local throwaway Postgres only** (never Supabase). They load the stubs, apply the 7 files, seed two users and run 40-odd checks. They have not been run yet: the planned Docker dry-run needs WSL, which isn't installed on this PC.
+`supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 73 checks, including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
 
 ## 3. Tables in plain words
 
@@ -35,8 +36,9 @@
 | `countries` | a country | ISO code, name, currency, continent, official visa-info link | Default expense currency comes from here (owner answer 15) |
 | `destinations` | a city | slug, name, country, coordinates, time zone, Wikidata ID, Wikivoyage page/status/revision, category tags, best months, intro, Wikipedia summary + link + date, hero photo, featured/popular rank, `status` | App sees only `published` |
 | `areas` | a walkable cluster inside a city | name, centre point | Used by blocks and meal slots |
-| `places` | an attraction or other catalogue place | name, kind, description + source + licence, coordinates (optional), Wikidata ID, UNESCO, **fee body** (ASI/state), hours + source + date, closed weekdays + source, visit duration, indoor, day trip, `status`, source URL + revision + read date | App reads `places_visible` (hours > 2 years old from Wikivoyage hidden) |
-| `place_prices` | one entry fee for one audience | audience (Indian, foreigner, SAARC/BIMSTEC, child, student, all), amount minor + currency, source (official/owner/Wikivoyage), set by, link, as-of date | App reads `place_prices_visible`: official first, Wikivoyage only ≤ 2 years |
+| `places` | an attraction or other catalogue place | name, kind, description + source + licence, coordinates (optional), Wikidata ID, UNESCO, **fee body** (ASI/state), closed weekdays + source, visit duration, indoor, day trip, `status`, source URL + revision + read date | App reads `places_visible` (active places of published cities; import bookkeeping columns are not granted) |
+| `place_hours` | the opening hours of one place (0 or 1 row per place) | hours text, source, source link, as-of date | Wikivoyage hours older than 2 years are invisible to the app (row policy); `places_visible` left-joins it. Moved out of `places` in migration 8 |
+| `place_prices` | one entry fee for one audience | audience (Indian, foreigner, SAARC/BIMSTEC, child, student, all), amount minor + currency, source (official/owner/Wikivoyage), set by, link, as-of date | App reads `place_prices_visible`: official first; Wikivoyage rows older than 2 years are invisible (row policy) |
 | `photos` | a licensed photo of a city or a place | Commons file, page link, author, licence code + link, size, cropped, storage path, order, `status`, approved by/at, last checked | App sees only `approved` |
 | `price_bands` | a stay or food band for a city | category, band, unit, min/max minor + currency, sample count, newest year, sources | Stay/Food price bands; no business names |
 | `cost_estimates` | a per-person-per-day estimate | band, category, amount minor + currency, method, sources, year | Always shown as "Estimate" with sources (owner answer, 2026-11-09) |
@@ -88,7 +90,7 @@ The definitions from the screen plan are used as-is: **trip budget** = everyone,
 
 | Table group | Signed out (anon) | Signed in (authenticated) | `api_server` (backend) | `catalogue_importer` (jobs) |
 |---|---|---|---|---|
-| Catalogue | read published rows; places and prices only via the two views | same as anon | same (inherited from `authenticated`) | read and write everything |
+| Catalogue | read published rows; places, hours and prices only the rows the policies allow (no stale Wikivoyage data, no removed places), listed columns only | same as anon | same (inherited from `authenticated`: membership has inherit and set) | read and write everything, **including through the views** (its policies allow all rows, so readiness checks must filter explicitly) |
 | `day_blocks`, `day_block_stops`, `travel_times` | none | none | read **owner-approved** blocks of published cities | read and write |
 | `profiles` | none | read and update own (name, home currency) | as the user only | none |
 | `favourites`, `destination_requests` | none | own rows | as the user only | none |
@@ -101,7 +103,7 @@ The definitions from the screen plan are used as-is: **trip budget** = everyone,
 
 "As the user only" means the backend switches to `authenticated` with that user's verified claims, so the same policies apply.
 
-**Helpers:** `is_trip_member(trip)`, `can_edit_trip(trip)`, `is_trip_owner(trip)` are `SECURITY DEFINER` with an empty `search_path`, and answer only for the caller. `set_trip_dates(trip, start)` is `SECURITY INVOKER`: RLS decides whether the caller may edit, and the day dates change in the same transaction.
+**Helpers:** `private.is_trip_member(trip)`, `private.can_edit_trip(trip)`, `private.is_trip_owner(trip)` are `SECURITY DEFINER` with an empty `search_path`, and answer only for the caller. They live in the `private` schema, which the Data API does not expose, so they cannot be called at `/rest/v1/rpc` (migration 8; before that they sat in `public`, which the advisor flagged). The app still talks to `public` through the Data API by design (api-contract.md), so `public` must stay exposed; GraphQL (`pg_graphql`) is not installed. `set_trip_dates(trip, start)` is `SECURITY INVOKER`: RLS decides whether the caller may edit, and the day dates change in the same transaction.
 
 **Triggers:** `handle_new_user` (profile at sign-up), `add_trip_owner` (owner row with each trip), `delete_memberless_trip` (a trip with no active members is deleted: account deletion in v1, "leave trip" in v1.1), `set_updated_at`, `bump_version`.
 
