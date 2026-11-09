@@ -13,7 +13,7 @@ import psycopg
 import pytest
 from jwt import PyJWKClient
 
-from app.auth import ALLOWED_ALGORITHMS
+from app.auth import ALLOWED_ALGORITHMS, AuthenticatedUser
 from app.db import Database
 from app.settings import get_settings
 
@@ -26,6 +26,12 @@ if os.environ.get("RUN_DB_SMOKE") != "1":
 STATEMENT_TIMEOUT = "15s"
 IDLE_IN_TRANSACTION_TIMEOUT = "30s"
 CONNECTION_LIMIT = 25
+
+
+def made_up_user(user_id: uuid.UUID | None = None) -> AuthenticatedUser:
+    """Stands in for a signed-in user. It exists nowhere: only read-only queries are run with it."""
+    user_id = user_id or uuid.uuid4()
+    return AuthenticatedUser(id=user_id, claims={"sub": str(user_id), "role": "authenticated"})
 
 
 @pytest.fixture(scope="module")
@@ -54,21 +60,26 @@ def test_logging_in_as_api_server_works_through_the_pooler(db):
 
 
 def test_as_user_acts_as_authenticated_with_the_given_id_and_sees_no_trips(db):
-    user_id = str(uuid.uuid4())
-    with db.as_user({"sub": user_id, "role": "authenticated"}) as conn:
+    user = made_up_user()
+    with db.as_user(user) as conn:
         assert conn.execute("select current_user").fetchone()[0] == "authenticated"
-        assert str(conn.execute("select auth.uid()").fetchone()[0]) == user_id
+        assert conn.execute("select auth.uid()").fetchone()[0] == user.id
         assert conn.execute("select count(*) from public.trips").fetchone()[0] == 0
+
+
+def test_the_connection_is_encrypted(db):
+    with db.as_server() as conn:
+        assert conn.pgconn.ssl_in_use is True
 
 
 def test_as_user_cannot_read_the_migration_tracking_table(db):
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        with db.as_user({"sub": str(uuid.uuid4()), "role": "authenticated"}) as conn:
+        with db.as_user(made_up_user()) as conn:
             conn.execute("select count(*) from migration_tracking.applied_migrations")
 
 
 def test_a_reused_pool_connection_keeps_no_role_or_claims_from_the_last_user(db):
-    with db.as_user({"sub": str(uuid.uuid4()), "role": "authenticated"}):
+    with db.as_user(made_up_user()):
         pass
     for _ in range(3):  # several checkouts, so we likely meet the same connection again
         with db.as_server() as conn:
@@ -88,11 +99,7 @@ def test_the_admin_login_is_refused_at_startup():
 
 @pytest.mark.parametrize("context", ["server", "user"])
 def test_role_timeouts_apply_through_the_pooler_and_survive_the_role_switch(db, context):
-    manager = (
-        db.as_server()
-        if context == "server"
-        else db.as_user({"sub": str(uuid.uuid4()), "role": "authenticated"})
-    )
+    manager = db.as_server() if context == "server" else db.as_user(made_up_user())
     with manager as conn:
         rows = dict(
             conn.execute(

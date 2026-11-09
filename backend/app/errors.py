@@ -45,10 +45,29 @@ async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
     )
 
 
+def _log_database_error(what: str, request: Request, exc: Exception) -> None:
+    # Class, SQLSTATE and place only. psycopg messages can carry user input (`Key (email)=(x)
+    # already exists`, `invalid input syntax ... "x"`), and a traceback prints the message too.
+    logger.error(
+        "%s on %s %s: %s sqlstate=%s",
+        what,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+        getattr(exc, "sqlstate", None),
+    )
+
+
 async def database_unavailable(request: Request, exc: Exception) -> JSONResponse:
     """Pool timeouts, dropped connections, statement timeouts: tell the app to retry later."""
-    logger.error("database unavailable on %s %s", request.method, request.url.path, exc_info=exc)
+    _log_database_error("database unavailable", request, exc)
     return error_response(503, "service_unavailable", "Please try again in a moment.")
+
+
+async def database_error(request: Request, exc: Exception) -> JSONResponse:
+    """Any other database error (constraint, bad input, a bug): our side, and logged safely."""
+    _log_database_error("database error", request, exc)
+    return error_response(500, "internal_error", "Something went wrong on our side.")
 
 
 async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -66,5 +85,6 @@ async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_exception_handler(psycopg.Error, database_error)
     app.add_exception_handler(psycopg.OperationalError, database_unavailable)  # incl. PoolTimeout
     app.add_exception_handler(Exception, unhandled_error)

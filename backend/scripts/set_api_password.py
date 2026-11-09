@@ -22,6 +22,7 @@ from urllib.parse import urlsplit, urlunsplit
 import psycopg
 from psycopg import sql
 
+from app.db import require_tls
 from app.settings import get_settings
 from scripts.connection import connect
 
@@ -54,7 +55,8 @@ def api_url_from_admin(admin_url: str, password: str) -> str:
     role = f"{ROLE}.{user.split('.', 1)[1]}" if "." in user else ROLE
     port = f":{parts.port}" if parts.port else ""
     netloc = f"{role}:{password}@{parts.hostname}{port}"
-    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+    url = urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+    return require_tls(url)  # sslmode=require unless the admin URL already asks for stricter
 
 
 def upsert_env(path: Path, key: str, value: str) -> None:
@@ -77,6 +79,21 @@ def upsert_env(path: Path, key: str, value: str) -> None:
         raise
 
 
+def save_url(env_file: Path, api_url: str) -> int:
+    """Write API_DATABASE_URL to .env. By now the password HAS changed in the database, so if the
+    write fails (on Windows, a file another program has open) say so plainly: the old URL in .env
+    no longer works, and running the script again makes a new password and tries again."""
+    try:
+        upsert_env(env_file, ENV_KEY, api_url)
+    except OSError as exc:
+        print("PASSWORD CHANGED BUT NOT SAVED: the api_server password in the database is new,")
+        print("but backend/.env could not be written, so its old API_DATABASE_URL no longer works.")
+        print("Close anything that has backend/.env open, then run the script again.")
+        print(f"  ({type(exc).__name__})")
+        return 1
+    return 0
+
+
 def main(project_ref: str) -> int:
     password = generate_password()
     with connect(project_ref, read_only=False) as conn:
@@ -92,7 +109,8 @@ def main(project_ref: str) -> int:
     if admin_url is None:  # connect() already refuses this; kept so the type is clear
         raise SystemExit("ADMIN_DATABASE_URL is not set in backend/.env")
     api_url = api_url_from_admin(admin_url.get_secret_value(), password)
-    upsert_env(ENV_FILE, ENV_KEY, api_url)
+    if save_url(ENV_FILE, api_url) != 0:
+        return 1
     try:
         with psycopg.connect(api_url, connect_timeout=15) as check:
             who = check.execute("select current_user").fetchone()[0]

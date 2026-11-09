@@ -1,11 +1,13 @@
 import asyncio
 import json
+import uuid
 from contextlib import contextmanager
 
 import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
 
+from app.auth import AuthenticatedUser
 from app.db import EXPECTED_ROLE, Database, get_db
 from app.main import create_app
 from app.settings import Settings
@@ -56,12 +58,14 @@ class FakePool:
         self.closed = True
 
 
-CLAIMS = {"sub": "123e4567-e89b-12d3-a456-426614174000", "role": "authenticated"}
+SUB = "123e4567-e89b-12d3-a456-426614174000"
+CLAIMS = {"sub": SUB, "role": "authenticated"}
+USER = AuthenticatedUser(id=uuid.UUID(SUB), claims=CLAIMS)
 
 
 def test_as_user_switches_role_then_sets_claims_inside_one_transaction():
     pool = FakePool()
-    with Database(pool).as_user(CLAIMS):
+    with Database(pool).as_user(USER):
         pass
     kinds = [e[0] for e in pool.events]
     assert kinds == ["begin", "sql", "sql", "commit"]
@@ -72,7 +76,7 @@ def test_as_user_switches_role_then_sets_claims_inside_one_transaction():
 
 def test_claims_are_a_bound_parameter_never_part_of_the_sql_text():
     pool = FakePool()
-    with Database(pool).as_user(CLAIMS):
+    with Database(pool).as_user(USER):
         pass
     sql_texts = [e[1] for e in pool.events if e[0] == "sql"]
     assert all(CLAIMS["sub"] not in text for text in sql_texts)
@@ -81,7 +85,7 @@ def test_claims_are_a_bound_parameter_never_part_of_the_sql_text():
 
 def test_an_error_inside_as_user_rolls_back_and_propagates():
     pool = FakePool()
-    with pytest.raises(ValueError), Database(pool).as_user(CLAIMS):
+    with pytest.raises(ValueError), Database(pool).as_user(USER):
         raise ValueError("boom")
     assert ("rollback",) in pool.events
     assert ("commit",) not in pool.events

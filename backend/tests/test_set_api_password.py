@@ -42,6 +42,7 @@ def test_pooler_url_gets_the_api_role_with_the_same_project_suffix():
     assert (
         url
         == "postgresql://api_server.abcref:newpw123@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+        "?sslmode=require"
     )
     assert "adminpw" not in url
 

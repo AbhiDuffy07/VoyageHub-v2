@@ -13,15 +13,39 @@ the role's idle-in-transaction timeout would close it.
 
 import json
 import logging
-from collections.abc import Generator, Mapping
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import HTTPException, Request
 from psycopg import Connection
 from psycopg_pool import ConnectionPool
 
+from app.auth import AuthenticatedUser
+
 logger = logging.getLogger(__name__)
+
+# libpq's default is `prefer`: it quietly falls back to plain text if TLS is blocked.
+_WEAK_SSL_MODES = {"disable", "allow", "prefer"}
+
+
+def require_tls(url: str) -> str:
+    """The same postgresql:// URL, but never allowed to fall back to an unencrypted connection.
+
+    A missing or weak sslmode becomes `require`; a stricter one (verify-ca, verify-full) is kept.
+    (verify-full with Supabase's CA certificate is a deploy-phase item, see backend.md.)
+    """
+    parts = urlsplit(url)
+    if parts.scheme not in {"postgresql", "postgres"}:
+        raise ValueError("expected a postgresql:// URL")  # never echo the URL: it holds a password
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    modes = [value for key, value in query if key == "sslmode"]
+    if modes and modes[-1] not in _WEAK_SSL_MODES:
+        return url
+    query = [(key, value) for key, value in query if key != "sslmode"]
+    query.append(("sslmode", "require"))
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
 
 EXPECTED_ROLE = "api_server"
 POOL_MIN_SIZE = 1
@@ -42,7 +66,7 @@ class Database:
     @classmethod
     def from_url(cls, url: str, *, max_size: int = POOL_MAX_SIZE) -> "Database":
         pool = ConnectionPool(
-            url,
+            require_tls(url),
             min_size=POOL_MIN_SIZE,
             max_size=max_size,
             open=False,
@@ -80,13 +104,20 @@ class Database:
             yield conn
 
     @contextmanager
-    def as_user(self, claims: Mapping[str, Any]) -> Generator[Connection]:
+    def as_user(self, user: AuthenticatedUser) -> Generator[Connection]:
+        # Only verify_access_token makes an AuthenticatedUser, so hand-built or unverified claims
+        # cannot get in by mistake. The checks run before any connection is taken.
+        if not isinstance(user, AuthenticatedUser):
+            raise TypeError("as_user needs the AuthenticatedUser that verify_access_token returns")
+        if str(user.claims.get("sub")) != str(user.id):
+            raise ValueError("the sub claim does not match the user id")
         with self.as_server() as conn:
             conn.execute("set local role authenticated")
             # Bound parameter, never string-built; `true` = this transaction only, so a pooled
             # connection cannot carry one user's identity into the next request.
             conn.execute(
-                "select set_config('request.jwt.claims', %s, true)", (json.dumps(dict(claims)),)
+                "select set_config('request.jwt.claims', %s, true)",
+                (json.dumps(dict(user.claims)),),
             )
             yield conn
 

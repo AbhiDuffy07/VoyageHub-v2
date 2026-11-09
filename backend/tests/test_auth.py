@@ -9,16 +9,19 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from jwt import PyJWK
 from jwt.algorithms import ECAlgorithm
-from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
+from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError, PyJWKSetError
 
 from app.auth import (
     ALLOWED_ALGORITHMS,
     AuthenticatedUser,
     AuthError,
     AuthUnavailable,
+    GuardedKeys,
     current_user,
+    get_issuer,
     get_key_provider,
     verify_access_token,
 )
@@ -214,10 +217,147 @@ def test_endpoint_503_when_supabase_is_not_configured(private_key):
 def test_the_key_provider_reads_the_keys_from_the_derived_url():
     settings = Settings(_env_file=None, supabase_url="https://abc.supabase.co")
     provider = get_key_provider(settings)
-    assert provider.uri == "https://abc.supabase.co/auth/v1/.well-known/jwks.json"
+    assert provider.client.uri == "https://abc.supabase.co/auth/v1/.well-known/jwks.json"
 
 
 def test_the_key_provider_says_503_when_supabase_is_not_configured():
     with pytest.raises(HTTPException) as caught:
         get_key_provider(Settings(_env_file=None))
     assert caught.value.status_code == 503
+
+
+# ---- key-list problems are an outage (503), not a bad token (401) ----
+
+
+class FlakyClient:
+    """Stands in for PyJWKClient and counts calls, so we can see when the network would be hit."""
+
+    def __init__(self, errors=None, keys_error=None, keys=("a-key",)):
+        self.calls = 0
+        self._errors = list(errors or [])
+        self._keys_error = keys_error
+        self._keys = keys
+
+    def get_signing_key_from_jwt(self, token):
+        self.calls += 1
+        if self._errors:
+            raise self._errors.pop(0)
+        return "THE-KEY"
+
+    def get_signing_keys(self):
+        if self._keys_error is not None:
+            raise self._keys_error
+        return list(self._keys)
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def _broken_key_list_cases():
+    no_keys = PyJWKClientError("The JWKS endpoint did not contain any signing keys")
+    not_json_object = PyJWKClientError("The JWKS endpoint did not return a JSON object")
+    return [
+        pytest.param(FlakyClient(errors=[PyJWKClientConnectionError("down")]), id="unreachable"),
+        pytest.param(FlakyClient(errors=[PyJWKSetError("no usable keys")]), id="empty-key-set"),
+        pytest.param(
+            FlakyClient(errors=[json.JSONDecodeError("Expecting value", "<html>oops</html>", 0)]),
+            id="not-json",
+        ),
+        pytest.param(
+            FlakyClient(errors=[UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad")]),
+            id="not-text",
+        ),
+        pytest.param(
+            FlakyClient(errors=[not_json_object], keys_error=not_json_object), id="not-an-object"
+        ),
+        pytest.param(FlakyClient(errors=[no_keys], keys_error=no_keys), id="no-signing-keys"),
+    ]
+
+
+@pytest.mark.parametrize("client", _broken_key_list_cases())
+def test_a_broken_key_list_is_an_outage_not_a_bad_token(private_key, client):
+    keys = GuardedKeys(client, clock=Clock())
+    with pytest.raises(AuthUnavailable):
+        verify_access_token(make_token(private_key), keys, ISSUER)
+
+
+def test_an_unknown_key_id_in_a_healthy_key_list_is_still_a_refusal(private_key):
+    unknown_kid = PyJWKClientError('Unable to find a signing key that matches: "nope"')
+    client = FlakyClient(errors=[unknown_kid])  # get_signing_keys() works: the list is healthy
+    keys = GuardedKeys(client, clock=Clock())
+    with pytest.raises(AuthError):
+        verify_access_token(make_token(private_key), keys, ISSUER)
+    # ...and a refusal is not an outage: the next token is checked against the keys again
+    assert keys.get_signing_key_from_jwt("another-token") == "THE-KEY"
+    assert client.calls == 2
+
+
+def test_a_malformed_token_is_a_refusal_and_never_marks_the_key_list_down(private_key):
+    client = FlakyClient(errors=[jwt.DecodeError("Not enough segments")])
+    keys = GuardedKeys(client, clock=Clock())
+    with pytest.raises(AuthError):
+        verify_access_token("a.b.c", keys, ISSUER)
+    assert keys.get_signing_key_from_jwt("next") == "THE-KEY"
+
+
+def test_after_a_failure_the_unavailable_state_is_remembered_for_ten_seconds():
+    clock = Clock()
+    client = FlakyClient(errors=[PyJWKClientConnectionError("down")])
+    keys = GuardedKeys(client, clock=clock)
+    with pytest.raises(PyJWKClientConnectionError):
+        keys.get_signing_key_from_jwt("t")
+    assert client.calls == 1
+    clock.now += 5  # still inside the window: answered at once, the network is not called
+    with pytest.raises(PyJWKClientConnectionError):
+        keys.get_signing_key_from_jwt("t")
+    assert client.calls == 1
+    clock.now += 6  # 11 seconds after the failure: try again, and it works now
+    assert keys.get_signing_key_from_jwt("t") == "THE-KEY"
+    assert client.calls == 2
+
+
+def test_a_failure_during_a_retry_starts_a_new_ten_second_window():
+    clock = Clock()
+    client = FlakyClient(errors=[PyJWKClientConnectionError("1"), PyJWKClientConnectionError("2")])
+    keys = GuardedKeys(client, clock=clock)
+    with pytest.raises(PyJWKClientConnectionError):
+        keys.get_signing_key_from_jwt("t")
+    clock.now += 11
+    with pytest.raises(PyJWKClientConnectionError):
+        keys.get_signing_key_from_jwt("t")
+    clock.now += 5
+    with pytest.raises(PyJWKClientConnectionError):
+        keys.get_signing_key_from_jwt("t")
+    assert client.calls == 2
+
+
+def test_endpoint_says_503_for_a_garbage_key_list_not_401(private_key):
+    keys = GuardedKeys(FlakyClient(errors=[PyJWKSetError("garbage")]), clock=Clock())
+    app = build_app(keys)
+    status, _, body = call(app, "/whoami", {"Authorization": f"Bearer {make_token(private_key)}"})
+    assert status == 503
+    assert body["error"]["code"] == "service_unavailable"
+
+
+# ---- the issuer is resolved once, in its own dependency ----
+
+
+def test_the_issuer_comes_from_the_supabase_url():
+    assert get_issuer(Settings(_env_file=None, supabase_url="https://abc.supabase.co")) == ISSUER
+
+
+def test_the_issuer_is_a_503_when_supabase_is_not_configured():
+    with pytest.raises(HTTPException) as caught:
+        get_issuer(Settings(_env_file=None))
+    assert caught.value.status_code == 503
+
+
+def test_an_unrelated_runtime_error_is_not_disguised_as_a_503(private_key):
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="x.y.z")
+    with pytest.raises(RuntimeError, match="a real bug"):
+        current_user(credentials, FakeKeys(error=RuntimeError("a real bug")), ISSUER)
