@@ -322,4 +322,14 @@ select test.expect(not exists (
     )
 ), 'every foreign key in public has a covering index');
 
+-- Migration 9: limits on the backend's login (they apply at login, so the app-level proof is in
+-- backend/tests/test_smoke_db.py, which logs in as api_server through the pooler).
+select test.expect((select rolconnlimit from pg_roles where rolname = 'api_server') = 25,
+                   'api_server has a connection limit of 25');
+select test.expect((select rolconfig from pg_roles where rolname = 'api_server')
+                   @> array['statement_timeout=15s', 'idle_in_transaction_session_timeout=30s'],
+                   'api_server has a 15s statement timeout and a 30s idle-in-transaction timeout');
+select test.expect((select rolconnlimit from pg_roles where rolname = 'catalogue_importer') = -1,
+                   'the importer role is not affected by the backend limits');
+
 select 'ALL RLS CHECKS PASSED' as result;

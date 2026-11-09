@@ -21,7 +21,7 @@ backend/
     main.py          FastAPI app, routers, error handlers, CORS off (mobile only)
     settings.py      pydantic-settings: every setting from environment variables
     auth.py          verify the Supabase JWT (JWKS), give the route a user id
-    db.py            psycopg pool; `as_user(user_id, claims)` and `as_server()` transactions
+    db.py            psycopg pool; `as_user(claims)` and `as_server()` transactions (sync, `def` endpoints)
     errors.py        one error envelope; raw exception text never leaves the server
     limits.py        per-user rate limit + daily plan limit
     routers/         plans.py, trips.py, destinations.py, fx.py, account.py, health.py
@@ -36,7 +36,7 @@ backend/
 
 ## 3. Requests, auth and the database
 
-- **Auth.** Every user endpoint requires `Authorization: Bearer <Supabase access token>`. `auth.py` verifies the signature against Supabase's published keys (JWKS, cached), plus expiry, audience `authenticated` and issuer. The exact signing method is checked on Supabase's docs in Phase A. A bad or expired token → 401 `unauthorized`.
+- **Auth.** Every user endpoint requires `Authorization: Bearer <Supabase access token>`. `auth.py` verifies the signature against Supabase's published keys (JWKS, cached), plus expiry, audience `authenticated` and issuer. Checked on Supabase's docs 2026-11-09: the project signs with **ES256** (P-256), keys at `/auth/v1/.well-known/jwks.json`. Accepted algorithms are ES256 and RS256 only (never HS256 or `none`). A token must carry `exp`, `sub`, `aud = authenticated`, `iss = <SUPABASE_URL>/auth/v1`, `role = authenticated`, and must not be anonymous. The key list is cached 5 minutes (an unknown `kid` re-fetches at most every 30 s); Supabase's own caches add up to ~20 minutes, so a revoked key can stay trusted briefly (redeploy to clear ours). A bad or expired token → 401 `unauthorized`; a key list we cannot fetch → 503 `service_unavailable`.
 - **Acting as the user.** `db.as_user()` opens a transaction as `api_server`, then runs `set local role authenticated` and `set_config('request.jwt.claims', <verified claims>, true)`. Inside it, **every RLS policy applies exactly as it does for the app**: the backend can only see and change that user's trips.
 - **Acting as the server.** `db.as_server()` stays `api_server`: it reads owner-approved blocks, travel times and the published catalogue (RLS limits it to those), and writes only the ops tables (caches, AI usage, plan requests, FX).
 - **Trip ids are created by the backend** (`uuid4`) and inserted without `RETURNING`, because the trip's read policy depends on the owner row that a trigger adds in the same statement.
@@ -112,7 +112,8 @@ Deterministic for the same inputs (seeded by the inputs), so tests can pin exact
 | Variable | Used for |
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_JWKS_URL` | token verification |
-| `DATABASE_URL` | Postgres as `api_server` (pooler) |
+| `API_DATABASE_URL` | Postgres as `api_server` through the session pooler (login `api_server.<project_ref>`, expected from Supavisor's `<role>.<tenant>` format; confirmed by the smoke test). The only database URL the backend and Cloud Run get. Written by `scripts/set_api_password.py`; the app refuses to start if it logs in as anyone else |
+| `ADMIN_DATABASE_URL` | the `postgres` admin login for the migration scripts only. Never deployed |
 | `SUPABASE_SERVICE_ROLE_KEY` | account deletion only |
 | `GROQ_API_KEY`, `CF_ACCOUNT_ID`, `CF_AI_TOKEN`, `AI_MODELS` | AI chain |
 | `CONTACT_EMAIL`, `APP_WEBSITE` | User-Agent |
@@ -131,7 +132,7 @@ The app's keys never appear here, and these never appear in the app. Settings fa
 
 ## 12. Not verified yet
 
-- Supabase's current JWT signing (JWKS) and whether `set local role` + claims works through the Supavisor transaction pooler (Phase A spike; fallback: session pooler or direct connection).
+- Supabase's current JWT signing (JWKS) and whether `set local role` + claims works through the Supavisor *transaction* pooler (only the session pooler is used and tested; prepared statements are off so either works). Pool: 1–5 connections per instance, 120 s idle drop; the role's limits (connection limit 25, 15 s statements, 30 s idle-in-transaction) are migration 9.
 - AI JSON validity, latency and tokens per call per provider (Phase C benchmark); whether Groq strict mode enforces `enum` values.
 - The Cloud Run free-tier region list and the spend cap's minimum amount.
 - Viator and Travelpayouts details (India coverage, INR, display rules), at their sign-ups.

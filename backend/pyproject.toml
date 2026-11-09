@@ -1,6 +1,7 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["smoke: needs the real database; run with RUN_DB_SMOKE=1"]
 
 [tool.ruff]
 target-version = "py311"
@@ -8,6 +9,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's Depends() and HTTPBearer() in argument defaults are the intended pattern.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.security.HTTPBearer"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]

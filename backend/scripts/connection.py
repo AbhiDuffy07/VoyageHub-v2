@@ -6,9 +6,11 @@ from app.settings import get_settings
 
 
 def connect(project_ref: str, *, read_only: bool) -> psycopg.Connection:
-    url = get_settings().database_url
+    url = get_settings().admin_database_url
     if url is None:
-        raise SystemExit("DATABASE_URL is not set in backend/.env")
+        raise SystemExit(
+            "ADMIN_DATABASE_URL is not set in backend/.env (it used to be DATABASE_URL)"
+        )
     try:
         conn = psycopg.connect(url.get_secret_value(), connect_timeout=15)
     except psycopg.Error as exc:

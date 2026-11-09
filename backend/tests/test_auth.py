@@ -1,0 +1,211 @@
+import base64
+import hashlib
+import hmac
+import json
+import time
+import uuid
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi import Depends, FastAPI
+from jwt import PyJWK
+from jwt.algorithms import ECAlgorithm
+from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
+
+from app.auth import (
+    ALLOWED_ALGORITHMS,
+    AuthenticatedUser,
+    AuthError,
+    AuthUnavailable,
+    current_user,
+    get_key_provider,
+    verify_access_token,
+)
+from app.errors import register_error_handlers
+from app.settings import Settings, get_settings
+from tests.asgi_client import call
+
+ISSUER = "https://abc.supabase.co/auth/v1"
+SUB = "123e4567-e89b-12d3-a456-426614174000"
+KID = "test-key-1"
+
+
+@pytest.fixture(scope="module")
+def private_key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture(scope="module")
+def other_private_key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+class FakeKeys:
+    """Stands in for PyJWKClient: no network, a key we generated ourselves."""
+
+    def __init__(self, private_key=None, error=None):
+        self._error = error
+        self._jwk = None
+        if private_key is not None:
+            jwk = ECAlgorithm.to_jwk(private_key.public_key(), as_dict=True)
+            self._jwk = {**jwk, "kid": KID, "alg": "ES256", "use": "sig"}
+
+    def get_signing_key_from_jwt(self, token):
+        if self._error is not None:
+            raise self._error
+        return PyJWK.from_dict(self._jwk)
+
+
+def make_token(key, **overrides):
+    """A valid Supabase-shaped token; pass claim=None to drop a claim."""
+    now = int(time.time())
+    claims = {
+        "iss": ISSUER,
+        "aud": "authenticated",
+        "sub": SUB,
+        "role": "authenticated",
+        "exp": now + 3600,
+        "iat": now,
+        "is_anonymous": False,
+    }
+    claims.update(overrides)
+    claims = {k: v for k, v in claims.items() if v is not None}
+    return jwt.encode(claims, key, algorithm="ES256", headers={"kid": KID})
+
+
+def b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def test_only_asymmetric_algorithms_are_allowed():
+    assert set(ALLOWED_ALGORITHMS) == {"ES256", "RS256"}
+
+
+def test_a_valid_token_gives_the_user(private_key):
+    user = verify_access_token(make_token(private_key), FakeKeys(private_key), ISSUER)
+    assert user.id == uuid.UUID(SUB)
+    assert user.claims["role"] == "authenticated"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "why"),
+    [
+        ({"exp": int(time.time()) - 3600}, "expired"),
+        ({"iss": "https://evil.example/auth/v1"}, "wrong issuer"),
+        ({"iss": "supabase"}, "anon/service-role style issuer"),
+        ({"aud": "someone-else"}, "wrong audience"),
+        ({"aud": None}, "missing audience"),
+        ({"exp": None}, "missing expiry"),
+        ({"sub": None}, "missing subject"),
+        ({"sub": "not-a-uuid"}, "subject is not a uuid"),
+        ({"role": "anon"}, "anon role"),
+        ({"role": "service_role"}, "service role"),
+        ({"is_anonymous": True}, "anonymous user"),
+    ],
+)
+def test_bad_claims_are_refused(private_key, overrides, why):
+    token = make_token(private_key, **overrides)
+    with pytest.raises(AuthError):
+        verify_access_token(token, FakeKeys(private_key), ISSUER)
+
+
+def test_a_token_signed_by_another_key_is_refused(private_key, other_private_key):
+    token = make_token(other_private_key)
+    with pytest.raises(AuthError):
+        verify_access_token(token, FakeKeys(private_key), ISSUER)
+
+
+def test_a_tampered_payload_is_refused(private_key):
+    header, payload, signature = make_token(private_key).split(".")
+    forged = {**json.loads(base64.urlsafe_b64decode(payload + "==")), "sub": str(uuid.uuid4())}
+    token = ".".join([header, b64(json.dumps(forged).encode()), signature])
+    with pytest.raises(AuthError):
+        verify_access_token(token, FakeKeys(private_key), ISSUER)
+
+
+def test_an_hs256_token_is_refused_even_if_hmac_signed_with_the_public_key(private_key):
+    # The classic algorithm-confusion attack: sign with HMAC using the public key as the secret.
+    public_bytes = json.dumps(FakeKeys(private_key)._jwk).encode()
+    header = b64(json.dumps({"alg": "HS256", "typ": "JWT", "kid": KID}).encode())
+    claims = {"iss": ISSUER, "aud": "authenticated", "sub": SUB, "role": "authenticated"}
+    payload = b64(json.dumps({**claims, "exp": int(time.time()) + 3600}).encode())
+    signature = b64(hmac.new(public_bytes, f"{header}.{payload}".encode(), hashlib.sha256).digest())
+    with pytest.raises(AuthError):
+        verify_access_token(f"{header}.{payload}.{signature}", FakeKeys(private_key), ISSUER)
+
+
+def test_an_unsigned_token_is_refused(private_key):
+    header = b64(json.dumps({"alg": "none", "typ": "JWT", "kid": KID}).encode())
+    payload = b64(json.dumps({"iss": ISSUER, "aud": "authenticated", "sub": SUB}).encode())
+    with pytest.raises(AuthError):
+        verify_access_token(f"{header}.{payload}.", FakeKeys(private_key), ISSUER)
+
+
+def test_an_unknown_key_id_is_a_refusal_not_an_outage(private_key):
+    keys = FakeKeys(error=PyJWKClientError("Unable to find a signing key that matches"))
+    with pytest.raises(AuthError):
+        verify_access_token(make_token(private_key), keys, ISSUER)
+
+
+def test_an_unreachable_key_list_is_an_outage_not_a_refusal(private_key):
+    keys = FakeKeys(error=PyJWKClientConnectionError("could not fetch"))
+    with pytest.raises(AuthUnavailable):
+        verify_access_token(make_token(private_key), keys, ISSUER)
+
+
+@pytest.mark.parametrize("token", ["", "abc", "a.b", "a.b.c", "x" * 9000])
+def test_garbage_and_oversized_tokens_are_refused(private_key, token):
+    with pytest.raises(AuthError):
+        verify_access_token(token, FakeKeys(private_key), ISSUER)
+
+
+# ---- through the whole app (the dependency, the error envelope, the headers) ----
+
+
+def build_app(keys):
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/whoami")
+    def whoami(user: AuthenticatedUser = Depends(current_user)) -> dict:
+        return {"data": {"id": str(user.id)}, "error": None}
+
+    app.dependency_overrides[get_key_provider] = lambda: keys
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, supabase_url="https://abc.supabase.co"
+    )
+    return app
+
+
+def test_endpoint_accepts_a_good_bearer_token(private_key):
+    app = build_app(FakeKeys(private_key))
+    status, _, body = call(app, "/whoami", {"Authorization": f"Bearer {make_token(private_key)}"})
+    assert status == 200
+    assert body["data"]["id"] == SUB
+
+
+@pytest.mark.parametrize("header", [None, "Bearer", "Basic abc", "Bearer not.a.jwt"])
+def test_endpoint_refuses_missing_or_bad_credentials_with_the_envelope(private_key, header):
+    app = build_app(FakeKeys(private_key))
+    status, headers, body = call(app, "/whoami", {"Authorization": header} if header else None)
+    assert status == 401
+    assert body["error"]["code"] == "unauthorized"
+    assert body["data"] is None
+    assert headers["www-authenticate"] == "Bearer"
+
+
+def test_endpoint_says_503_when_the_key_list_is_unreachable(private_key):
+    keys = FakeKeys(error=PyJWKClientConnectionError("down"))
+    app = build_app(keys)
+    status, _, body = call(app, "/whoami", {"Authorization": f"Bearer {make_token(private_key)}"})
+    assert status == 503
+    assert body["error"]["code"] == "service_unavailable"
+
+
+def test_endpoint_503_when_supabase_is_not_configured(private_key):
+    app = build_app(FakeKeys(private_key))
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
+    status, _, body = call(app, "/whoami", {"Authorization": f"Bearer {make_token(private_key)}"})
+    assert status == 503
+    assert body["error"]["code"] == "service_unavailable"
