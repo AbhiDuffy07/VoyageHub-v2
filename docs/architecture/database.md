@@ -142,9 +142,9 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 
 ## 8. Not verified yet
 
-- **Nothing here has been executed.** The local `postgres:17` dry-run couldn't run (Docker Desktop needs WSL, not installed). The SQL was checked by reading and by a database-review pass. Phase A runs `rls_test.sql` before anything else.
-- Real Supabase behaviour that the stubs only imitate: the `auth` schema, default grants, `auth.uid()`, and role membership with the pooler.
-- **`grant authenticated to api_server` may be refused on Supabase** (Postgres 16+ needs admin rights on `authenticated`, which the dashboard's `postgres` role may lack). Phase A tries it first. Fallback: the backend connects as `authenticator`-style login, or uses the service role only for ops tables and PostgREST with the user's token for user actions. Either way RLS keeps applying to user actions.
+- **Executed on 2026-11-09** against the new dev project (Postgres 17.11, session pooler): all 7 migrations applied in one transaction, and `rls_test.sql` passed (run inside a transaction that is always rolled back). The local `postgres:17` dry-run never ran (Docker Desktop needs WSL).
+- **Still not verified:** a real login as `api_server` (it has no password yet), so `set local role authenticated` from that session is only proven by the membership check; account deletion as `supabase_auth_admin` (the test deletes as `postgres`); Supavisor transaction-pooler behaviour (only the session pooler was used).
+- **`grant authenticated to api_server` worked** on Supabase: the dashboard's `postgres` role has ADMIN OPTION on `authenticated` (checked by `scripts/db_preflight.py`).
 - The `api_server` password lets its holder set any user's claims. That is by design (the backend has already verified the token), so that credential lives only in Cloud Run's secret settings.
 - Approved `photos` rows expose `approved_by` and `last_checked_at` to clients. Harmless (it's the owner's name or initials); narrow with column grants if wanted.
 - The database review was by reading only; it found one HIGH issue (`INSERT … RETURNING` on trips, now documented and tested as a known limit) and several medium ones (fixed: base-table bypass of the 2-year rule, missing indexes; deferred: the v1.1 gaps above).
