@@ -21,6 +21,14 @@ Use these rules for FastAPI projects alongside the general Python rules.
 - Use async database and HTTP clients from async endpoints.
 - Do not call `requests`, sync SQLAlchemy sessions, or blocking file/network operations from async routes.
 
+### VoyageHub exception: database endpoints are plain `def` (owner-approved 2026-11-09)
+
+- The owner develops on Windows 11. psycopg's async API cannot run on Windows' default event loop (`ProactorEventLoop`), so the backend uses psycopg's **sync** pool (`app/db.py`).
+- Therefore every endpoint that uses `app.db` (`as_user()`, `as_server()`) is a **plain `def`**. FastAPI runs those in a thread pool, so the event loop is never blocked. This satisfies the intent of the rules above.
+- **Do not "fix" these by making them `async def`, or by switching to psycopg's async pool or another async driver, without the owner's approval.** A future session that finds the rule above and this code at odds should follow this exception.
+- Still `async def`: endpoints that touch no database, and the app lifespan (which opens and closes the pool with `anyio.to_thread.run_sync`).
+- Open question for Phase C/D: how an endpoint that needs both the database and an outside call (AI, weather, FX) is shaped. Decide it per endpoint with the owner; until then do not convert any database code to async.
+
 ## Dependency Injection
 
 ```python
