@@ -54,13 +54,21 @@ insert into public.destinations (id, slug, name, country_code, lat, lng, timezon
   ('10000000-0000-0000-0000-000000000001', 'jaipur', 'Jaipur', 'IN', 26.9124, 75.7873, 'Asia/Kolkata', 'published', now()),
   ('10000000-0000-0000-0000-000000000002', 'agra',   'Agra',   'IN', 27.1767, 78.0081, 'Asia/Kolkata', 'draft', null);
 
-insert into public.places (id, destination_id, name, kind, lat, lng, hours_text, hours_source, hours_source_url, hours_as_of, source_url, source_read_at) values
+insert into public.places (id, destination_id, name, kind, lat, lng, source_url, source_read_at) values
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Amber Fort', 'fort_palace', 26.985486, 75.851345,
-   '8AM-5:30PM', 'wikivoyage', 'https://en.wikivoyage.org/wiki/Jaipur', '2018-10-01', 'https://en.wikivoyage.org/wiki/Jaipur', now()),
+   'https://en.wikivoyage.org/wiki/Jaipur', now()),
   ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'Hawa Mahal', 'fort_palace', 26.924, 75.82672,
-   '9AM-5PM', 'wikivoyage', 'https://en.wikivoyage.org/wiki/Jaipur', '2026-03-01', 'https://en.wikivoyage.org/wiki/Jaipur', now()),
+   'https://en.wikivoyage.org/wiki/Jaipur', now()),
   ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'Taj Mahal', 'sight', 27.175, 78.042,
-   null, null, null, null, 'https://en.wikivoyage.org/wiki/Agra', now());
+   'https://en.wikivoyage.org/wiki/Agra', now());
+-- A removed place of a published destination: nobody but the importer may see it.
+insert into public.places (id, destination_id, name, kind, status, source_url, source_read_at) values
+  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 'Closed Gate', 'sight', 'removed',
+   'https://en.wikivoyage.org/wiki/Jaipur', now());
+
+insert into public.place_hours (place_id, hours_text, source, source_url, as_of) values
+  ('20000000-0000-0000-0000-000000000001', '8AM-5:30PM', 'wikivoyage', 'https://en.wikivoyage.org/wiki/Jaipur', '2018-10-01'),
+  ('20000000-0000-0000-0000-000000000002', '9AM-5PM',    'wikivoyage', 'https://en.wikivoyage.org/wiki/Jaipur', '2026-03-01');
 
 insert into public.place_prices (place_id, audience, amount_minor, currency_code, source, set_by, source_url, as_of) values
   ('20000000-0000-0000-0000-000000000002', 'indian',    1000,  'INR', 'wikivoyage', null,    'https://en.wikivoyage.org/wiki/Jaipur', '2026-01-01'),
@@ -86,10 +94,23 @@ set local role anon;
 select test.assert_enforcing('anon');
 select test.expect((select count(*) from public.destinations) = 1, 'anon sees only the published destination');
 select test.expect((select count(*) from public.places_visible) = 2, 'anon sees only places of published destinations');
-select test.expect_error('select count(*) from public.places', '42501',
-                         'anon cannot read the places base table (would bypass the 2-year rule)');
-select test.expect_error('select count(*) from public.place_prices', '42501',
-                         'anon cannot read the prices base table');
+-- The views run as the caller, so the base tables must hold the rules themselves (row policies):
+select test.expect((select count(*) from public.places) = 2,
+                   'anon reading places directly sees only active places of published destinations');
+select test.expect((select count(*) from public.place_hours) = 1,
+                   'anon reading place_hours directly never sees Wikivoyage hours older than 2 years');
+select test.expect((select count(*) from public.place_prices) = 2,
+                   'anon reading place_prices directly never sees Wikivoyage prices older than 2 years');
+select test.expect_error('select source_read_at from public.places', '42501',
+                         'anon cannot read the places import bookkeeping columns');
+select test.expect_error('select wikivoyage_listing_key from public.places', '42501',
+                         'anon cannot read the places import key');
+select test.expect_error('select created_at from public.place_prices', '42501',
+                         'anon cannot read place_prices bookkeeping columns');
+select test.expect_error($s$select private.is_trip_member(gen_random_uuid())$s$, '42501',
+                         'anon cannot reach the moved membership helpers');
+select test.expect_error($s$select public.is_trip_member(gen_random_uuid())$s$, '42883',
+                         'the membership helpers are gone from public (not callable via /rest/v1/rpc)');
 select test.expect((select hours_text from public.places_visible where name = 'Amber Fort') is null,
                    'Wikivoyage hours older than 2 years are hidden');
 select test.expect((select hours_text from public.places_visible where name = 'Hawa Mahal') = '9AM-5PM',
@@ -118,6 +139,12 @@ select test.claims('00000000-0000-0000-0000-00000000000a');
 insert into public.trips (id, destination_id, title, days, travellers, budget_minor, budget_currency)
 values ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001', 'Jaipur weekend', 3, 2, 1500000, 'INR');
 select test.expect((select count(*) from public.trips) = 1, 'A sees the trip A created');
+select test.expect(private.is_trip_member('30000000-0000-0000-0000-00000000000a'),
+                   'the moved membership helper still answers for a member (policies keep working)');
+select test.expect_error($s$select public.can_edit_trip('30000000-0000-0000-0000-00000000000a')$s$, '42883',
+                         'signed-in users cannot call the helpers through public either');
+select test.expect((select count(*) from public.places) = 2 and (select count(*) from public.place_hours) = 1,
+                   'signed-in users see the same visible catalogue rows as signed-out ones');
 select test.expect((select role::text from public.trip_members where trip_id = '30000000-0000-0000-0000-00000000000a') = 'owner',
                    'the owner row is created with the trip');
 -- Documents a known limit: RETURNING fails because the owner row doesn't exist yet when it is
@@ -210,6 +237,8 @@ set local role api_server;
 select test.assert_enforcing('api_server');
 select test.expect((select count(*) from public.day_blocks) = 1, 'the backend sees only owner-approved blocks');
 select test.expect((select count(*) from public.trips) = 0, 'the backend without a user JWT sees no trips');
+select test.expect((select count(*) from public.places_visible) = 2,
+                   'the backend sees the same catalogue as the app (it inherits authenticated)');
 set local role authenticated;
 select test.assert_enforcing('authenticated');
 select test.claims('00000000-0000-0000-0000-00000000000a');
@@ -224,6 +253,11 @@ grant catalogue_importer to current_user; -- test-only, rolled back
 set local role catalogue_importer;
 select test.assert_enforcing('catalogue_importer');
 select test.expect((select count(*) from public.destinations) = 2, 'the importer sees draft destinations too');
+select test.expect((select count(*) from public.places) = 4 and (select count(*) from public.place_hours) = 2,
+                   'the importer sees every place and every hours row, removed and stale included');
+update public.place_hours set hours_text = '9AM-6PM' where place_id = '20000000-0000-0000-0000-000000000002';
+select test.expect((select hours_text from public.place_hours where place_id = '20000000-0000-0000-0000-000000000002') = '9AM-6PM',
+                   'the importer can update opening hours');
 update public.destinations set intro = 'Pink City' where slug = 'agra';
 select test.expect_error('select count(*) from public.trips', '42501', 'the importer cannot read trips');
 select test.expect_error('select count(*) from public.profiles', '42501', 'the importer cannot read profiles');
@@ -252,5 +286,40 @@ select test.expect(not exists (
   select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
 ), 'every table in public has RLS enabled');
+
+-- ---------- 9. what the Supabase advisors flagged (structure checks, as postgres) ----------
+select test.expect((select count(*) from pg_class c
+                    where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
+                      and coalesce(c.reloptions, '{}') @> array['security_invoker=true']) =
+                   (select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'),
+                   'every view in public is security_invoker (no definer views)');
+select test.expect(not exists (
+  select 1 from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.prosecdef
+    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
+), 'no SECURITY DEFINER function in public can be executed by anon or signed-in users');
+select test.expect(to_regprocedure('public.is_trip_member(uuid)') is null
+               and to_regprocedure('public.can_edit_trip(uuid)') is null
+               and to_regprocedure('public.is_trip_owner(uuid)') is null
+               and to_regprocedure('private.is_trip_member(uuid)') is not null
+               and to_regprocedure('private.can_edit_trip(uuid)') is not null
+               and to_regprocedure('private.is_trip_owner(uuid)') is not null,
+                   'the three membership helpers live in private only');
+select test.expect(not has_schema_privilege('anon', 'private', 'usage')
+               and has_schema_privilege('authenticated', 'private', 'usage'),
+                   'only signed-in users (not anon) can use the private schema');
+select test.expect(exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'activities_trip_day_idx')
+               and not exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'activities_trip_idx'),
+                   'activities has the (trip_id, day_id) index and no redundant trip_id-only index');
+-- Every foreign key in public has an index that starts with its columns (what the advisor checks).
+select test.expect(not exists (
+  select 1 from pg_constraint c
+  where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+    and not exists (
+      select 1 from pg_index i
+      where i.indrelid = c.conrelid
+        and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] = c.conkey
+    )
+), 'every foreign key in public has a covering index');
 
 select 'ALL RLS CHECKS PASSED' as result;
