@@ -188,7 +188,7 @@ insert into public.trips (id, destination_id, title, days, travellers, budget_mi
 values ('30000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000001', 'B trip', 1, 1, 100000, 'INR');
 insert into public.trip_days (id, trip_id, day_number) values ('40000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-00000000000b', 1);
 select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
-                           values ('30000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-00000000000a', 1, 'custom', 'Wrong day')$s$,
+                           values ('30000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-00000000000a', 2, 'custom', 'Wrong day')$s$,
                          '23503', 'an activity''s day must belong to the same trip');
 release savepoint blk;
 reset role;

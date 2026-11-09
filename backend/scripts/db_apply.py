@@ -1,9 +1,13 @@
 """Apply supabase/migrations/*.sql to the project in DATABASE_URL.
 
-Usage (from backend/): .venv\\Scripts\\python -m scripts.db_apply <project_ref> [--apply]
+Usage (from backend/):
+  .venv\\Scripts\\python -m scripts.db_apply <project_ref> [--apply] [--single-transaction]
+
 Without --apply it is a dry run: it lists the files and what is already recorded, and writes
-nothing. Each file runs in one transaction together with its tracking row, so a failure leaves
-nothing half-applied. Applied files are never run again; a changed file is refused.
+nothing. By default each file runs in its own transaction together with its tracking row, so a
+failure leaves nothing half-applied. With --single-transaction ALL pending files (and the
+tracking table itself) share one transaction, so any failure leaves the project untouched; use it
+for a first run on an empty project. Applied files are never run again; a changed file is refused.
 """
 
 import sys
@@ -18,7 +22,7 @@ TRACKING_TABLE = "migration_tracking.applied_migrations"
 # keep our own table, in a schema the Supabase API does not expose, closed to every client role.
 BOOTSTRAP = f"""
 create schema if not exists migration_tracking;
-revoke all on schema migration_tracking from public, anon, authenticated;
+revoke all on schema migration_tracking from public, anon, authenticated, service_role;
 create table if not exists {TRACKING_TABLE} (
   version    text primary key check (version ~ '^[0-9]{{14}}$'),
   name       text not null,
@@ -26,7 +30,7 @@ create table if not exists {TRACKING_TABLE} (
   checksum   text not null,
   applied_at timestamptz not null default now()
 );
-revoke all on table {TRACKING_TABLE} from public, anon, authenticated;
+revoke all on table {TRACKING_TABLE} from public, anon, authenticated, service_role;
 alter table {TRACKING_TABLE} enable row level security;
 """
 
@@ -39,10 +43,24 @@ def recorded_checksums(conn: psycopg.Connection) -> dict[str, str]:
     return dict(conn.execute(query).fetchall())
 
 
-def main(project_ref: str, *, apply: bool) -> int:
+def _run(conn: psycopg.Connection, group: list, *, with_bootstrap: bool) -> None:
+    """One transaction: (optionally the tracking table), then each file and its tracking row."""
+    with conn.transaction():
+        if with_bootstrap:
+            conn.execute(BOOTSTRAP)
+        for m in group:
+            conn.execute(m.sql)
+            conn.execute(
+                f"insert into {TRACKING_TABLE} (version, name, filename, checksum)"  # noqa: S608
+                " values (%s, %s, %s, %s)",
+                (m.version, m.name, m.filename, m.checksum),
+            )
+
+
+def main(project_ref: str, *, apply: bool, single_transaction: bool = False) -> int:
     migrations = discover_migrations()
     with connect(project_ref, read_only=not apply) as conn:
-        if apply:
+        if apply and not single_transaction:
             conn.execute(BOOTSTRAP)
             conn.commit()
         try:
@@ -50,35 +68,43 @@ def main(project_ref: str, *, apply: bool) -> int:
         except ValueError as exc:
             print(f"refused: {exc}")
             return 1
-        print(f"{'APPLY' if apply else 'DRY RUN'} against project {project_ref}")
+        mode = "single transaction" if single_transaction else "one transaction per file"
+        print(f"{'APPLY (' + mode + ')' if apply else 'DRY RUN'} against project {project_ref}")
         for m, status in steps:
             print(f"  {m.version}  {m.filename:<45} sha256={m.checksum}  [{status}]")
         if not apply:
             print("nothing written. Re-run with --apply to apply the pending files.")
             return 0
-        conn.commit()  # end the read's implicit transaction, so each file below gets its own
-        for m, status in steps:
-            if status == "applied":
-                continue
+        conn.commit()  # end the read's implicit transaction, so each group below is a real one
+        pending = [m for m, status in steps if status == "pending"]
+        groups = [pending] if single_transaction else [[m] for m in pending]
+        for group in groups:
             try:
-                with conn.transaction():
-                    conn.execute(m.sql)
-                    conn.execute(
-                        f"insert into {TRACKING_TABLE} (version, name, filename, checksum)"  # noqa: S608
-                        " values (%s, %s, %s, %s)",
-                        (m.version, m.name, m.filename, m.checksum),
-                    )
+                _run(conn, group, with_bootstrap=single_transaction)
             except psycopg.Error as exc:
-                print(f"FAILED {m.filename}: {type(exc).__name__} sqlstate={exc.sqlstate}")
+                names = ", ".join(m.filename for m in group)
+                print(
+                    f"FAILED while applying {names}: {type(exc).__name__} sqlstate={exc.sqlstate}"
+                )
                 print(f"  {exc.diag.message_primary}")
-                print("  this file was rolled back; earlier files stay applied and recorded.")
+                if single_transaction:
+                    print("  everything was rolled back; the project is unchanged.")
+                else:
+                    print("  this file was rolled back; earlier files stay applied and recorded.")
                 return 1
-            print(f"applied {m.filename}")
+            print(f"applied {', '.join(m.filename for m in group)}")
     return 0
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if len(args) not in (1, 2) or (len(args) == 2 and args[1] != "--apply"):
-        sys.exit("usage: python -m scripts.db_apply <project_ref> [--apply]")
-    sys.exit(main(args[0], apply=len(args) == 2))
+    flags = {"--apply", "--single-transaction"}
+    if (
+        not args
+        or not set(args[1:]) <= flags
+        or ("--single-transaction" in args and "--apply" not in args)
+    ):
+        sys.exit("usage: python -m scripts.db_apply <project_ref> [--apply [--single-transaction]]")
+    sys.exit(
+        main(args[0], apply="--apply" in args, single_transaction="--single-transaction" in args)
+    )

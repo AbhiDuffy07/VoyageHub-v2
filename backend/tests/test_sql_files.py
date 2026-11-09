@@ -84,3 +84,13 @@ def test_plan_refuses_a_new_file_older_than_an_applied_one():
     old, new = _migration("20260101000001"), _migration("20260101000002")
     with pytest.raises(ValueError, match="order"):
         plan([old, new], {new.version: new.checksum})
+
+
+def test_tracking_table_is_closed_to_every_client_role():
+    from scripts.db_apply import BOOTSTRAP
+
+    revokes = [line for line in BOOTSTRAP.splitlines() if line.startswith("revoke all")]
+    assert len(revokes) == 2  # the schema and the table
+    for line in revokes:
+        for role in ("public", "anon", "authenticated", "service_role"):
+            assert role in line
