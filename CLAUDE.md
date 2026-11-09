@@ -66,6 +66,12 @@ Commands to run, build and test (mobile verified 2026-11-08; backend added once 
 - `npm run tokens` — regenerate `src/theme/tokens.generated.ts` and Android `colors.xml` after editing the `docs/DESIGN.md` front matter; `npm run tokens -- --check` fails if they are out of date. Never edit the generated files by hand.
 - If `npm run android` says `gradlew.bat` is not recognized (some sandboxed shells set `NoDefaultCurrentDirectoryInExePath`): `cd android; ./gradlew app:installDebug`, then open the app on the emulator.
 
+**Backend** (run in `backend/`; Python 3.11, virtual environment in `backend/.venv`, gitignored):
+- First time: `python -m venv .venv`, then `.venv\Scripts\python -m pip install -r requirements.txt`.
+- `.venv\Scripts\python -m uvicorn app.main:app --reload` — run the API (`GET /v1/health`).
+- `.venv\Scripts\python -m ruff check .` · `.venv\Scripts\python -m ruff format --check .` · `.venv\Scripts\python -m pytest` — run all three before saying "done".
+- `requirements.txt` has exact pins. New versions must be at least 14 days old; add dependencies only with the owner's approval.
+
 ## Tools and skills — which one for which job
 Use these when the job matches. Items marked (Stage 10) are installed then, project-scoped and pinned; if one is not installed yet, say so instead of improvising.
 
