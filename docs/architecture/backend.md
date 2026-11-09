@@ -129,11 +129,17 @@ The app's keys never appear here, and these never appear in the app. Settings fa
 - One container, request-based billing, min 0 / max 2 instances, 512 MiB, concurrency 40, request timeout 60 s, in a Tier 1 region close to India that supports the free tier (picked at deploy time).
 - **$1 Cloud Run spend cap** on the project (owner choice). At the cap the service pauses until next month or until you lift it. Small overages before the pause are still billed.
 - One image kept in Artifact Registry, with a cleanup policy (not covered by the cap; 0.5 GB free).
+- **Database connections: the real cap is 15 (deploy-phase item).** The pooler's Pool Size is 15 per user + database (Nano default; owner checked 2026-11-09). In session mode that, not the 25 in migration 9, is the real cap for `api_server`; migration 9's `CONNECTION LIMIT 25` is only a safety valve above it (the migration is frozen, so its comment about 25 is superseded by this note). The backend pool stays at 1–5 connections per instance (`POOL_MAX_SIZE` in `app/db.py`).
+  - **Steady state fits:** 2 instances × up to 5 = 10 ≤ 15. Pools grow only under load: an idle instance holds 1 connection, and extra ones close after 120 s idle.
+  - **Deploy overlap can exceed it:** while an old and a new Cloud Run revision run together there can be up to 4 instances × 5 = 20 > 15. Under load, some requests would wait up to 10 s for a free connection and then answer 503 `service_unavailable`.
+  - **Dev and smoke tests share the same 15:** a local backend (up to 5) plus the smoke tests (up to 3) plus production load can also pass 15. Stop the local server before running the smoke tests.
+  - **Options to decide in Phase H with the owner** (nothing is decided): a lower per-instance maximum (3 gives 4 × 3 = 12 ≤ 15); deploy when traffic is low; a bigger compute size, which raises the Pool Size; or the transaction-mode pooler (port 6543, prepared statements are already off, but it has not been tested).
 - Deploying is Phase H and needs your approval at that time.
 
 ## 12. Not verified yet
 
-- Supabase's current JWT signing (JWKS) and whether `set local role` + claims works through the Supavisor *transaction* pooler (only the session pooler is used and tested; prepared statements are off so either works). Pool: 1–5 connections per instance, 120 s idle drop; the role's limits (connection limit 25, 15 s statements, 30 s idle-in-transaction) are migration 9.
+- Whether `set local role` + claims works through the Supavisor *transaction* pooler (only the session pooler is used and tested; prepared statements are off so either works). Pool: 1–5 connections per instance, 120 s idle drop; the role's limits (15 s statements, 30 s idle-in-transaction) are migration 9 and are smoke-tested through the pooler; the real connection cap is 15, see section 11.
+- A real Supabase-issued access token has never been run through `auth.py` (it is tested with locally generated ES256 keys and the live key list's shape); that needs a signed-in user.
 - AI JSON validity, latency and tokens per call per provider (Phase C benchmark); whether Groq strict mode enforces `enum` values.
 - The Cloud Run free-tier region list and the spend cap's minimum amount.
 - Viator and Travelpayouts details (India coverage, INR, display rules), at their sign-ups.
