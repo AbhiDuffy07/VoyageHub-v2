@@ -9,7 +9,7 @@ import sys
 
 import psycopg
 
-from app.settings import get_settings
+from scripts.connection import connect
 
 ROLES = ("anon", "authenticated", "service_role", "postgres", "catalogue_importer", "api_server")
 
@@ -60,23 +60,12 @@ QUERIES: dict[str, str] = {
 
 
 def main(project_ref: str) -> int:
-    url = get_settings().database_url
-    if url is None:
-        print("DATABASE_URL is not set in backend/.env")
-        return 2
-    try:
-        conn = psycopg.connect(url.get_secret_value(), connect_timeout=15)
-    except psycopg.Error as exc:
-        print(f"could not connect: {type(exc).__name__} sqlstate={exc.sqlstate}")
-        return 1
-    with conn:
-        conn.read_only = True
+    with connect(project_ref, read_only=True) as conn:
         info = conn.info
         print(
-            f"connection points at project {project_ref}: "
-            f"{project_ref in f'{info.user}{info.host}'}"
+            f"connected to project {project_ref}; database: {info.dbname}, "
+            f"tls: {conn.pgconn.ssl_in_use}"
         )
-        print(f"database: {info.dbname}, tls: {conn.pgconn.ssl_in_use}")
         with conn.cursor() as cur:
             for label, sql in QUERIES.items():
                 try:

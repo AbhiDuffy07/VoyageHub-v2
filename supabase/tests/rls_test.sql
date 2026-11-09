@@ -1,7 +1,8 @@
--- LOCAL DRY-RUN ONLY: checks the migrations' RLS, grants and triggers in a throwaway
--- postgres:17 container (after supabase_stubs.sql and all 7 migrations).
--- Run with: psql -v ON_ERROR_STOP=1 -f rls_test.sql   → any failed check aborts with its message.
-\set ON_ERROR_STOP on
+-- Checks the migrations' RLS, grants and triggers. Run it ONLY through
+-- backend/scripts/db_rls_test.py (any project) or, for a throwaway local container, after
+-- supabase_stubs.sql and all migrations, inside your own begin ... rollback.
+-- It must never commit: the runner wraps everything in one transaction and rolls it back.
+-- Blocks use savepoints (not begin/commit) and reset the role and JWT claims when they end.
 
 -- ---------- helpers (run as the container superuser) ----------
 create schema test;
@@ -28,6 +29,19 @@ end $$;
 create function test.claims(p_user uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
 $$;
+-- Called right after every role switch: the checks that follow prove nothing if the role
+-- is a superuser or bypasses RLS (postgres does), or if the switch silently did not happen.
+create function test.assert_enforcing(p_role text) returns void language plpgsql as $$
+begin
+  if current_user::text <> p_role then
+    raise exception 'FAILED: expected to run as %, but running as %', p_role, current_user;
+  end if;
+  if exists (select 1 from pg_roles where rolname = current_user and (rolsuper or rolbypassrls)) then
+    raise exception 'FAILED: role % bypasses RLS, so its checks would prove nothing', current_user;
+  end if;
+  raise notice 'ok: running as % (RLS is enforced)', current_user;
+end $$;
+
 grant execute on all functions in schema test to public;
 
 -- ---------- seed (superuser; bypasses RLS) ----------
@@ -67,8 +81,9 @@ select test.expect((select display_name from public.profiles where user_id = '00
 select test.expect((select count(*) from public.profiles) = 2, 'every new user gets a profile');
 
 -- ---------- 2. signed-out (anon) sees only published catalogue ----------
-begin;
+savepoint blk;
 set local role anon;
+select test.assert_enforcing('anon');
 select test.expect((select count(*) from public.destinations) = 1, 'anon sees only the published destination');
 select test.expect((select count(*) from public.places_visible) = 2, 'anon sees only places of published destinations');
 select test.expect_error('select count(*) from public.places', '42501',
@@ -91,11 +106,14 @@ select test.expect_error($s$insert into public.destinations (slug, name, country
                          '42501', 'anon cannot write the catalogue');
 select test.expect_error($s$select public.set_trip_dates(gen_random_uuid(), current_date)$s$, '42501',
                          'anon cannot call set_trip_dates');
-commit;
+release savepoint blk;
+reset role;
+select set_config('request.jwt.claims', '', true);
 
 -- ---------- 3. user A creates and edits a trip ----------
-begin;
+savepoint blk;
 set local role authenticated;
+select test.assert_enforcing('authenticated');
 select test.claims('00000000-0000-0000-0000-00000000000a');
 insert into public.trips (id, destination_id, title, days, travellers, budget_minor, budget_currency)
 values ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001', 'Jaipur weekend', 3, 2, 1500000, 'INR');
@@ -146,11 +164,14 @@ select test.expect((select end_date from public.trips where id = '30000000-0000-
                    'set_trip_dates sets the end date from days');
 select test.expect((select date from public.trip_days where id = '40000000-0000-0000-0000-0000000000a3') = '2026-12-12',
                    'day dates follow the trip dates');
-commit;
+release savepoint blk;
+reset role;
+select set_config('request.jwt.claims', '', true);
 
 -- ---------- 4. user B cannot see or change A's trip ----------
-begin;
+savepoint blk;
 set local role authenticated;
+select test.assert_enforcing('authenticated');
 select test.claims('00000000-0000-0000-0000-00000000000b');
 select test.expect((select count(*) from public.trips) = 0, 'B cannot see A''s trip');
 select test.expect((select count(*) from public.activities) = 0, 'B cannot see A''s activities');
@@ -169,28 +190,46 @@ insert into public.trip_days (id, trip_id, day_number) values ('40000000-0000-00
 select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
                            values ('30000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-00000000000a', 1, 'custom', 'Wrong day')$s$,
                          '23503', 'an activity''s day must belong to the same trip');
-commit;
+release savepoint blk;
+reset role;
+select set_config('request.jwt.claims', '', true);
 select test.expect((select title from public.trips where id = '30000000-0000-0000-0000-00000000000a') = 'Pink City weekend',
                    'B''s update and delete of A''s trip changed nothing');
 
 -- ---------- 5. backend role (api_server) ----------
-begin;
-set local session authorization api_server;
+savepoint blk;
+-- test-only grant (rolled back): lets the superuser-less postgres role do SET ROLE api_server.
+-- The grant the real backend login needs, authenticated -> api_server, is in migration 7.
+grant api_server to current_user;
+select test.expect(pg_has_role('api_server', 'authenticated', 'set'),
+                   'api_server may switch to authenticated (migration 7 membership grant)');
+select test.expect(not exists (select 1 from pg_roles where rolname in ('api_server', 'catalogue_importer')
+                               and (rolsuper or rolbypassrls or rolcanlogin)),
+                   'server roles are NOLOGIN and do not bypass RLS');
+set local role api_server;
+select test.assert_enforcing('api_server');
 select test.expect((select count(*) from public.day_blocks) = 1, 'the backend sees only owner-approved blocks');
 select test.expect((select count(*) from public.trips) = 0, 'the backend without a user JWT sees no trips');
 set local role authenticated;
+select test.assert_enforcing('authenticated');
 select test.claims('00000000-0000-0000-0000-00000000000a');
 select test.expect((select count(*) from public.trips) = 1, 'the backend acting as A sees exactly A''s trips');
-commit;
+release savepoint blk;
+reset role;
+select set_config('request.jwt.claims', '', true);
 
 -- ---------- 6. import role (catalogue_importer) ----------
-begin;
-set local session authorization catalogue_importer;
+savepoint blk;
+grant catalogue_importer to current_user; -- test-only, rolled back
+set local role catalogue_importer;
+select test.assert_enforcing('catalogue_importer');
 select test.expect((select count(*) from public.destinations) = 2, 'the importer sees draft destinations too');
 update public.destinations set intro = 'Pink City' where slug = 'agra';
 select test.expect_error('select count(*) from public.trips', '42501', 'the importer cannot read trips');
 select test.expect_error('select count(*) from public.profiles', '42501', 'the importer cannot read profiles');
-commit;
+release savepoint blk;
+reset role;
+select set_config('request.jwt.claims', '', true);
 
 -- ---------- 7. account deletion leaves nothing behind ----------
 insert into public.favourites (user_id, destination_id) values ('00000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001');
@@ -214,4 +253,4 @@ select test.expect(not exists (
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
 ), 'every table in public has RLS enabled');
 
-\echo 'ALL RLS CHECKS PASSED'
+select 'ALL RLS CHECKS PASSED' as result;
