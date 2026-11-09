@@ -23,7 +23,7 @@
 
 | # | Command | Reads | Writes | Notes |
 |---|---|---|---|---|
-| 1 | `fetch-wikivoyage` | Wikivoyage parse API: the city page (plus district pages for big cities) | `destinations`, `places`, Wikivoyage `place_prices`, hours, Sleep/Eat price samples | Parses `{{see}}`, `{{do}}`, `{{sleep}}`, `{{eat}}` templates: name, coordinates, Wikidata ID, hours, price, `lastedit`, revision ID. Prices are parsed into minor units + currency; unparseable text stays out (logged) |
+| 1 | `fetch-wikivoyage` | Wikivoyage parse API: the city page (plus district pages for big cities) | `destinations`, `places`, Wikivoyage `place_prices`, `place_hours`, Sleep/Eat price samples | Parses `{{see}}`, `{{do}}`, `{{sleep}}`, `{{eat}}` templates: name, coordinates, Wikidata ID, hours, price, `lastedit`, revision ID. Prices are parsed into minor units + currency; unparseable text stays out (logged) |
 | 2 | `enrich-wikidata` | `wbgetentities` (batches of 50) | coordinates when Wikivoyage has none, P18 image name, P1435 heritage → `is_unesco` and `fee_body` (ASI / state), type → `kind`, CC0 description fallback | **No SPARQL**: the query service is moving to a new backend from ~16 Nov 2026 |
 | 3 | `wikipedia-summary` | REST `page/summary`, Action API `extracts` as fallback | `destinations.wiki_summary`, its URL and timestamp | Refreshed monthly |
 | 4 | `photo-candidates` | Wikidata P18, Commons Quality/Featured/Valued images, Commons geosearch ≤ 150 m | `photos` with status `candidate` | Applies the data-sources §4.1 rules: licence allow-list (CC0, PD, CC BY / BY-SA 2.0–4.0, FAL), long side ≥ 2,000 px for heroes and ≥ 1,280 px otherwise, aspect 4:3 to 2:1, no panoramas over 2.5:1. Author HTML stripped |
@@ -68,6 +68,8 @@ One row per candidate city. A city is **ready** when all of these hold (data-sou
 | Currency | in Frankfurter |
 | Shown, not required | prices ≤ 2 years (goal ≥ 3), hours ≤ 2 years, photo placeholders used, fares missing ("Fare: Not available" everywhere in v1) |
 
+**Compute these from the base tables, not from `places_visible`:** the importer's policies allow every row, so through the (invoker) views it sees removed places and stale data too. Filter explicitly (`status = 'active'`, destination published, hours and prices not older than 2 years where the rule applies).
+
 The report is stored in `import_runs.report` and rendered to a local HTML file (`backend/catalogue/out/`, gitignored: no heavy generated files in git). The launch list is the set of Indian cities you publish from it.
 
 ## 6. Review and approval
@@ -94,7 +96,7 @@ The report is stored in `import_runs.report` and rendered to a local HTML file (
 
 **When sources change** (weekly and monthly refresh)
 
-- Prices, hours and photos update in place. Nothing needs regenerating, because blocks never store them. The 2-year rule is applied when they are read (the two `*_visible` views).
+- Prices, hours and photos update in place. Nothing needs regenerating, because blocks never store them. The 2-year rule is applied when they are read (row policies on `place_hours` and `place_prices`, seen through the two `*_visible` views).
 - A stop removed, or its coordinates moved more than ~200 m: its blocks become `needs_recheck` and are hidden until re-drafted and approved.
 - Source text changed a lot, or the prompt version was bumped: the block's text is regenerated and goes back through review.
 

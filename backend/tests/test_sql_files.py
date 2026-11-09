@@ -18,11 +18,31 @@ def _migration(version: str, sql: str = "select 1;") -> Migration:
     return Migration(version, "n", f"{version}_n.sql", sql, checksum(sql))
 
 
-def test_the_seven_migrations_are_found_in_order_with_cli_style_names():
+# Applied to the dev project on 2026-11-09. Applied files are frozen: change them only with a
+# new migration (db_apply would refuse a changed file anyway; this catches it before then).
+FROZEN_CHECKSUMS = {
+    "20261109120100": "a2969bbb9551d5be356179ab06b14555eddab8386be798f0b2535625358eb7c0",
+    "20261109120200": "8751bb126965aa4ca3a4a2ee4070370f8224935104cbe526a5a481d50dea3a5e",
+    "20261109120300": "990f257d438445da8d8a5f97ac1577918ff33da1f80a026f7c580ecb7c2465a6",
+    "20261109120400": "30268b947fe7bd9043d3be457839a7fd48bce5580026a50ad4cb3373b7f12a0b",
+    "20261109120500": "2635b5a7535c07f2513aeaf3eda41a7dd5400546593a444ffd35a0862b012e49",
+    "20261109120600": "cdd2be668efff4bb8425ce503ac3cd51133d29d46e6a79585dc24488f5514a18",
+    "20261109120700": "4544aa9ccab4040820cef2d519263fb601018501ddfbc51fe537f650c6a4af8b",
+}
+
+
+def test_migrations_are_in_order_with_cli_style_names():
     found = discover_migrations()
-    assert [m.version for m in found] == sorted({m.version for m in found})
-    assert len(found) == 7
-    assert all(re.fullmatch(r"\d{14}", m.version) for m in found)
+    versions = [m.version for m in found]
+    assert versions == sorted(set(versions))
+    assert len(found) >= len(FROZEN_CHECKSUMS)
+    assert all(re.fullmatch(r"\d{14}", v) for v in versions)
+
+
+def test_applied_migrations_have_not_been_edited():
+    by_version = {m.version: m.checksum for m in discover_migrations()}
+    for version, expected in FROZEN_CHECKSUMS.items():
+        assert by_version[version] == expected, f"{version} was edited after it was applied"
 
 
 def test_checksum_ignores_windows_line_endings():
