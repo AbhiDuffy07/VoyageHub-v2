@@ -1,0 +1,137 @@
+# FastAPI backend
+
+- **Date:** 2026-11-09 · **Status:** approved design, not built.
+- **Where:** `backend/` (Python 3.11). The API is `backend/app/`; the catalogue jobs are `backend/catalogue/` ([catalogue-pipeline.md](catalogue-pipeline.md)). Both share settings, database helpers, models and the AI module.
+- **Endpoints:** [api-contract.md](api-contract.md). **Tables:** [database.md](database.md).
+
+## 1. What the backend is for (and what it isn't)
+
+The app reads the catalogue and edits its own trips **directly in Supabase**, protected by RLS. The backend exists only for work that needs a secret, a transaction across many tables, or an outside API:
+
+- assembling and saving a plan (S18), and regenerating it;
+- Stay/Food and other suggestions (S11, S21), and packing suggestions (S25);
+- weather (S11), currency conversion (S22–S24), flight quotes and tours (later in v1, after sign-ups);
+- account deletion (S05).
+
+## 2. Layout
+
+```text
+backend/
+  app/
+    main.py          FastAPI app, routers, error handlers, CORS off (mobile only)
+    settings.py      pydantic-settings: every setting from environment variables
+    auth.py          verify the Supabase JWT (JWKS), give the route a user id
+    db.py            psycopg pool; `as_user(user_id, claims)` and `as_server()` transactions
+    errors.py        one error envelope; raw exception text never leaves the server
+    limits.py        per-user rate limit + daily plan limit
+    routers/         plans.py, trips.py, destinations.py, fx.py, account.py, health.py
+    adapters/        weather.py, fx.py, viator.py, flights.py, cache.py, breaker.py, http.py
+    ai/              client.py (provider chain), budget.py (token guard), schemas/, prompts/
+    planner/         assemble.py (the day-block assembler), money.py, links.py
+  catalogue/         import jobs (see catalogue-pipeline.md)
+  tests/             pytest; respx fakes every outside HTTP call
+  .env.example       variable names only
+  Dockerfile         one small image for Cloud Run
+```
+
+## 3. Requests, auth and the database
+
+- **Auth.** Every user endpoint requires `Authorization: Bearer <Supabase access token>`. `auth.py` verifies the signature against Supabase's published keys (JWKS, cached), plus expiry, audience `authenticated` and issuer. The exact signing method is checked on Supabase's docs in Phase A. A bad or expired token → 401 `unauthorized`.
+- **Acting as the user.** `db.as_user()` opens a transaction as `api_server`, then runs `set local role authenticated` and `set_config('request.jwt.claims', <verified claims>, true)`. Inside it, **every RLS policy applies exactly as it does for the app**: the backend can only see and change that user's trips.
+- **Acting as the server.** `db.as_server()` stays `api_server`: it reads owner-approved blocks, travel times and the published catalogue (RLS limits it to those), and writes only the ops tables (caches, AI usage, plan requests, FX).
+- **Trip ids are created by the backend** (`uuid4`) and inserted without `RETURNING`, because the trip's read policy depends on the owner row that a trigger adds in the same statement.
+- **Validation.** Every request and response body is a Pydantic model with limits (lengths, ranges, ISO codes, 1–14 days, `budget_minor > 0`). The database checks the same rules again.
+
+## 4. Plan assembly (`planner/`, no AI)
+
+Follows data-sources §11.1. Input: destination, optional dates or N days, travellers, budget (minor + currency), interests, pace.
+
+1. **Load** the destination's `owner_approved` blocks, their stops (with hours, closed days and visible prices), `travel_times`, `price_bands`, `cost_estimates`.
+2. **Filter** blocks: interests overlap; the month is in `good_months` (when dates are set); every stop is open on that weekday (where known); entry prices fit the day's activity share of the budget.
+3. **Fill each day's slots:** morning → lunch → (rest when `avoid_midday_heat` in a hot month) → afternoon → evening. Pace sets the count: relaxed 2 blocks, standard 2–3, packed 3. No block repeats in a trip.
+4. **Travel between blocks** from `travel_times`: walk when ≤ ~1.2 km (time + 5 min buffer), otherwise auto/taxi = free-flow road time × 3 + 10 min. Each leg says "Fare: Not available".
+5. **Meal slots** name an area, a dish type and a price band from `price_bands`, never a business.
+6. **Check:** every stop inside known hours; no day over the pace limit; no hop over ~30 min. On failure, try the next candidate block (a small search, a few blocks a day).
+7. **Free time.** When the library runs out (long trips), the day gets honest "Free afternoon: no more checked plans for this city" slots, never invented stops.
+8. **Budget lines** (`trip_budget_lines`): stay, food, activities and transport per day from `cost_estimates` × days × travellers in the band that fits the budget, converted to the trip currency with the dated rate. Activities add up the visible entry fees. All are labelled `basis = 'estimate'` with a `source_note`. Flights only when a real cached quote exists.
+9. **Save** in one `as_user` transaction: trip → days → activities (block tips as `ai_text`, `source = 'plan'`) → budget lines. Cover photo = the destination's hero photo.
+
+Deterministic for the same inputs (seeded by the inputs), so tests can pin exact plans. A Jaipur fixture built from the data-sources §11.1 sample day is the first golden test.
+
+## 5. AI module (`ai/`)
+
+- One function: `generate_json(task, messages, schema_model) -> schema_model`.
+- **Providers** come from `AI_MODELS` in order, default `groq:openai/gpt-oss-120b, groq:openai/gpt-oss-20b, cloudflare:<model chosen in the benchmark>`. All three are called through plain `httpx` against OpenAI-compatible endpoints, so no SDKs.
+- For each provider: strict JSON schema in the request where supported → Pydantic validation of the reply → on invalid JSON, timeout, 429 or 5xx, move to the next provider. One attempt per provider per request: no retry storms. `retry-after` puts that provider on hold.
+- **Budget guard** (`budget.py`): before a call, check `ai_usage` for today against the model's daily and per-minute token limits (Groq free: 200,000 a day, 8,000 a minute per model). After a call, add the real token counts. The nightly block batch stops at ~50% of what's left.
+- **Cache** (`ai_cache`): key = sha256 of every input the model receives + model + prompt version. Only validated output is stored.
+- **Where AI is used in v1:** block text (nightly batch); Stay/Food text per destination × category × band; packing lists per destination × month × length band (1–3, 4–7, 8–14 days) × sorted activity kinds. Never at plan time (see README decisions). Never Gemini's free tier for real users.
+- **Prompt rules:** the model receives only catalogue rows and source text; it may only pick IDs from lists it is given; prices, hours and URLs are never in its output.
+
+## 6. Adapters (`adapters/`)
+
+| Adapter | Source → fallback | Cache | Timeout |
+|---|---|---|---|
+| Weather (S11 "weather now") | MET Norway `locationforecast/2.0/compact` (coordinates ≤ 4 decimals) → Open-Meteo **only while `OPEN_METEO_ALLOWED=true`** (no ads or subscriptions) → "Weather not available" | `ext_cache` until MET's `Expires` (≥ 3 h); Open-Meteo 1 h | 6 s |
+| FX | `fx_rates` (filled daily by the job) → live Frankfurter v2 → ExchangeRate-API open (its credit link is returned and must be shown) → last stored rate with its older date → "Conversion not available" | table | 6 s |
+| Viator (tours) | Basic Access API, behind `VIATOR_API_KEY`; feature off until sign-up | `ext_cache` ≤ 1 h (Viator's rule) | 8 s |
+| Flights | Travelpayouts Data API, behind `TRAVELPAYOUTS_TOKEN`; feature off until sign-up | `ext_cache` 24 h and never past the quote's `expires_at` | 8 s |
+| Booking links | fixed URL patterns in `planner/links.py` (site → template with city/date placeholders), hand-tested on a phone; never AI-made | — | — |
+
+- **Shared pieces:** `http.py` (one `httpx.AsyncClient`, the User-Agent `VoyageHub/<version> (<website>; <CONTACT_EMAIL>)`, timeouts always set), `cache.py` (`fetch_cached(key, ttl, fetcher)` over `ext_cache`; it survives Cloud Run scaling to zero), `breaker.py` (5 failures or timeouts in a row → skip that source for 3 minutes, then try once).
+- Wikipedia is not called by the API: the summary is stored at import time.
+
+## 7. Limits
+
+| Limit | How |
+|---|---|
+| 5 plans per user per day (S18 "today's plan limit") | count today's `plan_requests` rows; 429 `plan_limit_reached` |
+| One generation in flight per user | partial unique index on `plan_requests (user_id) where status = 'running'`; 409 `generation_in_progress`. A `running` row older than 2 minutes is marked `failed` first, so a crashed instance never blocks a user |
+| 60 requests per minute per user, all endpoints | in-memory sliding window. `shortcut: counts per Cloud Run instance (max 2), move to a DB counter if instances grow` |
+| AI tokens | budget guard (section 5) |
+| Wikimedia, MET | the jobs' polite-fetch rules; the API makes no Wikimedia calls |
+
+## 8. Errors and failure
+
+- **One envelope** for every response (project rule): `{"data": …, "error": null}` or `{"data": null, "error": {"code": "plan_limit_reached", "message": "You've reached today's plan limit."}}`. Messages are plain, safe and never raw exception text. The full exception is logged server-side with a request id (also returned in the `X-Request-Id` header).
+- Codes and statuses are listed in [api-contract.md](api-contract.md).
+- A failed outside call degrades only its own part: weather down → "Weather not available" in that fact; FX down → typed amounts only + "Conversion not available".
+- Timeouts: AI 45 s per provider with a 55 s overall cap (S18 gives up at 60 s); weather, FX and partners 6–8 s.
+
+## 9. Account deletion (S05)
+
+`DELETE /v1/account` with `{"confirm": "DELETE"}`:
+
+1. Verify the JWT. Check the confirmation word.
+2. One call to the Supabase Auth Admin API (`DELETE /auth/v1/admin/users/<id>`) with the service-role key.
+3. The database does the rest in that same delete transaction: `profiles`, `favourites`, `destination_requests`, `plan_requests` and `trip_members` rows cascade; the trigger on `trip_members` deletes every trip left with no active member, which cascades to its days, activities, budget lines, expenses and packing items.
+4. If step 2 fails, **nothing is deleted** (S05: "error: nothing deleted, retry").
+
+## 10. Configuration (environment variables; names only, in `backend/.env.example`)
+
+| Variable | Used for |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_JWKS_URL` | token verification |
+| `DATABASE_URL` | Postgres as `api_server` (pooler) |
+| `SUPABASE_SERVICE_ROLE_KEY` | account deletion only |
+| `GROQ_API_KEY`, `CF_ACCOUNT_ID`, `CF_AI_TOKEN`, `AI_MODELS` | AI chain |
+| `CONTACT_EMAIL`, `APP_WEBSITE` | User-Agent |
+| `OPEN_METEO_ALLOWED` | weather fallback switch (false once the app earns money) |
+| `VIATOR_API_KEY`, `TRAVELPAYOUTS_TOKEN` | partner features; empty = feature off |
+| `PLAN_DAILY_LIMIT` (default 5), `RATE_LIMIT_PER_MIN` (default 60) | limits |
+
+The app's keys never appear here, and these never appear in the app. Settings fail fast at startup when a required value is missing.
+
+## 11. Hosting (Cloud Run)
+
+- One container, request-based billing, min 0 / max 2 instances, 512 MiB, concurrency 40, request timeout 60 s, in a Tier 1 region close to India that supports the free tier (picked at deploy time).
+- **$1 Cloud Run spend cap** on the project (owner choice). At the cap the service pauses until next month or until you lift it. Small overages before the pause are still billed.
+- One image kept in Artifact Registry, with a cleanup policy (not covered by the cap; 0.5 GB free).
+- Deploying is Phase H and needs your approval at that time.
+
+## 12. Not verified yet
+
+- Supabase's current JWT signing (JWKS) and whether `set local role` + claims works through the Supavisor transaction pooler (Phase A spike; fallback: session pooler or direct connection).
+- AI JSON validity, latency and tokens per call per provider (Phase C benchmark); whether Groq strict mode enforces `enum` values.
+- The Cloud Run free-tier region list and the spend cap's minimum amount.
+- Viator and Travelpayouts details (India coverage, INR, display rules), at their sign-ups.

@@ -1,0 +1,150 @@
+# Database (Supabase Postgres)
+
+- **Date:** 2026-11-09 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/) as **reviewed files that have not been applied**. Applying them to a dev project is Phase A, with your approval.
+- **Based on:** screen-plan §4 (data per entity and the group-trip rules), data-sources §11 (day blocks, fees, "Report a price").
+
+## 1. Rules the schema enforces
+
+- **RLS is on for every table** (the test script checks this).
+- **User-owned tables** have `user_id uuid NOT NULL` → `auth.users`, deleted with the account. **Shared trip rows** use `created_by` + trip membership. **Catalogue tables** are public read-only. (The CLAUDE.md rule was updated with your approval, screen-plan §5 answer 11.)
+- **Money** is always an integer in minor units (`*_minor bigint`) plus a 3-letter ISO code, exactly as typed. No floats anywhere for money. Exchange rates are `numeric`.
+- **Real data only.** Coordinates may be empty (= no pin). Wikivoyage prices and hours are hidden after 2 years by two views, `places_visible` and `place_prices_visible`. Clients have **no grant on the base tables** `places` and `place_prices`, so the views are the only way in and every reader applies the rule the same way. The views run with their owner's rights and filter to active places of published cities themselves. (Supabase's security advisor flags such "definer" views; these are deliberate and read-only.)
+- **Group trips later, without rework:** membership-based access from day one, an owner row created with every trip, `created_by` on shared rows, `paid_by` on expenses, `version` on trips and activities, and fractional `position` for ordering.
+- Clients get only the grants they need (migration 7 starts from nothing). Update grants list columns, so a client can't change `created_by`, `trip_id`, `destination_id` or `version`.
+
+## 2. Migration files
+
+| # | File | Contents |
+|---|---|---|
+| 1 | `…120100_extensions_and_helpers.sql` | `set_updated_at()`, `bump_version()`, all enum types |
+| 2 | `…120200_catalogue.sql` | countries, destinations, areas, places, place_prices, photos, price_bands, cost_estimates, collections, collection_items, stories; views `places_visible`, `place_prices_visible`; public read policies |
+| 3 | `…120300_blocks_and_routing.sql` | day_blocks, day_block_stops, travel_times (backend-only) |
+| 4 | `…120400_user_core.sql` | profiles (+ created at sign-up), favourites, destination_requests |
+| 5 | `…120500_trips.sql` | trips, trip_members, trip_days, activities, trip_budget_lines, expenses, packing_items; owner and clean-up triggers; membership helpers; `set_trip_dates()`; policies |
+| 6 | `…120600_backend_ops.sql` | fx_rates, ext_cache, ai_cache, ai_usage, plan_requests, import_runs (no client access) |
+| 7 | `…120700_roles_and_grants.sql` | roles `catalogue_importer` and `api_server` (NOLOGIN), all grants, importer and backend policies |
+
+`supabase/tests/supabase_stubs.sql` + `rls_test.sql` are for a **local throwaway Postgres only** (never Supabase). They load the stubs, apply the 7 files, seed two users and run 40-odd checks. They have not been run yet: the planned Docker dry-run needs WSL, which isn't installed on this PC.
+
+## 3. Tables in plain words
+
+### Catalogue (written by the import pipeline, read by everyone)
+
+| Table | One row is… | Key fields | Notes |
+|---|---|---|---|
+| `countries` | a country | ISO code, name, currency, continent, official visa-info link | Default expense currency comes from here (owner answer 15) |
+| `destinations` | a city | slug, name, country, coordinates, time zone, Wikidata ID, Wikivoyage page/status/revision, category tags, best months, intro, Wikipedia summary + link + date, hero photo, featured/popular rank, `status` | App sees only `published` |
+| `areas` | a walkable cluster inside a city | name, centre point | Used by blocks and meal slots |
+| `places` | an attraction or other catalogue place | name, kind, description + source + licence, coordinates (optional), Wikidata ID, UNESCO, **fee body** (ASI/state), hours + source + date, closed weekdays + source, visit duration, indoor, day trip, `status`, source URL + revision + read date | App reads `places_visible` (hours > 2 years old from Wikivoyage hidden) |
+| `place_prices` | one entry fee for one audience | audience (Indian, foreigner, SAARC/BIMSTEC, child, student, all), amount minor + currency, source (official/owner/Wikivoyage), set by, link, as-of date | App reads `place_prices_visible`: official first, Wikivoyage only ≤ 2 years |
+| `photos` | a licensed photo of a city or a place | Commons file, page link, author, licence code + link, size, cropped, storage path, order, `status`, approved by/at, last checked | App sees only `approved` |
+| `price_bands` | a stay or food band for a city | category, band, unit, min/max minor + currency, sample count, newest year, sources | Stay/Food price bands; no business names |
+| `cost_estimates` | a per-person-per-day estimate | band, category, amount minor + currency, method, sources, year | Always shown as "Estimate" with sources (owner answer, 2026-11-09) |
+| `collections`, `collection_items` | an owner-curated set and its ordered cities | title, intro, cover, `status` | |
+| `stories` | an editorial article | chapters (JSON), `status`, AI-drafted, reviewed by/at | Can't be published before review |
+
+### Day blocks and routing (backend and pipeline only)
+
+| Table | One row is… | Notes |
+|---|---|---|
+| `day_blocks` | a checked morning/afternoon/evening/full day in one area | slot, interests, effort, good months, heat and indoor flags, walking, AI title/intro + model + prompt version, check failures, review notes, approval, provenance. **No prices or hours stored** |
+| `day_block_stops` | one stop in a block | place, order, min/max minutes, AI tip |
+| `travel_times` | walking or road time between two places | from, to, mode, seconds, metres, OSM data date |
+
+### User-owned
+
+| Table | One row is… | Notes |
+|---|---|---|
+| `profiles` | a user's settings | display name (1–50), home currency. Created automatically at sign-up (name from Google when available). Theme stays on the device |
+| `favourites` | a hearted destination | user + destination, unique pair |
+| `destination_requests` | "Request this destination" | one request per city per user |
+
+### Trips (shared by members)
+
+| Table | One row is… | Notes |
+|---|---|---|
+| `trips` | a trip | created by, destination (published only), title, origin code, optional start/end dates, **days 1–14 (must match the dates)**, travellers, **trip budget** minor + currency, interests, pace, cover photo, how the plan was made (generator, model, prompt version, time), `version` |
+| `trip_members` | a person on a trip | role (owner/editor/viewer), status, invited by, joined at. **Exactly one owner**, added by a trigger in the same statement as the trip |
+| `trip_days` | a day of a trip | day number (1–14), optional date, title |
+| `activities` | a stop in the plan | day (must be a day of the same trip), fractional position, kind, times, title, catalogue place **or** free-text place, block, AI text, note, estimated cost (both amount and currency or neither), source (plan/user), created by, `version` |
+| `trip_budget_lines` | the planned amount for one category | stay/food/activities/transport/flights, amount minor + currency, basis (estimate/user), source note |
+| `expenses` | money spent | title, amount minor (> 0) + currency as typed, category (+ other), date, note, created by, **paid by** (UI in v1.1; must be a member) |
+| `packing_items` | an item to pack | label (unique per trip, ignoring case), group, quantity, packed, source (ai/user), position, created by |
+
+The definitions from the screen plan are used as-is: **trip budget** = everyone, whole trip; **per person** = budget ÷ travellers; **per day** = budget ÷ days; **days** count the first and last day.
+
+### Backend bookkeeping (no client access)
+
+| Table | Purpose |
+|---|---|
+| `fx_rates` | daily rates, history kept (date, base, quote, rate, provider) |
+| `ext_cache` | cached weather, flight and tour responses with expiry |
+| `ai_cache` | validated AI output keyed by a hash of every input + model + prompt version |
+| `ai_usage` | tokens and requests per provider, model and day (the budget guard) |
+| `plan_requests` | daily plan limit and "one generation in flight" |
+| `import_runs` | every pipeline run, its counts, errors and readiness report |
+
+## 4. Who can do what (RLS + grants)
+
+| Table group | Signed out (anon) | Signed in (authenticated) | `api_server` (backend) | `catalogue_importer` (jobs) |
+|---|---|---|---|---|
+| Catalogue | read published rows; places and prices only via the two views | same as anon | same (inherited from `authenticated`) | read and write everything |
+| `day_blocks`, `day_block_stops`, `travel_times` | none | none | read **owner-approved** blocks of published cities | read and write |
+| `profiles` | none | read and update own (name, home currency) | as the user only | none |
+| `favourites`, `destination_requests` | none | own rows | as the user only | none |
+| `trips` | none | read if member; create for self (published city only); update if owner/editor (listed columns); delete if owner | as the user only | none |
+| `trip_members` | none | read members of own trips (no writes in v1) | as the user only | none |
+| days, activities, budget lines, expenses, packing | none | read if member; write if owner/editor | as the user only | none |
+| `fx_rates`, `ai_cache`, `ai_usage` | none | none | read and write | read and write |
+| `ext_cache`, `plan_requests` | none | none | read and write | none |
+| `import_runs` | none | none | none | read and write |
+
+"As the user only" means the backend switches to `authenticated` with that user's verified claims, so the same policies apply.
+
+**Helpers:** `is_trip_member(trip)`, `can_edit_trip(trip)`, `is_trip_owner(trip)` are `SECURITY DEFINER` with an empty `search_path`, and answer only for the caller. `set_trip_dates(trip, start)` is `SECURITY INVOKER`: RLS decides whether the caller may edit, and the day dates change in the same transaction.
+
+**Triggers:** `handle_new_user` (profile at sign-up), `add_trip_owner` (owner row with each trip), `delete_memberless_trip` (a trip with no active members is deleted: account deletion in v1, "leave trip" in v1.1), `set_updated_at`, `bump_version`.
+
+**Moving an activity** needs no special function: the app updates its `day_id` and `position` (the midpoint between its neighbours), and the composite foreign key guarantees the day belongs to the same trip.
+
+## 5. Offline (read-only in v1)
+
+The device keeps copies of trips, days, activities, budget lines, expenses and packing items for every trip opened plus all upcoming trips (owner answer 14). `updated_at` and `version` let the app refresh only what changed and, later, detect edit conflicts.
+
+## 6. Designed now, migrated in v1.1 (not in the 7 files)
+
+| Table | Fields | Rules |
+|---|---|---|
+| `trip_invites` | trip, token hash, role, expires at, created by, used by, used at | Created by owners; accepted only through a backend endpoint that checks the token; a new `trip_members` row |
+| `expense_shares` | expense, member, share minor | Sum of shares = expense amount (checked by a trigger) |
+| `settlements` | trip, from member, to member, amount minor + currency, settled at, created by | Members read; members write their own |
+| `reviews` | destination, user_id, rating 1–5, text, status (visible/under_review/hidden) | One per user per destination; author sees own hidden reviews as "Under review" |
+| `review_reports` | review, reporter user_id, reason | One per user per review; Play UGC rules |
+| `visited_countries` | user_id, country code, source (trip/manual) | Own rows only |
+| `price_reports` | user_id, place or price or hours or fare, kind (changed/closed/wrong), amount minor + currency as typed, seen on, status | One report per user, per item, per day; owner review queue; never auto-published (data-sources §11.4) |
+
+v1.1 also adds member policies (invite, change role, leave) and the owner hand-over step inside `delete_memberless_trip`.
+
+**Known gaps to close in v1.1** (from the database review, 2026-11-09; harmless while every trip has one member):
+
+- **Faked AI labels.** A client may insert an activity with `source = 'plan'` and its own `ai_text`, or a budget line with `basis = 'estimate'`. In v1 that only fools the user themself. Before editors exist, move those fields behind a `SECURITY DEFINER` function that only `api_server` may call, and narrow the client insert grants to user fields.
+- **Owner deletes their account while others remain.** The trip survives with no owner row and nobody can delete it. Fix: the hand-over step above (promote the longest-standing editor).
+- **Two members leaving at the same moment** can both see "someone else is still here". Fix: lock the trip row inside `delete_memberless_trip`.
+- **Day rows beyond `days`.** Changing `trips.days` doesn't trim `trip_days`. Today only the backend's regenerate changes `days` and it rewrites the days; enforce with a trigger if clients ever can.
+- **Cross-destination stops.** Nothing in SQL stops a block stop or travel time pointing at another city's place. The pipeline's auto-check enforces it; a composite key can follow if needed.
+- **Request spam.** `destination_requests` allows one row per city per user, but unlimited cities. Add a per-user daily cap if it's abused.
+
+## 7. Free-tier fit (estimate)
+
+- Catalogue for ~50 Indian cities: ~2,500 places, ~1,000 blocks, ~150,000 travel-time rows (≈ 15 MB), photos metadata, a few MB of text. **Well under the 500 MB free database.**
+- Photos: ~1,000 approved × (500 px + 1280 px) ≈ 400 KB each ≈ **400 MB of the 1 GB storage**.
+- The 5 GB/month download allowance is the first limit users will hit; the device image cache and the Commons fallback cover it until the paid plan is needed.
+
+## 8. Not verified yet
+
+- **Nothing here has been executed.** The local `postgres:17` dry-run couldn't run (Docker Desktop needs WSL, not installed). The SQL was checked by reading and by a database-review pass. Phase A runs `rls_test.sql` before anything else.
+- Real Supabase behaviour that the stubs only imitate: the `auth` schema, default grants, `auth.uid()`, and role membership with the pooler.
+- **`grant authenticated to api_server` may be refused on Supabase** (Postgres 16+ needs admin rights on `authenticated`, which the dashboard's `postgres` role may lack). Phase A tries it first. Fallback: the backend connects as `authenticator`-style login, or uses the service role only for ops tables and PostgREST with the user's token for user actions. Either way RLS keeps applying to user actions.
+- The `api_server` password lets its holder set any user's claims. That is by design (the backend has already verified the token), so that credential lives only in Cloud Run's secret settings.
+- Approved `photos` rows expose `approved_by` and `last_checked_at` to clients. Harmless (it's the owner's name or initials); narrow with column grants if wanted.
+- The database review was by reading only; it found one HIGH issue (`INSERT … RETURNING` on trips, now documented and tested as a known limit) and several medium ones (fixed: base-table bypass of the 2-year rule, missing indexes; deferred: the v1.1 gaps above).
