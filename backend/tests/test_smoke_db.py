@@ -39,9 +39,8 @@ def db():
 
 
 def test_the_live_key_list_has_a_key_we_accept():
-    settings = get_settings()
-    assert settings.supabase_jwks_url is not None
-    keys = PyJWKClient(settings.supabase_jwks_url, timeout=5).get_signing_keys()
+    # The URL the app really uses: derived from SUPABASE_URL unless SUPABASE_JWKS_URL overrides it.
+    keys = PyJWKClient(get_settings().jwks_url, timeout=5).get_signing_keys()
     assert keys, "the key list is empty"
     assert any(k._jwk_data.get("alg") in ALLOWED_ALGORITHMS for k in keys)
 

@@ -8,7 +8,7 @@ import uuid
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from jwt import PyJWK
 from jwt.algorithms import ECAlgorithm
 from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
@@ -209,3 +209,15 @@ def test_endpoint_503_when_supabase_is_not_configured(private_key):
     status, _, body = call(app, "/whoami", {"Authorization": f"Bearer {make_token(private_key)}"})
     assert status == 503
     assert body["error"]["code"] == "service_unavailable"
+
+
+def test_the_key_provider_reads_the_keys_from_the_derived_url():
+    settings = Settings(_env_file=None, supabase_url="https://abc.supabase.co")
+    provider = get_key_provider(settings)
+    assert provider.uri == "https://abc.supabase.co/auth/v1/.well-known/jwks.json"
+
+
+def test_the_key_provider_says_503_when_supabase_is_not_configured():
+    with pytest.raises(HTTPException) as caught:
+        get_key_provider(Settings(_env_file=None))
+    assert caught.value.status_code == 503

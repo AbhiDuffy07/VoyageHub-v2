@@ -94,10 +94,12 @@ def _jwks_client(url: str) -> PyJWKClient:
 
 
 def get_key_provider(settings: Settings = Depends(get_settings)) -> KeyProvider:
-    if settings.supabase_jwks_url is None:
-        logger.error("SUPABASE_JWKS_URL is not set, cannot check tokens")
-        raise HTTPException(503, "Sign-in checks are not available right now.")
-    return _jwks_client(settings.supabase_jwks_url)
+    try:
+        url = settings.jwks_url
+    except RuntimeError as exc:  # SUPABASE_URL missing: our configuration, not the caller's fault
+        logger.error("cannot find the signing keys: %s", exc)
+        raise HTTPException(503, "Sign-in checks are not available right now.") from None
+    return _jwks_client(url)
 
 
 _bearer = HTTPBearer(auto_error=False)

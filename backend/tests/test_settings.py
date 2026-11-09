@@ -58,3 +58,31 @@ def test_supabase_urls_must_be_https(monkeypatch, name):
     monkeypatch.setenv(name, "http://abc.supabase.co")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_the_key_list_url_is_derived_from_the_supabase_url(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co/")
+    monkeypatch.delenv("SUPABASE_JWKS_URL", raising=False)
+    assert (
+        Settings(_env_file=None).jwks_url == "https://abc.supabase.co/auth/v1/.well-known/jwks.json"
+    )
+
+
+def test_an_explicit_key_list_url_overrides_the_derived_one(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co")
+    monkeypatch.setenv("SUPABASE_JWKS_URL", "https://keys.example.com/jwks.json")
+    assert Settings(_env_file=None).jwks_url == "https://keys.example.com/jwks.json"
+
+
+def test_the_key_list_url_is_an_error_when_nothing_is_configured(monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_JWKS_URL", raising=False)
+    with pytest.raises(RuntimeError, match="SUPABASE_URL"):
+        _ = Settings(_env_file=None).jwks_url
+
+
+@pytest.mark.parametrize("name", ["SUPABASE_URL", "SUPABASE_JWKS_URL"])
+def test_an_empty_value_counts_as_not_set(monkeypatch, name):
+    # What you get by copying .env.example as it is: `NAME=` with nothing after it.
+    monkeypatch.setenv(name, "")
+    assert getattr(Settings(_env_file=None), name.lower()) is None
