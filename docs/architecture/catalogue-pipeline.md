@@ -1,6 +1,6 @@
 # Catalogue pipeline
 
-- **Date:** 2026-11-10 · **Status:** approved design (revised from the 2026-11-09 version), not built. It replaces that version in full.
+- **Date:** 2026-11-10 · **Status:** approved design (revised from the 2026-11-09 version). B1 (skeleton) and B2 (`discover`) are built; the rest is not. Sections 3, 4, 12 and 13 were updated after B2 with real numbers and the owner's scope decisions of 2026-11-10.
 - **Goal:** every tourist destination and attraction in the world. **Nothing in the design is country-specific**: any country code, any currency. India is only the **rollout order**: proving batch (Jaipur, Agra, Varanasi, Udaipur, Kochi; swap one if its Wikivoyage data is thin) → all of India → neighbouring countries → every other country, wave by wave.
 - **No per-item manual approval.** Photos and blocks are approved by rules that the owner calibrates once on a small sample (section 5), then they run unattended with spot-check reports.
 - **Free tiers only.** No card, no paid domain, no bill that can surprise anyone (section 11).
@@ -33,11 +33,16 @@
 
 Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and IDs. (Wikidata alone returns millions of settlements with no travel content.)
 
-1. **The Wikivoyage dump.** `enwikivoyage-latest-pages-articles.xml.bz2` is about 133 MB (dated 2026-11-01 when checked; 34,868 content pages). It is downloaded once per dump cycle and stream-parsed with the standard library, so it costs no API calls.
+1. **The Wikivoyage dump.** The dated file `enwikivoyage-<date>-pages-articles.xml.bz2` (about 133 MB; the `latest` name moves, so it is not used) is downloaded once per dump cycle, checked against the SHA-1 Wikimedia publishes in the same folder, and stream-parsed with the standard library. Parsing costs no API calls. The 2026-11-01 dump holds **34,821 articles** and 34,153 redirects (measured in B2). Wikimedia makes a dump on the 1st of each month (folders 20260201 to 20261101 seen on 2026-11-10).
 2. From each article it reads: the type and status template (for example `{{usablecity}}`, `{{guidecountry}}`), the parent from `{{IsPartOf|…}}` (a one-parent tree; the last tag wins), and the listings.
-3. **Country assignment.** Walk up the tree to the nearest article of type `country`, then confirm with Wikidata (`P17` country, `P297` ISO code, `P421` time zone). The article's Wikidata ID comes from `pageprops`, 50 titles per request. If the two disagree the city is logged and **not** guessed.
-4. **Candidates:** city, district and park articles at usable, guide or star status: **9,206 cities worldwide** (8,461 usable, 718 guide, 27 star; category counts on 2026-11-10). The 12,700 outline cities stay in the working data and are published only if they pass readiness.
+3. **Country assignment.** Walk up the tree to the nearest article of type `country`, then confirm with Wikidata (`P17` country, `P297` ISO code, `P421` time zone). The article's Wikidata ID comes from `pageprops`, 50 titles per request. If the two disagree the city is logged and **not** guessed. Two rules refine this (owner decisions, 2026-11-10):
+   - **Territories.** A dependent territory that has its own ISO 3166-1 code counts as its own catalogue country with that code (Puerto Rico PR, Guam GU, French Polynesia PF). Wikidata then names the sovereign state for its places (Bora Bora: France), which is accepted. Where Wikivoyage has no country article for a territory (Puerto Rico is a region, Gibraltar a city), the nearest page in the parent chain whose Wikidata item has exactly one ISO code becomes the country. Disputed places (Sevastopol, East Jerusalem) stay in `conflicts.csv` with no country and are not published. Places claimed by an unrecognised state with no ISO code (Abkhazia, Transnistria) keep the tree's country, labelled unconfirmed or conflict.
+   - **Overrides.** `overrides/country_iso.csv` in the pipeline repo gives a country its code when Wikidata cannot (the Netherlands: Wikidata keeps `NL` at deprecated rank on the country item). Every override needs a written reason.
+4. **Candidates:** city, district and park articles at usable, guide or star status. Measured in B2 on the 2026-11-01 dump: **10,841 candidates** worldwide, of which **9,166 cities** (8,420 usable, 719 guide, 27 star), 914 districts and 761 parks, in 235 countries and territories. The design's earlier figure of 9,206 cities came from live category counts (8,472 usable cities on 2026-11-10; the dump is nine days older). Outline cities, districts and parks (14,076) stay in the working data and are published only if they pass readiness.
 5. **Between dumps.** The weekly job re-fetches pages whose revision changed (API `recentchanges`), so data is never more than a week old.
+6. **Every article is kept** in the working data, not only the candidates (`articles.jsonl`, one row per article, with a role). Continents, countries and regions are needed to browse World → country → region → city and for their overview text. Itineraries, travel topics, airports, stations, dive guides, phrasebooks and events are kept, typed and counted, and marked for a **later wave** (itineraries first). Rural areas are marked `review` because their place in the catalogue is not decided. A continent is the nearest continent page in the parent chain, left empty when the chain does not reach one.
+7. **Slugs.** The Wikivoyage **page ID** is the stable key (with the Wikidata ID kept too), because Wikivoyage renames pages. A slug is lowercase, ASCII-folded and hyphenated, is assigned once and never changes. A renamed page keeps its old slug and the new title is recorded. On a later collision only the newcomer gets the country suffix. Every collision and rename is logged (`slug_events.csv`). The loader upserts on the page ID and never updates an existing slug.
+   - **Where the slug registry lives (proposed, to be confirmed before B14).** `out/` does not survive on GitHub runners, so the registry (page ID → slug, latest title) needs a durable home. Proposal: until B15, a committed data file `data/slugs.json` in the pipeline repo (public data: titles and slugs only), updated by a reviewed pull request after each by-hand `discover` wave. The unattended weekly jobs never assign slugs, so they never need to write it. After B15 the database column `destinations.slug` (unique, never updated) is the source of truth: `discover` reads existing slugs by page ID from the database before assigning new ones, and the file stays as a backup export. Until this is confirmed the registry is `out/discover/slugs.json`, which must be kept by hand.
 
 **Honest limit.** "The world" means what open data covers. Thin countries can later be enriched from other-language Wikivoyages (same licence) and from OSM `tourism=*` objects that carry a Wikidata tag. That is a later wave and is not in the first estimate.
 
@@ -46,7 +51,7 @@ Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and I
 | # | Command | Reads | Writes | Notes |
 |---|---|---|---|---|
 | 1 | `discover` | the dump | `destinations` (draft), country and parent links | Section 3. Any country |
-| 2 | `fetch-listings` | dump and changed pages (parse API) | `places`, `place_prices` (Wikivoyage), `place_hours`, Sleep/Eat price samples | Parses `{{see}}`, `{{do}}`, `{{sleep}}`, `{{eat}}`: name, coordinates, Wikidata ID, hours, price, `lastedit`, revision ID. Prices become minor units plus the **ISO currency of the price text or country**; text that will not parse stays out and is logged |
+| 2 | `fetch-listings` | dump and changed pages (parse API) | `places`, `place_prices` (Wikivoyage), `place_hours`, Sleep/Eat price samples, and the per-article section texts | **Collects everything** (owner decision 2026-11-10), because every page is parsed anyway. All listing types (`{{see}}`, `{{do}}`, `{{buy}}`, `{{eat}}`, `{{drink}}`, `{{sleep}}`, `{{go}}`, other) with all their fields: name, alternative name, address, coordinates, phone, website, hours, price, Wikidata ID, description, `lastedit`, revision ID. All standard section texts per article (Understand, Get in, Get around, Stay safe, Stay healthy, Respect, Connect, Cope and the rest). Each piece keeps its source, revision, licence (CC BY-SA 4.0) and attribution. What the app shows is decided later. Prices become minor units plus the **ISO currency of the price text or country**; text that will not parse stays out and is logged |
 | 3 | `enrich-wikidata` | `wbgetentities` (batches of 50) | coordinates when Wikivoyage has none, P18 image name, P1435 heritage → `is_unesco`, `fee_body`, type → `kind`, country code, time zone, CC0 description fallback | **No SPARQL** (the query service is moving to a new backend from ~16 Nov 2026) |
 | 4 | `wikipedia-summary` | REST `page/summary` | `destinations.wiki_summary`, URL, timestamp | Monthly |
 | 5 | `photo-candidates` | Wikidata P18, Commons Quality/Featured/Valued images, Commons geosearch ≤ 150 m | `photos` (`candidate`) | Section 5 |
@@ -64,6 +69,7 @@ Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and I
 | 17 | `photo-check` (monthly) | Commons `imageinfo` for every approved photo | `photos.last_checked_at` | A photo whose file is gone or whose licence changed goes back to `candidate` (hidden). Never replaced by another place's photo |
 
 **Moved to a later wave:** `fees` (official open fee lists per country, ASI first; Wikivoyage prices are shown until then; the loader stays a plain CSV reader and an official fee still beats a Wikivoyage price).
+**Also later waves (owner decision 2026-11-10):** the content of **itineraries first**, then travel topics, airports, stations, dive guides, phrasebooks and events (job 1 already keeps, types and counts every one of these pages); and OpenStreetMap `diet:vegetarian` / `diet:vegan` tags on restaurants, read from the Geofabrik extracts that job 7 already downloads, for a vegetarian-friendly filter.
 **Removed:** `photo-copy` (hotlinks), `export-review`, `mark-reviewed`, `approve`, `approve-photos` (replaced by section 5), `publish --city` by hand (replaced by `readiness`).
 
 ## 5. Approval by rules: calibrate once, then spot-check
@@ -173,19 +179,28 @@ One row per candidate city. A city is **ready** when all of these hold:
 
 | | India | World |
 |---|---|---|
-| Destinations at usable+ | ~300–500 (measured in session B2) | 9,206 cities |
+| Destinations at usable+ | **258** measured in B2 (221 cities, 28 districts, 9 parks; plus 1,074 at outline). The earlier estimate of 300–500 was too high | **10,841** measured in B2 (9,166 cities, 914 districts, 761 parks) |
 | Working data (Postgres) | ~50–100 MB | ~1.5–2 GB |
 | Published JSON | ~25–50 MB, ~500 files | ~1 GB, ~10–12K files |
 | Wikimedia requests | under 1 hour | ~200K, 1–2 days elapsed |
 | Routing | ~5–8 runner-hours | ~250 runner-hours, 1–2 weeks of waves |
 | Elapsed machine time to publish | ~1–2 days once the code exists | ~2–4 weeks of unattended waves |
 
+Measured in B2: a full world `discover` (Wikidata check of every candidate) took about 13 to 14 minutes of elapsed time. The number of calls was not counted; batches of 50 give roughly 450, so most of the time is spent receiving Wikidata's large whole-item replies, not waiting on the 200-a-minute limit. The working-data sizes in the table were estimated **before** the "collect everything" decision (job 2 now keeps every listing type and every section text), so they need re-estimating in B3.
+
 What breaks first, in order: (1) the AI token budget, handled by facts-first text; (2) Supabase's 500 MB for working data, so move to Neon at ~250 MB (the weekly report prints the database size); (3) pipeline reads against Supabase's 5 GB egress; (4) Pages' 20,000 files; (5) Wikimedia's 2026 rate limits (they only slow the job); (6) Commons hotlink policy ("allowed but not generally recommended"; softened by the on-device image cache, the monthly photo check and the placeholder).
 
 ## 13. Not verified yet
 
 - Whether Cloudflare's free plan asks for a card at sign-up, and whether Pages direct uploads count toward the 500 builds a month.
-- How often Wikimedia dumps are produced; the real number of Indian destinations at usable status or better.
+- **Measured in B2, no longer open:** dumps are made on the 1st of each month (folders 20260201 to 20261101); India has 258 destinations at usable status or better.
+- **New from B2:**
+  - Where the browse tree (continents, countries, regions) and the overview texts are stored in the database. Migration 2's `destinations` table is for cities, so this needs a design before B3 and B15.
+  - Whether `destinations` has a column for the Wikivoyage page ID, which the loader keys on (confirm in B15).
+  - How Wikidata's `wbgetentities` reports a merged (redirected) item. Such a page would currently come out as `unconfirmed`.
+  - The earlier reference counts of about 11,233 usable, 1,191 guide and 70 star articles were not reproduced. Wikivoyage's live "articles" categories on 2026-11-10 give 12,129 usable, 1,471 guide and 80 star, and the 2026-11-01 dump gives 12,028, 1,472 and 80, so the pipeline agrees with the live categories within nine days of drift. Where the older figures came from is unknown.
+  - 14 candidate pages are unassigned because their Wikivoyage parent chain is broken (cycles, missing parents, a piped `IsPartOf`) or crosses borders (Iguaçu Falls, Kgalagadi). They are listed, not guessed, and can be fixed on Wikivoyage or by an override later.
+  - 10 candidate pages are conflicts: Grand Case, Jerusalem/East, Macquarie Island, New Athos, Quiroga, Rome/Vatican, Sevastopol, Shanghai/French Concession, Tristan da Cunha and Villa Las Estrellas. They are disputed or territorial cases, plus at least one that looks like a data error (Quiroga). They are listed in `conflicts.csv`, given no country and not published; each needs a human look. Saint Martin (1 destination) also has no ISO code in the pipeline; the reason was not checked.
 - Groq's free-tier limits; Cloudflare's Neurons-to-tokens conversion; tokens per block.
 - OSRM licence, memory and time per city clip; the Geofabrik India extract size; how the ODbL applies to the published travel times.
 - Whether Wikimedia objects to app hotlinking at scale.

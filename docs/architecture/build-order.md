@@ -24,8 +24,8 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 |---|---|---|---|
 | B0 | Docs: fix database.md, rewrite catalogue-pipeline.md, update api-contract, backend, README, data-sources, build-order and CLAUDE.md (main) | 3 | your approval of the CLAUDE.md change |
 | B1 | New public repo: layout, ruff and pytest, CLI, run log, polite Wikimedia client, Postgres connection with TLS, CI hardening (*pipeline*) | 4 | 📦 httpx, mwparserfromhell, respx, psycopg, pydantic · new public repo · project contact email |
-| B2 | `discover` from the Wikivoyage dump: tree → country, counts per country ⚙️ | 4 | |
-| B3 | `fetch-listings`: places, hours, prices in minor units, Sleep/Eat samples, district pages ⚙️ | 4 | |
+| B2 | `discover` from the Wikivoyage dump: tree → country (territories with their own ISO code count as countries), Wikidata check, every article kept, counts per country ⚙️ **Built** (voyagehub-catalogue PR #2; real numbers in catalogue-pipeline.md section 12) | 4 | |
+| B3 | `fetch-listings`: **collect everything** from every article: all listing types (see, do, buy, eat, drink, sleep, go, other) with all their fields, and all standard section texts, each with source, revision, licence and attribution; prices in minor units, hours, Sleep/Eat samples, district pages ⚙️ | 4 (re-estimate: the scope grew on 2026-11-10) | |
 | B4 | `enrich-wikidata` + `wikipedia-summary` ⚙️ | 3 | |
 | B5 | `photo-candidates` + scoring rules ⚙️ | 4 | |
 | B6 | Photo calibration kit, auto-approve, overrides, spot-check report ⚙️ | 3 | ~1 h of your labelling on Jaipur |
@@ -46,6 +46,8 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 1. **Browsable catalogue (~40 h):** B0–B6 and B12–B15. Proving batch, then India, published unattended with places, photos and summaries (`plannable: false`).
 2. **Blocks (~19 h):** B7–B10. Cities become plannable.
 3. **Estimates and rollout (~11 h):** B11, B16, B17.
+
+**Later waves (owner decision 2026-11-10).** B2 already keeps every Wikivoyage article, typed and counted, so these cost nothing to keep; their content is built later: **itineraries first**, then travel topics, airports, stations, dive guides, phrasebooks and events; and OpenStreetMap `diet:vegetarian` / `diet:vegan` tags on restaurants (from the Geofabrik extracts that B7 already downloads) for a vegetarian-friendly filter.
 
 **Your time outside sessions:** about 2–3 h of calibration once, 15–30 minutes a week of spot-checks, about 30 minutes per new wave.
 
