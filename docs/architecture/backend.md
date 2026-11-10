@@ -21,7 +21,7 @@ backend/
     main.py          FastAPI app, routers, error handlers, CORS off (mobile only)
     settings.py      pydantic-settings: every setting from environment variables
     auth.py          verify the Supabase JWT (JWKS), give the route a user id
-    db.py            psycopg pool; `as_user(user_id, claims)` and `as_server()` transactions
+    db.py            psycopg pool; `as_user(claims)` and `as_server()` transactions (sync, `def` endpoints)
     errors.py        one error envelope; raw exception text never leaves the server
     limits.py        per-user rate limit + daily plan limit
     routers/         plans.py, trips.py, destinations.py, fx.py, account.py, health.py
@@ -36,8 +36,9 @@ backend/
 
 ## 3. Requests, auth and the database
 
-- **Auth.** Every user endpoint requires `Authorization: Bearer <Supabase access token>`. `auth.py` verifies the signature against Supabase's published keys (JWKS, cached), plus expiry, audience `authenticated` and issuer. The exact signing method is checked on Supabase's docs in Phase A. A bad or expired token → 401 `unauthorized`.
+- **Auth.** Every user endpoint requires `Authorization: Bearer <Supabase access token>`. `auth.py` verifies the signature against Supabase's published keys (JWKS, cached; the URL is derived from `SUPABASE_URL`), plus expiry, audience `authenticated` and issuer. Checked on Supabase's docs 2026-11-09: the project signs with **ES256** (P-256), keys at `/auth/v1/.well-known/jwks.json`. Accepted algorithms are ES256 and RS256 only (never HS256 or `none`). A token must carry `exp`, `sub`, `aud = authenticated`, `iss = <SUPABASE_URL>/auth/v1`, `role = authenticated`, and must not be anonymous. The key list is cached 5 minutes (an unknown `kid` re-fetches at most every 30 s); Supabase's own caches add up to ~20 minutes, so a revoked key can stay trusted briefly (redeploy to clear ours). A bad or expired token → 401 `unauthorized`; a key list we cannot use → 503 `service_unavailable`. "Cannot use" means unreachable, not JSON, empty or malformed; that is an outage, never a bad token, so the app does not sign everyone out when Supabase has a bad moment. After such a failure `GuardedKeys` (in `auth.py`) answers 503 at once for 10 s without calling the network, so a Supabase outage cannot tie up the worker threads (the health check shares them). An unknown `kid` in a healthy key list stays a 401. A token carries only the claims `verify_access_token` checked: `db.as_user()` accepts only the `AuthenticatedUser` it returns.
 - **Acting as the user.** `db.as_user()` opens a transaction as `api_server`, then runs `set local role authenticated` and `set_config('request.jwt.claims', <verified claims>, true)`. Inside it, **every RLS policy applies exactly as it does for the app**: the backend can only see and change that user's trips.
+- **Sync on purpose (decision, 2026-11-09).** `app/db.py` uses psycopg's *sync* pool, and every endpoint that touches the database is a plain `def`, which FastAPI runs in a thread pool. Reason: psycopg's async API cannot run on Windows' default event loop, and development happens on Windows. Do not switch these to `async def` or to an async driver without the owner's approval. This is a recorded exception to the general async rule in `.claude/rules/python/fastapi.md`. How an endpoint that needs both the database and an outside call is shaped is still open (Phase C/D).
 - **Acting as the server.** `db.as_server()` stays `api_server`: it reads owner-approved blocks, travel times and the published catalogue (RLS limits it to those), and writes only the ops tables (caches, AI usage, plan requests, FX).
 - **Trip ids are created by the backend** (`uuid4`) and inserted without `RETURNING`, because the trip's read policy depends on the owner row that a trigger adds in the same statement.
 - **Validation.** Every request and response body is a Pydantic model with limits (lengths, ranges, ISO codes, 1–14 days, `budget_minor > 0`). The database checks the same rules again.
@@ -95,6 +96,7 @@ Deterministic for the same inputs (seeded by the inputs), so tests can pin exact
 
 - **One envelope** for every response (project rule): `{"data": …, "error": null}` or `{"data": null, "error": {"code": "plan_limit_reached", "message": "You've reached today's plan limit."}}`. Messages are plain, safe and never raw exception text. The full exception is logged server-side with a request id (also returned in the `X-Request-Id` header).
 - Codes and statuses are listed in [api-contract.md](api-contract.md).
+- **Database errors are logged without their message.** psycopg messages can carry user input (`Key (email)=(x) already exists`, `invalid input syntax for type uuid: "x"`), and a traceback prints them too. So only the class name, the SQLSTATE and the request path are logged (`errors.py`). Validation errors log the field and the kind of problem, never the submitted value. Connection trouble → 503 `service_unavailable`; any other database error → 500 `internal_error`.
 - A failed outside call degrades only its own part: weather down → "Weather not available" in that fact; FX down → typed amounts only + "Conversion not available".
 - Timeouts: AI 45 s per provider with a 55 s overall cap (S18 gives up at 60 s); weather, FX and partners 6–8 s.
 
@@ -102,7 +104,7 @@ Deterministic for the same inputs (seeded by the inputs), so tests can pin exact
 
 `DELETE /v1/account` with `{"confirm": "DELETE"}`:
 
-1. Verify the JWT. Check the confirmation word.
+1. Verify the JWT **and re-check the user with Supabase** (for example `GET /auth/v1/user` with the same access token, or require a recent `iat`) before doing anything. Signing out does not revoke an access token: it stays valid until it expires (about an hour), and deletion cannot be undone. (Security review of PR #10; this applies to every other destructive endpoint too.) Check the confirmation word.
 2. One call to the Supabase Auth Admin API (`DELETE /auth/v1/admin/users/<id>`) with the service-role key.
 3. The database does the rest in that same delete transaction: `profiles`, `favourites`, `destination_requests`, `plan_requests` and `trip_members` rows cascade; the trigger on `trip_members` deletes every trip left with no active member, which cascades to its days, activities, budget lines, expenses and packing items.
 4. If step 2 fails, **nothing is deleted** (S05: "error: nothing deleted, retry").
@@ -111,8 +113,10 @@ Deterministic for the same inputs (seeded by the inputs), so tests can pin exact
 
 | Variable | Used for |
 |---|---|
-| `SUPABASE_URL`, `SUPABASE_JWKS_URL` | token verification |
-| `DATABASE_URL` | Postgres as `api_server` (pooler) |
+| `SUPABASE_URL` | the project URL; the token issuer (`<url>/auth/v1`) and the signing-key list (`<url>/auth/v1/.well-known/jwks.json`, a path Supabase fixes in its docs) are derived from it |
+| `SUPABASE_JWKS_URL` | optional override for the key-list URL; leave empty normally (an empty value counts as not set) |
+| `API_DATABASE_URL` | Postgres as `api_server` through the session pooler (login `api_server.<project_ref>`, expected from Supavisor's `<role>.<tenant>` format; confirmed by the smoke test). The only database URL the backend and Cloud Run get. Written by `scripts/set_api_password.py`; the app refuses to start if it logs in as anyone else |
+| `ADMIN_DATABASE_URL` | the `postgres` admin login for the migration scripts only. Never deployed |
 | `SUPABASE_SERVICE_ROLE_KEY` | account deletion only |
 | `GROQ_API_KEY`, `CF_ACCOUNT_ID`, `CF_AI_TOKEN`, `AI_MODELS` | AI chain |
 | `CONTACT_EMAIL`, `APP_WEBSITE` | User-Agent |
@@ -127,11 +131,18 @@ The app's keys never appear here, and these never appear in the app. Settings fa
 - One container, request-based billing, min 0 / max 2 instances, 512 MiB, concurrency 40, request timeout 60 s, in a Tier 1 region close to India that supports the free tier (picked at deploy time).
 - **$1 Cloud Run spend cap** on the project (owner choice). At the cap the service pauses until next month or until you lift it. Small overages before the pause are still billed.
 - One image kept in Artifact Registry, with a cleanup policy (not covered by the cap; 0.5 GB free).
+- **Database connections: the real cap is 15 (deploy-phase item).** The pooler's Pool Size is 15 per user + database (Nano default; owner checked 2026-11-09). In session mode that, not the 25 in migration 9, is the real cap for `api_server`; migration 9's `CONNECTION LIMIT 25` is only a safety valve above it (the migration is frozen, so its comment about 25 is superseded by this note). The backend pool stays at 1–5 connections per instance (`POOL_MAX_SIZE` in `app/db.py`).
+  - **Steady state fits:** 2 instances × up to 5 = 10 ≤ 15. Pools grow only under load: an idle instance holds 1 connection, and extra ones close after 120 s idle.
+  - **Deploy overlap can exceed it:** while an old and a new Cloud Run revision run together there can be up to 4 instances × 5 = 20 > 15. Under load, some requests would wait up to 10 s for a free connection and then answer 503 `service_unavailable`.
+  - **Dev and smoke tests share the same 15:** a local backend (up to 5) plus the smoke tests (up to 3) plus production load can also pass 15. Stop the local server before running the smoke tests.
+  - **Options to decide in Phase H with the owner** (nothing is decided): a lower per-instance maximum (3 gives 4 × 3 = 12 ≤ 15); deploy when traffic is low; a bigger compute size, which raises the Pool Size; or the transaction-mode pooler (port 6543, prepared statements are already off, but it has not been tested).
+- **TLS to the database (deploy-phase item):** every database connection now requires TLS (`sslmode=require`, forced in `app/db.py` and the admin scripts; libpq's default would quietly fall back to plain text). In Phase H switch the backend to `sslmode=verify-full` with Supabase's CA certificate (`sslrootcert=<file>`): the certificate has to ship in the container image, and its download source must be taken from Supabase's docs at that time. `verify-full` also proves the server is really Supabase's, which `require` does not.
 - Deploying is Phase H and needs your approval at that time.
 
 ## 12. Not verified yet
 
-- Supabase's current JWT signing (JWKS) and whether `set local role` + claims works through the Supavisor transaction pooler (Phase A spike; fallback: session pooler or direct connection).
+- Whether `set local role` + claims works through the Supavisor *transaction* pooler (only the session pooler is used and tested; prepared statements are off so either works). Pool: 1–5 connections per instance, 120 s idle drop; the role's limits (15 s statements, 30 s idle-in-transaction) are migration 9 and are smoke-tested through the pooler; the real connection cap is 15, see section 11.
+- A real Supabase-issued access token has never been run through `auth.py` (it is tested with locally generated ES256 keys and the live key list's shape); that needs a signed-in user.
 - AI JSON validity, latency and tokens per call per provider (Phase C benchmark); whether Groq strict mode enforces `enum` values.
 - The Cloud Run free-tier region list and the spend cap's minimum amount.
 - Viator and Travelpayouts details (India coverage, INR, display rules), at their sign-ups.

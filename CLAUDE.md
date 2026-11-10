@@ -70,7 +70,8 @@ Commands to run, build and test (mobile verified 2026-11-08; backend added once 
 - First time: `python -m venv .venv`, then `.venv\Scripts\python -m pip install -r requirements.txt`.
 - `.venv\Scripts\python -m uvicorn app.main:app --reload` — run the API (`GET /v1/health`).
 - `.venv\Scripts\python -m ruff check .` · `.venv\Scripts\python -m ruff format --check .` · `.venv\Scripts\python -m pytest` — run all three before saying "done".
-- Database (needs `DATABASE_URL` in `backend/.env`): `python -m scripts.db_preflight <ref>` (read-only look) · `python -m scripts.db_apply <ref>` (dry run; `--apply` writes, `--apply --single-transaction` for an empty project) · `python -m scripts.db_rls_test <ref>` (always rolled back; `--rehearse` also tries pending migrations inside that rollback first). Applied migration files are frozen: change them only with a new migration.
+- Database (needs `ADMIN_DATABASE_URL` in `backend/.env`; it used to be `DATABASE_URL`): `python -m scripts.db_preflight <ref>` (read-only look) · `python -m scripts.db_apply <ref>` (dry run; `--apply` writes, `--apply --single-transaction` for an empty project) · `python -m scripts.db_rls_test <ref>` (always rolled back; `--rehearse` also tries pending migrations inside that rollback first). Applied migration files are frozen: change them only with a new migration.
+- `python -m scripts.set_api_password <ref>`: owner runs it, never Claude. Makes a random password for the `api_server` role and writes `API_DATABASE_URL`. `RUN_DB_SMOKE=1 python -m pytest tests/test_smoke_db.py` runs the real-login smoke tests (read-only).
 - `requirements.txt` has exact pins. New versions must be at least 14 days old; add dependencies only with the owner's approval.
 
 ## Tools and skills — which one for which job

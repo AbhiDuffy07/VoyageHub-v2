@@ -5,6 +5,7 @@ Raw exception text and request input are never sent to clients; they are logged 
 
 import logging
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -19,13 +20,17 @@ _CODES = {
     404: "not_found",
     409: "conflict",
     429: "rate_limited",
+    503: "service_unavailable",
 }
 
 
-def error_response(status: int, code: str, message: str) -> JSONResponse:
+def error_response(
+    status: int, code: str, message: str, headers: dict[str, str] | None = None
+) -> JSONResponse:
     return JSONResponse(
         status_code=status,
         content={"data": None, "error": {"code": code, "message": message}},
+        headers=headers,
     )
 
 
@@ -33,12 +38,42 @@ async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
     # Starlette's class (FastAPI's is a subclass) so routing errors like 404 are caught too.
     # Detail text is written by our own code or Starlette, so it is safe to show.
     return error_response(
-        exc.status_code, _CODES.get(exc.status_code, "http_error"), str(exc.detail)
+        exc.status_code,
+        _CODES.get(exc.status_code, "http_error"),
+        str(exc.detail),
+        headers=dict(exc.headers) if exc.headers else None,
     )
 
 
+def _log_database_error(what: str, request: Request, exc: Exception) -> None:
+    # Class, SQLSTATE and place only. psycopg messages can carry user input (`Key (email)=(x)
+    # already exists`, `invalid input syntax ... "x"`), and a traceback prints the message too.
+    logger.error(
+        "%s on %s %s: %s sqlstate=%s",
+        what,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+        getattr(exc, "sqlstate", None),
+    )
+
+
+async def database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    """Pool timeouts, dropped connections, statement timeouts: tell the app to retry later."""
+    _log_database_error("database unavailable", request, exc)
+    return error_response(503, "service_unavailable", "Please try again in a moment.")
+
+
+async def database_error(request: Request, exc: Exception) -> JSONResponse:
+    """Any other database error (constraint, bad input, a bug): our side, and logged safely."""
+    _log_database_error("database error", request, exc)
+    return error_response(500, "internal_error", "Something went wrong on our side.")
+
+
 async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-    logger.info("request validation failed: %s", exc.errors())
+    # Field and kind of problem only: the submitted values (passwords, tokens) are never logged.
+    problems = [(error.get("loc"), error.get("type")) for error in exc.errors()]
+    logger.info("request validation failed: %s", problems)
     return error_response(422, "validation_error", "The request is not valid.")
 
 
@@ -50,4 +85,6 @@ async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_exception_handler(psycopg.Error, database_error)
+    app.add_exception_handler(psycopg.OperationalError, database_unavailable)  # incl. PoolTimeout
     app.add_exception_handler(Exception, unhandled_error)
