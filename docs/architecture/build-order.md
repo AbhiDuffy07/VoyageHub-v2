@@ -80,6 +80,18 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | E3 | Native Google sign-in (`signInWithIdToken`) | 3 | 📦 Google sign-in · Google Cloud OAuth client (🔑) |
 | E4–E7 | Shared components: Button, IconButton, Card, Header, Section, Chip, TextField, SearchField, BottomSheet, Skeleton, EmptyState, ErrorState, OfflineBanner, Toast, Tag, **MoneyText**, DestinationCard, TripCard, Ticket, TimelineItem, DaySelector, ProgressBar, BreakdownBar, BarChart, CurrencyPicker | 12 | 📦 bottom sheet + gestures |
 
+**E1 also fixes the 8 open Dependabot alerts in `mobile/`** (read from GitHub on 2026-11-10). Changing any version needs the owner's approval first (CLAUDE.md), and each fix is its own small commit:
+
+| Alerts | Package | Where | Fix |
+|---|---|---|---|
+| 4 (high), 5, 6 (low) | `concurrent-ruby` | `mobile/Gemfile`, used only by iOS CocoaPods | Patched in **1.3.7**. **Careful:** the React Native template pins it `< 1.3.4` on purpose (the Gemfile does not record why). Do not just delete the pin: find the reason first, raise it together with `activesupport`, then prove `pod install` still works. |
+| 1, 2, 3 (medium) | `activesupport` | `mobile/Gemfile`, iOS CocoaPods only | Patched in **7.2.3.1**. The Gemfile excludes only `7.1.0`, so a lower bound of `>= 7.2.3.1` is the change. |
+| 8 (medium) | `minimatch` | `mobile/package-lock.json`, dev only | Patched in 11.0.1. It comes in through other packages, so update the parent that pulls it in (or an npm `overrides` entry if no parent allows it), then run lint, type-check and tests. |
+| 7 (low) | `deepmerge` | `mobile/package-lock.json`, dev only | **No patched version exists** (affects 4.2.0 to 4.3.1). It cannot be fixed by upgrading. Check whether a parent can drop it; otherwise dismiss the alert as dev-only with that reason written down. |
+
+- **How to verify:** the Ruby changes can only be proven on a Mac (`bundle install`, `pod install`). iOS is a later stage, so unless a Mac is available by then, the checks that can run on Windows are: `bundle lock` resolves, and Dependabot shows the alerts closed. Say clearly in the PR if `pod install` was not run.
+- **If the Ruby pin cannot be raised safely,** keep it and dismiss the three `concurrent-ruby` alerts as "iOS build tooling only" (the gems are used only by CocoaPods on developer machines, not shipped in the app). Read each advisory first to confirm that, and record the reason here.
+
 ## Phase F · Mobile screens (26 sessions, ~89 h)
 
 | Group | Screens | Sessions | Hours |
