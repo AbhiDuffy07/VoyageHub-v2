@@ -18,7 +18,7 @@
 
 - One command line: `python -m catalogue <command> [--country <cc>] [--city <slug>] [--dry-run]`.
 - It connects to Postgres as **`catalogue_importer`**. That role can touch only the catalogue, blocks, routing and bookkeeping tables, never trips or profiles (grants and RLS in migration 7). The owner runs the script that gives it a login.
-- Every run writes a row to `import_runs` (job, country, city, status, counts, errors). Each city is written in **one transaction**, so a failed run never leaves half-written rows.
+- Every run writes a row to `import_runs` (columns: `job`, `city_slug`, `status`, `started_at`, `finished_at`, `stats`, `report`, `error`). **There is no country column: the country goes in `stats`** (for example `{"country": "IN", "places_updated": 12}`). The stored `error` is the exception's class name, plus its message only for the pipeline's own errors, which are written to be safe, because public-repo Actions logs are public and other messages can hold data or secrets. Each city is written in **one transaction**, so a failed run never leaves half-written rows.
 - The two repos share nothing at run time. The contract between them is `schema/city.schema.json` (section 9).
 
 ## 2. Rules every job follows
