@@ -1,6 +1,7 @@
 # VoyageHub v2 — data sources (research Part 1 of 3, plus Parts 1b and 1c)
 
 - **Date checked:** 2026-11-08 (every limit, term and test below is from this date unless a different date is given).
+- **Revision note, 2026-11-10 (owner decisions after Part 2):** this file is research and is not rewritten. Where it says photo files are **our copies** or catalogue rows are **owner-approved**, the current design is different: photos are **hotlinked from Commons** in v1 (author and licence shown with each), and photos and blocks are approved by **calibrated automatic rules** with spot-check reports, not one by one. The catalogue is published as static files. See [catalogue-pipeline.md](../architecture/catalogue-pipeline.md). Checked on 2026-11-10: Wikimedia API limits (200 requests a minute for a compliant bot, concurrency 3, "new in 2026 and subject to change"); Commons says hotlinking is allowed but not generally recommended.
 - **Status:** research for the owner's decision. Part 2 (backend architecture) and Part 3 (database schema) build on it. **Part 1b** (section 9) goes deeper on every way to get *real* data: affiliate APIs, Indian trains and buses, budgets, place details, extras and more AI capacity. Section 10 is the **real data matrix**. **Part 1c** (section 11, checked 2026-11-09) designs the **day-block planner**, checks **live prices without a contract** (widgets, search boxes, deep links) and compares **country scopes** with real counts from 8 sample cities. **Section 11.4** records the owner's decisions after Part 1c and the **Part 2 handoff**. Sources are in section 12.
 - **Owner answers used:** the app **may earn money later** (affiliate links or ads), so every primary source must allow commercial use. AI providers are judged **from docs only**. Their JSON reliability and speed are tested in Part 2 with real keys.
 - **Owner answers, 2026-11-08 (after Part 1):**
@@ -391,7 +392,7 @@ Across all 35 Jaipur "See" listings, 14 carry a price and **11 of those 14 pass 
 | Data | Where | Refresh |
 |---|---|---|
 | Catalogue (Wikidata/Wikivoyage), Wikipedia summary, photo metadata | Our database (import job) | Monthly job + owner review; photo file/licence check monthly |
-| Photo files | Our storage, at 500 / 960 / 1280 px | On approval; storage choice and its free egress decided in Part 2 |
+| Photo files | **Commons hotlinks** at 500 / 960 / 1280 px (revised 2026-11-10; was "our storage") | Automatic score; monthly file and licence check |
 | Weather | Backend cache per destination (coordinates rounded to ≤ 4 decimals) | Honour MET `Expires`; no repeats within 3 h outside the Nordic region. Open-Meteo fallback: 1 h |
 | FX rates | Table (date, base, quote, rate, provider) | Once a day (after ~16:30 CET); never overwrite history |
 | AI plans / suggestions / packing | Database; the cache key holds **every input** (destination, days or dates, travellers, budget minor units + currency, sorted interests, category, prompt version, model ID) | Only schema-valid output is cached |
@@ -412,7 +413,7 @@ Across all 35 Jaipur "See" listings, 14 carry a price and **11 of those 14 pass 
 - Weather: MET Norway → Open-Meteo (non-commercial period only) → "Weather not available".
 - FX: Frankfurter v2 → ExchangeRate-API open → last stored rate with its date → "Conversion not available".
 - Wikipedia: stored copy (live REST, then Action API, only in the refresh job).
-- Photos: our copy → Commons hotlink at a standard width → placeholder.
+- Photos (revised 2026-11-10): Commons hotlink at a standard width → placeholder. (Our own copies may come later.)
 - **Circuit breaker:** after ~5 failures or timeouts in a row, skip that source for a few minutes, then try again.
 
 **Timeouts:** AI ≈ 45 s (S18's limit is 60 s); weather, FX and Wikipedia ≈ 5–8 s. No blocking sleeps (backend rules).

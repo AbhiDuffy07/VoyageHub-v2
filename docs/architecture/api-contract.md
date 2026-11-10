@@ -1,20 +1,34 @@
 # API contract (mobile app ↔ Supabase and backend)
 
-- **Date:** 2026-11-09 · **Status:** approved design. FastAPI also publishes the live OpenAPI schema at `/docs` once built. Where that schema and this doc disagree, fix one of them in the same change.
+- **Date:** 2026-11-10 · **Status:** approved design. **Revised 2026-11-10:** the catalogue is read from static files, not from Supabase (section 1 and the start of section 2); the backend endpoints are unchanged. FastAPI also publishes the live OpenAPI schema at `/docs` once built. Where that schema and this doc disagree, fix one of them in the same change.
 - **Tables:** [database.md](database.md) · **Backend internals:** [backend.md](backend.md) · **Screens:** [screen-plan.md](../design/screen-plan.md).
 
-## 1. Two ways in
+## 1. Three ways in
 
 | Path | Used for | Auth |
 |---|---|---|
-| **Supabase directly** (`@supabase/supabase-js`, anon key, approval needed at Phase E) | reading the catalogue; reading and editing the user's own trips, expenses, packing, favourites and profile | none (signed out) or the user's session; **RLS decides** |
+| **Static catalogue files** `https://<project>.pages.dev/…` (Cloudflare Pages, built by the pipeline; see [catalogue-pipeline.md](catalogue-pipeline.md) section 9) | reading the whole catalogue: cities, places, photos, prices, estimates, blocks | none (public, read-only) |
+| **Supabase directly** (`@supabase/supabase-js`, anon key, approval needed at Phase E) | reading and editing the user's own trips, expenses, packing, favourites and profile; the thin `destinations` registry | the user's session; **RLS decides** |
 | **Backend** `https://<cloud-run-url>/v1` (RTK Query in [mobile/src/services/api.ts](../../mobile/src/services/api.ts)) | plan generation, suggestions, packing suggestions, weather, currency conversion, flight quotes, tours, account deletion | `Authorization: Bearer <Supabase access token>` where marked 🔒 |
 
 The app never calls an outside API and never holds a secret.
 
-## 2. Supabase reads and writes, per screen
+## 2. Reads and writes, per screen
 
 All money fields are `*_minor` integers + ISO codes, passed straight to MoneyText.
+
+**How to read the table below (revised 2026-11-10).** Names such as `destinations`, `places_visible`, `place_prices_visible`, `photos`, `price_bands`, `cost_estimates`, `collections`, `collection_items` and `stories` now mean **the matching section of the static files**, not a Supabase table:
+
+| Screen need | File |
+|---|---|
+| S06 Home (featured, popular, collections, stories) | `home.json` |
+| S07/S08 Explore and search, filters | `search.json` (compact list) and `countries/<cc>.json` |
+| S11–S13, S10, S34 detail, places, photos, prices, estimates | `cities/<slug>.json` |
+
+- Files are plain `GET`s with ETag; the app sends `If-None-Match` and treats `304` as "unchanged". `index.json` carries the schema version and build time, so the app can ignore a file whose major schema version it does not know.
+- The 2-year rule for Wikivoyage prices and hours is applied when the files are built. The app still checks each `as_of` date when it shows hours or a price.
+- **Still read from Supabase** (personal data): `favourites`, `destination_requests`, `profiles`, `trips`, `trip_days`, `activities`, `trip_members`, `trip_budget_lines`, `expenses`, `packing_items`, and the `destinations` registry (id, slug, name, country code, status) that trips and favourites point to.
+- **`activities` stores a catalogue place by `place_key` plus a snapshot of its title and coordinates** (database.md section 9), not by a foreign key, so a trip survives catalogue changes. Screens that showed "`places_visible` for pins" read the snapshot.
 
 | Screen | Reads (table or view → fields) | Writes |
 |---|---|---|
@@ -38,7 +52,7 @@ All money fields are `*_minor` integers + ISO codes, passed straight to MoneyTex
 
 - Send `version` with updates to `trips` and `activities` (`.eq('version', v)`). Zero rows updated = someone else changed it → refetch and say so.
 - Undo for deletes (S19, S32, S34) happens **before** the request: the row is hidden for the toast's duration and deleted only if the user doesn't undo.
-- Photos: `storage_path` → `<SUPABASE_URL>/storage/v1/object/public/photos/<path>/{500|1280}.jpg`. If that fails, use the Commons file at a standard width (500, 960 or 1280), then the placeholder. Never another place's photo.
+- Photos (revised 2026-11-10): each photo record in the city file lists ready-made Commons URLs at standard widths (500, 960, 1280). If one fails to load, use the placeholder. Never another place's photo. **Every photo shows its author and licence** (from the record), with a link to the Commons file page.
 
 ## 3. Backend endpoints (`/v1`)
 
@@ -158,7 +172,7 @@ Body `{"confirm": "DELETE"}`. `200 {"data": {"deleted": true}}`, then the app si
 | 404 | `feature_unavailable` | partner feature not switched on | hide the card |
 | 409 | `generation_in_progress` | a plan is already being made for this user | "We're still building your last plan" |
 | 409 | `version_conflict` | regenerate on a stale version | refetch |
-| 422 | `destination_not_available` | destination not published or has no approved blocks | "Not in VoyageHub yet" |
+| 422 | `destination_not_available` | destination not published, or not plannable (`"plannable": false`: no auto-checked blocks yet) | "Not in VoyageHub yet" |
 | 429 | `plan_limit_reached` | 5 plans today | "You've reached today's plan limit" |
 | 429 | `rate_limited` | over 60 requests a minute (`Retry-After` header) | wait and retry once |
 | 502 | `upstream_unavailable` | an outside source failed and there's no fallback | that part says "Not available" |

@@ -1,11 +1,11 @@
 # VoyageHub v2: architecture (Part 2 + 3)
 
-- **Date:** 2026-11-09 · **Status:** design approved by the owner on 2026-11-09. The migrations are written as files and **not applied** anywhere.
+- **Date:** 2026-11-10 · **Status:** design approved by the owner on 2026-11-09 and revised on 2026-11-10 (global catalogue pipeline in its own public repo, static catalogue files on Cloudflare Pages, rule-based approval; see catalogue-pipeline.md). Migrations 1–9 are applied to the dev project; migration 10 is planned (database.md section 9).
 - **Builds on:** [`PRODUCT.md`](../../PRODUCT.md), [`docs/DESIGN.md`](../DESIGN.md), the [screen plan](../design/screen-plan.md), the [feature inventory](../design/feature-inventory.md) and the [data-source research](../research/data-sources.md) (Parts 1–1c, all decisions approved).
 
 | Doc | What it answers |
 |---|---|
-| [catalogue-pipeline.md](catalogue-pipeline.md) | How cities, places, photos, fees and day blocks get into the database, get checked and get approved |
+| [catalogue-pipeline.md](catalogue-pipeline.md) | How cities, places, photos and day blocks are found worldwide, checked by rules, and published as static files |
 | [backend.md](backend.md) | What the FastAPI service does, how it talks to AI and data APIs, and how it fails safely |
 | [database.md](database.md) | Every table in plain words, who may read or write it (RLS), and the v1.1 tables already designed |
 | [api-contract.md](api-contract.md) | What the mobile app reads from Supabase directly and every backend endpoint |
@@ -24,9 +24,9 @@
                                  ▼
 ┌────────────┐  anon / user JWT  ┌──────────────────────────────┐  role api_server (+ the user's JWT → RLS)  ┌───────────────────────┐
 │ Android app│ ────────────────▶ │ Supabase                     │ ◀────────────────────────────────────────── │ FastAPI on Cloud Run  │
-│ (RN CLI)   │  reads catalogue, │ Postgres (RLS on every table)│                                              │ plan assembler, AI,   │
+│ (RN CLI)   │  personal data,   │ Postgres (RLS on every table)│                                              │ plan assembler, AI,   │
 │            │  edits own trips  │ Auth (email code, Google)    │                                              │ weather, FX, links,   │
-│            │                   │ Storage (photos)             │                                              │ account deletion      │
+│            │                   │ Storage (unused in v1)       │                                              │ account deletion      │
 │            │ ──────────────────┼──────────────────────────────┼─────────── HTTPS, user JWT ───────────────▶  │                       │
 └────────────┘                   └──────────────────────────────┘                                              └──────────┬────────────┘
                                                                                                                           │ timeouts, cache,
@@ -36,16 +36,17 @@
 
 - The **app never calls an external API** and never holds a secret key. It talks to Supabase (with the public anon key and the user's login) and to our backend.
 - The **backend never trusts the app**. It checks the login token on every user request and then acts *as that user*, so the same database rules (RLS) protect it too.
-- The **catalogue is built offline**. The app and backend only read what you approved.
+- The **catalogue is built offline** by the pipeline (its own public repo, `voyagehub-catalogue`) and **published as static JSON files on Cloudflare Pages**. The app and the backend planner read those files, not Supabase, so catalogue reads never use Supabase's egress. They only see what the pipeline's rules passed (rules the owner calibrated once on a sample). *The diagram above predates this change: read "catalogue jobs" as running in the pipeline repo, and add an arrow from them to Cloudflare Pages and from the app and backend to Pages.*
 
 ## Decisions
 
 | Need | Choice | Why, and the honest limit |
 |---|---|---|
 | Backend hosting | **Google Cloud Run**, request-based billing, min 0 / max 2 instances, **$1 spend cap** (owner choice, 2026-11-09) | Fast cold starts (seconds). Cloud Run's native spend cap became generally available on 12 Oct 2026: at the cap it pauses the service (requests get errors until next month or until you lift it). **Small overages before the pause are still billed**, so the limit is "about $1", not exactly $0. Container images live in Artifact Registry, which the cap does *not* cover: keep one image and a cleanup policy (0.5 GB is free). Needs a billing account with a card at deploy time. |
-| Scheduled jobs | **GitHub Actions cron** | Private repo: 2,000 free minutes a month; planned use is about 500. You get a "Run workflow" button, logs and an encrypted secrets store. The deciding reason: a runaway import running on Cloud Run would eat the same $1 cap and could pause the app's backend. |
-| Photo storage | **Supabase Storage**, two sizes (500 px for cards, 1280 px for hero and gallery), long cache headers | Free plan: about 1 GB stored and 5 GB of downloads a month, and it stops rather than bills (no card on the free plan). If downloads run out, the app falls back to the Commons file at a standard width, then to the placeholder: both are already in the design. Cloudflare R2 was rejected: it needs a card and isn't capped. |
-| Routing (walk and road times) | **OSRM**, open source, run **only inside the monthly import job**, on a small clip of the India OpenStreetMap extract per city | No hosted service whose terms we'd depend on (the FOSSGIS terms couldn't be read). We treat the stored travel-time table as an ODbL derivative database to be safe: credit "© OpenStreetMap contributors" and supply the table under the ODbL to anyone who asks. OSRM's licence and the extract size are checked on their own pages in that build session. |
+| Scheduled jobs (revised 2026-11-10) | **GitHub Actions cron in a separate public repo, `voyagehub-catalogue`** | Public repos get unlimited minutes on 4-core / 16 GB runners; a private repo would get ~2,000 minutes a month on 2-core / 8 GB, which is too slow for a world-wide catalogue (GitHub docs, checked 2026-11-10). Still a "Run workflow" button, logs and encrypted secrets. A runaway import also stays off Cloud Run and its $1 cap. |
+| Catalogue delivery (revised 2026-11-10) | **Static JSON files on Cloudflare Pages** (`*.pages.dev`), built by the pipeline | Free, unlimited static requests, no card, no bill. App reads of the catalogue no longer use Supabase's 5 GB egress. Limits: 20,000 files per site (split per continent later). R2 was rejected again: recent sources say it needs a card and has no hard cap, and its free `r2.dev` address is for development only. |
+| Photos (revised 2026-11-10) | **Hotlinked from Wikimedia Commons** at standard widths, author and licence shown with every photo | No card, no storage limit. Commons allows hotlinking but does not generally recommend it, so a monthly check, the on-device image cache and the placeholder cover renamed or deleted files. Our own copies can come later by changing a URL in the city files. |
+| Routing (walk and road times) | **OSRM** on small per-city clips, run **only inside pipeline jobs**, with a labelled straight-line estimate as a fallback | No hosted service whose terms we'd depend on (the FOSSGIS terms couldn't be read). We treat the stored travel-time table as an ODbL derivative database to be safe: credit "© OpenStreetMap contributors" and supply the table under the ODbL to anyone who asks. OSRM's licence and the extract size are checked on their own pages in that build session. |
 | Backend database access | Direct Postgres connection (Supavisor pooler) as role `api_server`. For user actions it switches to `authenticated` with that user's token claims | Lets the backend save a whole plan in one transaction, and **RLS still applies**, so a coding mistake can't read someone else's trip. |
 | Import job database access | Its own role `catalogue_importer`, allowed to touch only catalogue and bookkeeping tables | Least privilege. The all-powerful service-role key never goes into GitHub. |
 | Service-role key | Backend environment only, used for one thing: the Auth Admin "delete user" call | Account deletion (Google Play requirement). |
@@ -59,7 +60,7 @@ Nothing is needed for this design. In the build:
 | When (build-order phase) | Sign-up | Why |
 |---|---|---|
 | A (backend skeleton) | A **Supabase dev project** (free) + you apply the migrations after review | Somewhere real to run them |
-| B (catalogue) | A **project contact email** | The User-Agent that Wikimedia and MET Norway require |
+| B (catalogue) | A **project contact email**; a new **public GitHub repo** `voyagehub-catalogue`; a free **Cloudflare** account for Pages (checked at sign-up whether it asks for a card) | The User-Agent that Wikimedia and MET Norway require; unlimited Actions minutes; the static catalogue files |
 | B/C (block text, AI benchmark) | **Groq** (free) and **Cloudflare** (free, Workers AI token) | Block text, Stay/Food text, packing lists |
 | G (activities, flights) | **Viator** affiliate (self-serve), **Travelpayouts** | Live tour prices, cached flight prices. The cards stay hidden until then |
 | H (deploy) | **Google Cloud** billing account + the $1 spend cap; **Cloudflare Pages** site | Backend hosting; privacy policy and account-deletion pages for Google Play |
@@ -67,8 +68,9 @@ Nothing is needed for this design. In the build:
 
 ## Dependencies to approve later (nothing is installed now)
 
-- **Backend (Python 3.11):** `fastapi`, `uvicorn`, `pydantic-settings`, `httpx` (every outbound call, with timeouts), `psycopg` + `psycopg-pool` (Postgres), `PyJWT[crypto]` (verify Supabase tokens), `pillow` (photo resizing), `mwparserfromhell` (reading Wikivoyage listing templates); dev: `pytest`, `respx` (fake HTTP in tests), `ruff`.
-- **Catalogue job tools in CI only:** the official OSRM and osmium Docker images inside the GitHub Action.
+- **Backend (Python 3.11):** `fastapi`, `uvicorn`, `pydantic-settings`, `httpx` (every outbound call, with timeouts), `psycopg` + `psycopg-pool` (Postgres), `PyJWT[crypto]` (verify Supabase tokens); dev: `pytest`, `respx` (fake HTTP in tests), `ruff`. (`pillow` is no longer needed: photos are hotlinked.)
+- **Pipeline repo `voyagehub-catalogue`:** `httpx`, `mwparserfromhell` (reading Wikivoyage listing templates), `psycopg`, `pydantic`; dev: `pytest`, `respx`, `ruff`. Rules are read with the standard library's `tomllib` and the dump with `bz2`, so no YAML or XML package.
+- **Catalogue job tools in CI only:** `osmium-tool`, the official OSRM Docker image pinned by digest, and `wrangler` (pinned) to upload to Cloudflare Pages.
 - **Mobile:** `@supabase/supabase-js`, a native Google sign-in package, an offline storage package, MapLibre React Native (map stage), a Custom Tabs package, a view-to-image package (share image), bottom sheet + gesture packages.
 
 Each is asked for, with its maintenance and licence checked, in the session that needs it.

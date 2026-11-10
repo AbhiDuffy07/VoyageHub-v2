@@ -11,13 +11,15 @@ Owner: Abhay (learning while building). Explain changes in simple words, and giv
 - `backend/` — FastAPI service (Python)
 - `docs/` — decisions, design system, API notes, audit lessons
 - `web/` — website (later)
+- `voyagehub-catalogue` — a **separate public repo** for the catalogue pipeline (created in session B1; see `docs/architecture/catalogue-pipeline.md`). It publishes static JSON to Cloudflare Pages.
 
 ## Approved stack (do not change without the owner's approval)
 - Mobile: React Native CLI, TypeScript (strict), React Navigation, Redux Toolkit + RTK Query, own design system (tokens + shared components), Lucide icons.
 - Auth + data: Supabase (Postgres, Auth with email OTP + native Google sign-in via `signInWithIdToken`, Storage).
+- Catalogue delivery (approved 2026-11-10): static JSON files on Cloudflare Pages, built by the pipeline; photos hotlinked from Wikimedia Commons. Neon free only if the pipeline's working data outgrows Supabase (~250 MB). No R2.
 - Backend: FastAPI + Pydantic. AI through one provider-agnostic module (Groq primary, Gemini and other free models as fallbacks).
 - Tests: Jest + React Native Testing Library (mobile), pytest (backend), Maestro (end-to-end).
-- Hosting (deploy stage only): Google Cloud Run free tier for the backend, Cloudflare for the website.
+- Hosting (deploy stage only): Google Cloud Run free tier for the backend, Cloudflare for the website. Cloudflare Pages also serves the catalogue files (set up in session B13, not at deploy).
 
 ## How we work
 1. Plan first. For anything bigger than a small fix, write a short plan and wait for approval.
@@ -45,7 +47,7 @@ Owner: Abhay (learning while building). Explain changes in simple words, and giv
 - Store money as an integer in minor units (paise/cents) **plus** an ISO currency code. Store the amount and currency the user actually typed.
 - Currency conversion happens on the backend with dated rates, never with hard-coded rates in the app.
 - Use one definition of "per day" and "per person" everywhere.
-- Every table has RLS. Every **user-owned** table has `user_id` uuid NOT NULL with a foreign key to `auth.users`; shared trip rows (activities, expenses, packing items…) use `created_by` + trip membership; catalogue tables are public read-only (owner-approved 2026-11-09; see `docs/architecture/database.md`).
+- Every table has RLS. Every **user-owned** table has `user_id` uuid NOT NULL with a foreign key to `auth.users`; shared trip rows (activities, expenses, packing items…) use `created_by` + trip membership. Until migration 10 is applied, catalogue tables are public read-only. After it, the catalogue is published as static files on Cloudflare Pages and the catalogue tables are private to the pipeline (owner-approved 2026-11-10; see `docs/architecture/database.md` section 9).
 - No fake data shown as real: no invented reviews, prices or map pins. If data is missing, say so in the UI.
 
 ## Backend rules

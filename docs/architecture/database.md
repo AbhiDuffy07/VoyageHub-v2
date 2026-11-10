@@ -1,6 +1,7 @@
 # Database (Supabase Postgres)
 
-- **Date:** 2026-11-09 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–7 are **applied** to the dev project and frozen (change them only with a new migration). File 8 (Supabase advisor fixes) is written and passed a rolled-back rehearsal, but is **not applied yet**; it is waiting for the owner's approval.
+- **Date:** 2026-11-10 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–9 are **applied** to the dev project and frozen (change them only with a new migration). The owner verified on 2026-11-10 that 8 and 9 are applied; the comment inside file 9 still says "NOT applied" because applied files are not edited.
+- **Planned change (approved 2026-11-10, not written yet):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 10 is applied, the tables and policies below stay exactly as they are.
 - **Based on:** screen-plan §4 (data per entity and the group-trip rules), data-sources §11 (day blocks, fees, "Report a price").
 
 ## 1. Rules the schema enforces
@@ -24,6 +25,7 @@
 | 6 | `…120600_backend_ops.sql` | fx_rates, ext_cache, ai_cache, ai_usage, plan_requests, import_runs (no client access) |
 | 7 | `…120700_roles_and_grants.sql` | roles `catalogue_importer` and `api_server` (NOLOGIN), all grants, importer and backend policies |
 | 8 | `…150000_security_advisor_fixes.sql` | new table `place_hours` (hours moved out of `places`), row policies and column grants on `places`, `place_hours`, `place_prices`, invoker views, membership helpers moved to schema `private`, index `activities (trip_id, day_id)` replacing `activities_trip_idx` |
+| 9 | `…180000_api_server_limits.sql` | role settings for `api_server`: `CONNECTION LIMIT 25`, `statement_timeout = 15s`, `idle_in_transaction_session_timeout = 30s`. The real connection cap is the pooler's Pool Size (15), see backend.md section 11 |
 
 `supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 73 checks, including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
 
@@ -144,9 +146,25 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 
 ## 8. Not verified yet
 
-- **Executed on 2026-11-09** against the new dev project (Postgres 17.11, session pooler): all 7 migrations applied in one transaction, and `rls_test.sql` passed (run inside a transaction that is always rolled back). The local `postgres:17` dry-run never ran (Docker Desktop needs WSL).
-- **Still not verified:** a real login as `api_server` (it has no password yet), so `set local role authenticated` from that session is only proven by the membership check; account deletion as `supabase_auth_admin` (the test deletes as `postgres`); Supavisor transaction-pooler behaviour (only the session pooler was used).
+- **Executed on 2026-11-09** against the new dev project (Postgres 17.11, session pooler): migrations 1–7 applied in one transaction, and `rls_test.sql` passed (run inside a transaction that is always rolled back). Migrations 8 and 9 were applied afterwards; the owner confirmed both are applied on 2026-11-10. The local `postgres:17` dry-run never ran (Docker Desktop needs WSL).
+- **Verified on 2026-11-09 (owner, live):** the owner set the `api_server` password with `set_api_password.py`, and all 12 smoke tests passed through the session pooler with TLS: login as `api_server.<ref>`, `as_user`, pool hygiene, timeouts, connection limit, and the live signing-key list.
+- **Still not verified:** account deletion as `supabase_auth_admin` (the test deletes as `postgres`); Supavisor transaction-pooler behaviour (only the session pooler was used).
 - **`grant authenticated to api_server` worked** on Supabase: the dashboard's `postgres` role has ADMIN OPTION on `authenticated` (checked by `scripts/db_preflight.py`).
 - The `api_server` password lets its holder set any user's claims. That is by design (the backend has already verified the token), so that credential lives only in Cloud Run's secret settings.
 - Approved `photos` rows expose `approved_by` and `last_checked_at` to clients. Harmless (it's the owner's name or initials); narrow with column grants if wanted.
 - The database review was by reading only; it found one HIGH issue (`INSERT … RETURNING` on trips, now documented and tested as a known limit) and several medium ones (fixed: base-table bypass of the 2-year rule, missing indexes; deferred: the v1.1 gaps above).
+
+## 9. Planned: migration 10 (approved 2026-11-10; written in session B15, applied by the owner)
+
+**Why.** The catalogue grows to the whole world, and every app read of it would use Supabase's 5 GB/month egress and 500 MB database. So the catalogue is published as static files (catalogue-pipeline.md sections 1 and 9) and Supabase keeps only personal data. The tables in section 3 stay as the pipeline's **working data**: in this project for India, then in Neon's free plan if it outgrows ~250 MB (every query is scoped by country, so the move is a dump and a new connection string).
+
+**What migration 10 will do** (nothing here is built or applied yet):
+
+| # | Change | Reason |
+|---|---|---|
+| a | Revoke `anon` and `authenticated` access to the catalogue, block and routing tables and to the views `places_visible` and `place_prices_visible` | The app reads static files instead |
+| b | Keep `destinations` readable, **listed columns only** (id, slug, name, country code, status), as a thin registry | Trips keep their foreign key and the "published city only" rule on `trips.destination_id` |
+| c | `activities`: replace the foreign key to `places` with `place_key` (the catalogue's stable key) plus a snapshot of title and coordinates | A trip must survive catalogue changes and a move of the working data to Neon |
+| d | The `api_server` policy for owner-approved blocks becomes unused (the planner reads city JSON) | Left in place until a later clean-up; harmless |
+
+`supabase/tests/rls_test.sql` is updated in the same session, and the migration is rehearsed with `python -m scripts.db_rls_test <ref> --rehearse` (always rolled back) before the owner applies it. Applied files 1–9 are not edited.
