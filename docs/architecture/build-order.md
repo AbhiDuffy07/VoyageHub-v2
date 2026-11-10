@@ -1,6 +1,6 @@
 # Full v1 build order
 
-- **Date:** 2026-11-09 · **Status:** approved plan. Estimates are **±30%** and count Claude-and-owner session time, not your review time outside sessions (photo approval, block approval, phone tests).
+- **Date:** 2026-11-10 · **Status:** approved plan; Phase B revised on 2026-11-10 (global pipeline, rule-based approval). Estimates are **±30%** and count Claude-and-owner session time, not your review time outside sessions (calibration, spot-checks, phone tests).
 - **Session** = one focused 2–4 hour sitting, one branch, ending with lint, type-check and tests run and reported (CLAUDE.md "How we work").
 - **🔑** = needs a sign-up · **📦** = needs a dependency approval · **⚠️** = needs your approval for a Supabase change, deploy or push.
 
@@ -13,35 +13,50 @@ The catalogue comes first (data-sources §11.4): the planner, budgets and the re
 | # | Session | Hours | Gates |
 |---|---|---|---|
 | A1 | Backend skeleton: `settings`, `errors` envelope, `health`, pytest + ruff, Dockerfile; `.env.example` | 3 | 📦 fastapi, uvicorn, pydantic-settings, pytest, ruff |
-| A2 | Supabase dev project; you apply the 7 migrations after review; run `rls_test.sql` against a **local** Postgres first if WSL/Docker is set up by then, otherwise on the dev project; fix what fails | 3 | 🔑 Supabase dev project · ⚠️ applying migrations |
+| A2 | Supabase dev project; you apply the migrations after review (done: 1–9 are applied); run `rls_test.sql` against a **local** Postgres first if WSL/Docker is set up by then, otherwise on the dev project; fix what fails | 3 | 🔑 Supabase dev project · ⚠️ applying migrations |
 | A3 | `auth` (JWKS verification), `db.as_user` / `as_server`, a spike proving `set local role` + claims through the pooler | 3 | 📦 psycopg, psycopg-pool, PyJWT |
 
-## Phase B · Catalogue pipeline (15 sessions, ~56 h)
+## Phase B · Catalogue pipeline (18 sessions, ~70 h; revised 2026-11-10)
 
-| # | Session | Hours | Gates |
+Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; India first. The pipeline lives in its own **public** repo `voyagehub-catalogue` (sessions marked *pipeline*). ⚙️ = the job runs unattended on GitHub's machines once that session is done. Hours are estimates (49–91).
+
+| # | Session (repo) | Hours | Gates |
 |---|---|---|---|
-| B1 | CLI skeleton, `import_runs`, polite HTTP client; `fetch-wikivoyage` for Jaipur | 4 | 📦 httpx, mwparserfromhell, respx · project contact email |
-| B2 | Price parsing into minor units; Sleep/Eat samples; district pages | 4 | |
-| B3 | `enrich-wikidata` (`wbgetentities`), `wikipedia-summary` | 3 | |
-| B4 | `photo-candidates` with the licence, size and shape rules | 4 | |
-| B5 | Review export (HTML thumbnails) + `approve-photos`; `photo-copy` to Storage | 4 | 📦 pillow · storage upload key decision |
-| B6 | `fees`: find the official ASI list (and Rajasthan's for Jaipur); CSV loader | 3 | your time typing fees |
-| B7 | `routing`: osmium + OSRM in a GitHub Action for one city; `travel_times` | 5 | CI Docker images · licence check |
-| B8 | `areas` + `draft-blocks` + duration table | 5 | |
-| B9 | AI module core (`generate_json`, providers, budget guard) + `block-text` | 5 | 🔑 Groq, Cloudflare |
-| B10 | `auto-check` text and route rules | 4 | |
-| B11 | `mark-reviewed`, `approve`, `publish`; Claude review of Jaipur | 3 | your approval pass |
-| B12 | `price-bands` + `cost-estimate` (ICP data file) | 4 | |
-| B13 | `readiness` report | 2 | |
-| B14 | GitHub Actions schedules + secrets | 2 | secrets added by you |
-| B15 | First Indian batch end to end (≈ 10–15 candidate cities) | 4 | your review time |
+| B0 | Docs: fix database.md, rewrite catalogue-pipeline.md, update api-contract, backend, README, data-sources, build-order and CLAUDE.md (main) | 3 | your approval of the CLAUDE.md change |
+| B1 | New public repo: layout, ruff and pytest, CLI, run log, polite Wikimedia client, Postgres connection with TLS, CI hardening (*pipeline*) | 4 | 📦 httpx, mwparserfromhell, respx, psycopg, pydantic · new public repo · project contact email |
+| B2 | `discover` from the Wikivoyage dump: tree → country, counts per country ⚙️ | 4 | |
+| B3 | `fetch-listings`: places, hours, prices in minor units, Sleep/Eat samples, district pages ⚙️ | 4 | |
+| B4 | `enrich-wikidata` + `wikipedia-summary` ⚙️ | 3 | |
+| B5 | `photo-candidates` + scoring rules ⚙️ | 4 | |
+| B6 | Photo calibration kit, auto-approve, overrides, spot-check report ⚙️ | 3 | ~1 h of your labelling on Jaipur |
+| B7 | `routing`: Geofabrik, osmium, OSRM city clips, labelled fallback ⚙️ | 5 | CI images · licence check |
+| B8 | `areas` + `draft-blocks` + duration table ⚙️ | 5 | |
+| B9 | Block text from facts + AI module (`generate_json`, provider chain, budget guard) + nightly polish ⚙️ | 5 | 🔑 Groq, Cloudflare Workers AI |
+| B10 | `auto-check` + block calibration on Jaipur ⚙️ | 4 | ~1 h of your rating |
+| B11 | `price-bands` + `cost-estimate` (ICP data file) ⚙️ | 4 | |
+| B12 | `readiness` + automatic publish and unpublish ⚙️ | 3 | |
+| B13 | `publish-static`: JSON Schema, files with per-section licences, Pages upload, manifest ⚙️ | 5 | 🔑 Cloudflare account (check whether it asks for a card) |
+| B14 | Workflows, schedules, concurrency, secrets, failure emails, Supabase keep-alive, the 60-day rule fix ⚙️ | 3 | secrets added by you |
+| B15 | Migration 10 + RLS test updates + importer login script (main) | 4 | ⚠️ you apply migration 10 and run the login script |
+| B16 | Proving batch end to end: Jaipur, Agra, Varanasi, Udaipur, Kochi (swap one if thin), calibration rounds | 4 | your spot-check time |
+| B17 | India wave and fixes from real data ⚙️ | 3 | |
+
+**Milestones** (the order is built so the first one is useful on its own):
+
+1. **Browsable catalogue (~40 h):** B0–B6 and B12–B15. Proving batch, then India, published unattended with places, photos and summaries (`plannable: false`).
+2. **Blocks (~19 h):** B7–B10. Cities become plannable.
+3. **Estimates and rollout (~11 h):** B11, B16, B17.
+
+**Your time outside sessions:** about 2–3 h of calibration once, 15–30 minutes a week of spot-checks, about 30 minutes per new wave.
+
+**Machine time** (estimates): India ~1–2 days once the code exists; the world ~2–4 weeks of unattended waves, mostly routing (~250 runner-hours).
 
 ## Phase C · Planner (6 sessions, ~20 h)
 
 | # | Session | Hours | Gates |
 |---|---|---|---|
 | C1 | AI benchmark with real keys: JSON validity, latency, tokens per call; pick the Cloudflare model | 3 | 🔑 keys from B9 |
-| C2 | Assembler: filters and slot filling, with the Jaipur golden test | 5 | |
+| C2 | Assembler: filters and slot filling, with the Jaipur golden test. **Input is the published `cities/<slug>.json`** (pipeline revision, 2026-11-10), not database rows | 5 | |
 | C3 | Assembler: travel legs, meals, rest, checks, free time | 4 | |
 | C4 | Budget lines + FX use; `POST /v1/plans` saving in one transaction | 4 | |
 | C5 | Limits (`plan_requests`, per-minute); `regenerate`. **Rate limiting is built here, together with `POST /v1/plans` (C4):** per-user 60 requests/minute (in-memory window), 5 plans/day, one generation in flight. Until then no endpoint is rate limited (the PR #10 security review flagged this). | 4 | |
@@ -60,7 +75,7 @@ The catalogue comes first (data-sources §11.4): the planner, budgets and the re
 
 | # | Session | Hours | Gates |
 |---|---|---|---|
-| E1 | Supabase client + session storage; backend base URL from build config (replaces the `10.0.2.2` shortcut in `mobile/src/config.ts`) | 3 | 📦 supabase-js + storage |
+| E1 | Supabase client + session storage; backend base URL **and the catalogue base URL (Cloudflare Pages)** from build config (replaces the `10.0.2.2` shortcut in `mobile/src/config.ts`); a small catalogue file loader with ETag caching (RTK Query) | 3 | 📦 supabase-js + storage |
 | E2 | Email-code sign-in (S02, S03), S04 pending action | 4 | |
 | E3 | Native Google sign-in (`signInWithIdToken`) | 3 | 📦 Google sign-in · Google Cloud OAuth client (🔑) |
 | E4–E7 | Shared components: Button, IconButton, Card, Header, Section, Chip, TextField, SearchField, BottomSheet, Skeleton, EmptyState, ErrorState, OfflineBanner, Toast, Tag, **MoneyText**, DestinationCard, TripCard, Ticket, TimelineItem, DaySelector, ProgressBar, BreakdownBar, BarChart, CurrencyPicker | 12 | 📦 bottom sheet + gestures |
@@ -101,14 +116,14 @@ Gates: 📦 Custom Tabs, view-to-image (share), offline storage. The **offline c
 | Phase | Sessions | Hours |
 |---|---|---|
 | A Foundations | 3 | 9 |
-| B Catalogue pipeline | 15 | 56 |
+| B Catalogue pipeline (revised) | 18 | 70 |
 | C Planner | 5 | 20 |
 | D Other backend | 5 | 17 |
 | E Mobile foundations | 7 | 22 |
 | F Mobile screens | 26 | 89 |
 | G Map and partners | 4 | 14 |
 | H Ship | 5 | 18 |
-| **Total** | **70** | **~245** |
+| **Total** | **73** | **~259** |
 
 At three sessions a week that is roughly five to six months. Phases B and E can run in parallel weeks if you want visible app progress while the catalogue fills (E needs only Phase A).
 

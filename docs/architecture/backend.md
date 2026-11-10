@@ -1,7 +1,7 @@
 # FastAPI backend
 
-- **Date:** 2026-11-09 · **Status:** approved design, not built.
-- **Where:** `backend/` (Python 3.11). The API is `backend/app/`; the catalogue jobs are `backend/catalogue/` ([catalogue-pipeline.md](catalogue-pipeline.md)). Both share settings, database helpers, models and the AI module.
+- **Date:** 2026-11-10 · **Status:** approved design; the auth, database and error parts are built (Phase A), the rest is not built.
+- **Where:** `backend/` (Python 3.11). The API is `backend/app/`. **Revised 2026-11-10:** the catalogue jobs no longer live in this repo. They are in the separate public repo `voyagehub-catalogue` ([catalogue-pipeline.md](catalogue-pipeline.md)), which shares no code at run time. The AI module is built in the pipeline repo first (session B9) and copied into `backend/app/ai/` when the API needs it (Phase C/D), so each repo stays self-contained.
 - **Endpoints:** [api-contract.md](api-contract.md). **Tables:** [database.md](database.md).
 
 ## 1. What the backend is for (and what it isn't)
@@ -25,10 +25,10 @@ backend/
     errors.py        one error envelope; raw exception text never leaves the server
     limits.py        per-user rate limit + daily plan limit
     routers/         plans.py, trips.py, destinations.py, fx.py, account.py, health.py
-    adapters/        weather.py, fx.py, viator.py, flights.py, cache.py, breaker.py, http.py
-    ai/              client.py (provider chain), budget.py (token guard), schemas/, prompts/
+    adapters/        catalogue.py (city JSON loader), weather.py, fx.py, viator.py, flights.py, cache.py, breaker.py, http.py
+    ai/              client.py (provider chain), budget.py (token guard), schemas/, prompts/ (copied from the pipeline repo when needed)
     planner/         assemble.py (the day-block assembler), money.py, links.py
-  catalogue/         import jobs (see catalogue-pipeline.md)
+  (the import jobs are in the separate repo voyagehub-catalogue, see catalogue-pipeline.md)
   tests/             pytest; respx fakes every outside HTTP call
   .env.example       variable names only
   Dockerfile         one small image for Cloud Run
@@ -39,7 +39,7 @@ backend/
 - **Auth.** Every user endpoint requires `Authorization: Bearer <Supabase access token>`. `auth.py` verifies the signature against Supabase's published keys (JWKS, cached; the URL is derived from `SUPABASE_URL`), plus expiry, audience `authenticated` and issuer. Checked on Supabase's docs 2026-11-09: the project signs with **ES256** (P-256), keys at `/auth/v1/.well-known/jwks.json`. Accepted algorithms are ES256 and RS256 only (never HS256 or `none`). A token must carry `exp`, `sub`, `aud = authenticated`, `iss = <SUPABASE_URL>/auth/v1`, `role = authenticated`, and must not be anonymous. The key list is cached 5 minutes (an unknown `kid` re-fetches at most every 30 s); Supabase's own caches add up to ~20 minutes, so a revoked key can stay trusted briefly (redeploy to clear ours). A bad or expired token → 401 `unauthorized`; a key list we cannot use → 503 `service_unavailable`. "Cannot use" means unreachable, not JSON, empty or malformed; that is an outage, never a bad token, so the app does not sign everyone out when Supabase has a bad moment. After such a failure `GuardedKeys` (in `auth.py`) answers 503 at once for 10 s without calling the network, so a Supabase outage cannot tie up the worker threads (the health check shares them). An unknown `kid` in a healthy key list stays a 401. A token carries only the claims `verify_access_token` checked: `db.as_user()` accepts only the `AuthenticatedUser` it returns.
 - **Acting as the user.** `db.as_user()` opens a transaction as `api_server`, then runs `set local role authenticated` and `set_config('request.jwt.claims', <verified claims>, true)`. Inside it, **every RLS policy applies exactly as it does for the app**: the backend can only see and change that user's trips.
 - **Sync on purpose (decision, 2026-11-09).** `app/db.py` uses psycopg's *sync* pool, and every endpoint that touches the database is a plain `def`, which FastAPI runs in a thread pool. Reason: psycopg's async API cannot run on Windows' default event loop, and development happens on Windows. Do not switch these to `async def` or to an async driver without the owner's approval. This is a recorded exception to the general async rule in `.claude/rules/python/fastapi.md`. How an endpoint that needs both the database and an outside call is shaped is still open (Phase C/D).
-- **Acting as the server.** `db.as_server()` stays `api_server`: it reads owner-approved blocks, travel times and the published catalogue (RLS limits it to those), and writes only the ops tables (caches, AI usage, plan requests, FX).
+- **Acting as the server.** `db.as_server()` stays `api_server` and (revised 2026-11-10) writes only the ops tables (caches, AI usage, plan requests, FX). It no longer reads the catalogue: blocks, travel times, prices and places come from the published city JSON (`adapters/catalogue.py`, `httpx` with a timeout, cached in memory per file ETag). The `destinations` registry in Supabase is still checked when a trip is saved.
 - **Trip ids are created by the backend** (`uuid4`) and inserted without `RETURNING`, because the trip's read policy depends on the owner row that a trigger adds in the same statement.
 - **Validation.** Every request and response body is a Pydantic model with limits (lengths, ranges, ISO codes, 1–14 days, `budget_minor > 0`). The database checks the same rules again.
 
@@ -47,7 +47,7 @@ backend/
 
 Follows data-sources §11.1. Input: destination, optional dates or N days, travellers, budget (minor + currency), interests, pace.
 
-1. **Load** the destination's `owner_approved` blocks, their stops (with hours, closed days and visible prices), `travel_times`, `price_bands`, `cost_estimates`.
+1. **Load** the destination's file `cities/<slug>.json` (revised 2026-11-10): its approved blocks (auto-checked by the pipeline's rules), their stops (with hours, closed days and visible prices), travel times, `price_bands`, `cost_estimates`. A city whose file says `"plannable": false` is refused with `destination_not_available`.
 2. **Filter** blocks: interests overlap; the month is in `good_months` (when dates are set); every stop is open on that weekday (where known); entry prices fit the day's activity share of the budget.
 3. **Fill each day's slots:** morning → lunch → (rest when `avoid_midday_heat` in a hot month) → afternoon → evening. Pace sets the count: relaxed 2 blocks, standard 2–3, packed 3. No block repeats in a trip.
 4. **Travel between blocks** from `travel_times`: walk when ≤ ~1.2 km (time + 5 min buffer), otherwise auto/taxi = free-flow road time × 3 + 10 min. Each leg says "Fare: Not available".
