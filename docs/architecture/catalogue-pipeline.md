@@ -11,7 +11,7 @@
 | Part | Where |
 |---|---|
 | Pipeline code and schedules | A **separate public repo**, `voyagehub-catalogue` (code under MIT; the data keeps its source licences). Public repos get unlimited GitHub Actions minutes on 4-core / 16 GB runners; private repos get about 2,000 minutes a month on 2-core / 8 GB (GitHub docs, checked 2026-11-10). This repo (`voyagehub-v2`) stays private. |
-| Working data | Postgres: the existing Supabase dev project for India. When it passes ~250 MB it moves to **Neon free** (1 GB per project, hard caps, no overage billing). Every query is scoped by country, so splitting across Neon projects later is a configuration change. |
+| Working data | Postgres: the existing Supabase dev project for India. When it passes ~250 MB it moves to **Neon free** (verified by the owner from Neon's docs on 2026-11-11: 1 GB per project, 100 projects, 20 GB in total across projects, and an insert that would pass the limit fails instead of billing). Every query is scoped by country, so splitting across Neon projects later is a configuration change. |
 | Published catalogue | **Static JSON files on Cloudflare Pages** (`*.pages.dev`), section 9. The app and the backend planner read these, not Supabase. |
 | Photos | **Hotlinked from Wikimedia Commons** at standard widths, with the author and licence shown on every photo. No copies of our own in v1. |
 | Personal data | Stays in Supabase (auth, profiles, trips, favourites), unchanged. |
@@ -43,7 +43,7 @@ Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and I
 6. **Every article is kept** in the working data, not only the candidates (`articles.jsonl`, one row per article, with a role). Continents, countries and regions are needed to browse World → country → region → city and for their overview text. Itineraries, travel topics, airports, stations, dive guides, phrasebooks and events are kept, typed and counted, and marked for a **later wave** (itineraries first). Rural areas are marked `review` because their place in the catalogue is not decided. A continent is the nearest continent page in the parent chain, left empty when the chain does not reach one.
 7. **Slugs.** The Wikivoyage **page ID** is the stable key (with the Wikidata ID kept too), because Wikivoyage renames pages. A slug is lowercase, ASCII-folded and hyphenated, is assigned once and never changes. A renamed page keeps its old slug and the new title is recorded. On a later collision only the newcomer gets the country suffix. Every collision and rename is logged (`slug_events.csv`). The loader upserts on the page ID and never updates an existing slug.
    - **Where the slug registry lives (decided by the owner, 2026-11-10).** `out/` does not survive on GitHub runners, so the registry (page ID → slug, latest title) is a committed data file, `data/slugs.json` in the pipeline repo (public data: titles and slugs only). It changes only through a reviewed pull request, made after each by-hand `discover` wave. The unattended weekly jobs **never assign slugs**, so they never need to write it. After B15 the database column `destinations.slug` (unique, never updated) becomes the source of truth: `discover` reads existing slugs by page ID from the database before assigning new ones, and the file stays as a backup export.
-   - **Not built yet.** As of B2, `discover` still reads and writes `out/discover/slugs.json` (gitignored), which must be kept by hand. Moving it to `data/slugs.json`, with the first registry committed by pull request, is a code change that has not been made. It must land before the first wave that is run on a GitHub runner, and at the latest before B14.
+   - **Built (B3-0, voyagehub-catalogue PR #3, merged 2026-11-11).** `discover` reads and writes `data/slugs.json` (`--data-dir` changes the folder) and stops with an error if the file is missing (`--init-registry` only for a genuine first run). The old `out/discover/slugs.json` is no longer read. The first registry has 10,841 entries.
 
 **Honest limit.** "The world" means what open data covers. Thin countries can later be enriched from other-language Wikivoyages (same licence) and from OSM `tourism=*` objects that carry a Wikidata tag. That is a later wave and is not in the first estimate.
 
@@ -52,7 +52,7 @@ Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and I
 | # | Command | Reads | Writes | Notes |
 |---|---|---|---|---|
 | 1 | `discover` | the dump | `destinations` (draft), country and parent links | Section 3. Any country |
-| 2 | `fetch-listings` | dump and changed pages (parse API) | `places`, `place_prices` (Wikivoyage), `place_hours`, Sleep/Eat price samples, and the per-article section texts | **Collects everything** (owner decision 2026-11-10), because every page is parsed anyway. All listing types (`{{see}}`, `{{do}}`, `{{buy}}`, `{{eat}}`, `{{drink}}`, `{{sleep}}`, `{{go}}`, other) with all their fields: name, alternative name, address, coordinates, phone, website, hours, price, Wikidata ID, description, `lastedit`, revision ID. All standard section texts per article (Understand, Get in, Get around, Stay safe, Stay healthy, Respect, Connect, Cope and the rest). Each piece keeps its source, revision, licence (CC BY-SA 4.0) and attribution. What the app shows is decided later. Prices become minor units plus the **ISO currency of the price text or country**; text that will not parse stays out and is logged |
+| 2 | `fetch-listings` | dump and changed pages (parse API) | `places`, `place_prices` (Wikivoyage), `place_hours`, Sleep/Eat price samples, and the per-article section texts | **Collects everything** (owner decision 2026-11-10), because every page is parsed anyway. All listing types (`{{see}}`, `{{do}}`, `{{buy}}`, `{{eat}}`, `{{drink}}`, `{{sleep}}`, `{{go}}`, other) with all their fields: name, alternative name, address, coordinates, phone, website, hours, price, Wikidata ID, description, `lastedit`, revision ID. All standard section texts per article (Understand, Get in, Get around, Stay safe, Stay healthy, Respect, Connect, Cope and the rest). Each piece keeps its source, revision, licence (CC BY-SA 4.0) and attribution. What the app shows is decided later. The raw `price`, `hours` and `lastedit` text always stays in the row; the read-in versions are extra fields and are filled **only when the text has one clear reading**: prices become tiers (adult, child, student, senior, foreigner, resident, with the verbatim label kept), ranges and amounts in minor units with the ISO currency (from the text, or the country's currency marked `country_default`; shared symbols such as `$`, `¥`, `Rs` only when they are the country's own currency; a number such as `1.600` or `2,5` is never guessed); hours are structured for `Mon-Fri 9AM-5PM` or `3-8PM` but `9-5PM`, seasons and free text stay raw; `lastedit` keeps a year as a year. Every row also carries quality flags (section 12.1), and typed `{{marker}}` templates on city, district and park pages are collected as listings (`from_marker`). Country-specific knowledge lives in two committed data files (`data/country_currency.csv`, built from Wikidata and the ISO 4217 list, blank where a country has several or no current currency; `data/demonyms.csv`), not in code. Cross-check: the 2016 baturin/wikivoyage-listings CSV is too old to validate today's parser, so it was **not used**; live-page spot checks (Jaipur, Agra, Kochi) are the check |
 | 3 | `enrich-wikidata` | `wbgetentities` (batches of 50) | coordinates when Wikivoyage has none, P18 image name, P1435 heritage → `is_unesco`, `fee_body`, type → `kind`, country code, time zone, CC0 description fallback | **No SPARQL** (the query service is moving to a new backend from ~16 Nov 2026) |
 | 4 | `wikipedia-summary` | REST `page/summary` | `destinations.wiki_summary`, URL, timestamp | Monthly |
 | 5 | `photo-candidates` | Wikidata P18, Commons Quality/Featured/Valued images, Commons geosearch ≤ 150 m | `photos` (`candidate`) | Section 5 |
@@ -143,7 +143,7 @@ One row per candidate city. A city is **ready** when all of these hold:
 | Auto-approved hero-quality photos for the destination | ≥ 3 |
 | Auto-checked blocks | enough for **≥ 3 full days** (morning + afternoon, or full-day). **Switched off by a flag in `rules/blocks.toml` until blocks exist**; cities then publish as `plannable: false` |
 | Currency | in Frankfurter |
-| Shown, not required | prices ≤ 2 years, hours ≤ 2 years, photo placeholders used, fares missing |
+| Shown, not required | prices ≤ 2 years, hours ≤ 2 years (the rule itself is still to be decided; see the numbers in section 12.1), photo placeholders used, fares missing |
 
 - **Compute these from the base tables, not from `places_visible`.** The importer's policies allow every row, so through the (invoker) views it would see removed places and stale data too. Filter explicitly (`status = 'active'`, hours and prices not older than 2 years where the rule applies).
 - A ready city is **published automatically**. A published city is **unpublished only after two failed runs in a row**, so a city does not flip on and off.
@@ -181,19 +181,56 @@ One row per candidate city. A city is **ready** when all of these hold:
 | | India | World |
 |---|---|---|
 | Destinations at usable+ | **258** measured in B2 (221 cities, 28 districts, 9 parks; plus 1,074 at outline). The earlier estimate of 300–500 was too high | **10,841** measured in B2 (9,166 cities, 914 districts, 761 parks) |
-| Working data (Postgres) | ~50–100 MB | ~1.5–2 GB |
+| Working data (Postgres) | ~50–100 MB (B3 data about 35–55 MB of that, section 12.1) | ~2.3–3.1 GB if everything is loaded (B3 data 0.8–1.1 GB of that); about 64% of it if only the needed pages are loaded |
 | Published JSON | ~25–50 MB, ~500 files | ~1 GB, ~10–12K files |
 | Wikimedia requests | under 1 hour | ~200K, 1–2 days elapsed |
 | Routing | ~5–8 runner-hours | ~250 runner-hours, 1–2 weeks of waves |
 | Elapsed machine time to publish | ~1–2 days once the code exists | ~2–4 weeks of unattended waves |
 
-Measured in B2: a full world `discover` (Wikidata check of every candidate) took about 13 to 14 minutes of elapsed time. The number of calls was not counted; batches of 50 give roughly 450, so most of the time is spent receiving Wikidata's large whole-item replies, not waiting on the 200-a-minute limit. The working-data sizes in the table were estimated **before** the "collect everything" decision (job 2 now keeps every listing type and every section text), so they need re-estimating in B3.
+Measured in B2: a full world `discover` (Wikidata check of every candidate) took about 13 to 14 minutes of elapsed time. The number of calls was not counted; batches of 50 give roughly 450, so most of the time is spent receiving Wikidata's large whole-item replies, not waiting on the 200-a-minute limit. The working-data sizes were estimated before the "collect everything" decision and re-estimated after B3 with real file sizes (section 12.1).
+
+### 12.1 Measured in B3 (Wikivoyage dump 20261101, run on 2026-11-12)
+
+| | India | World |
+|---|---|---|
+| Pages read, failed | 1,600, 0 | 34,821, 0 |
+| Listings | 20,474 | 476,189 (see 121,951, do 58,111, buy 29,596, eat 80,381, drink 30,604, sleep 91,532, go 23,242, other 40,772) |
+| Of which from typed markers | 198 | 13,205 |
+| Rolled up from districts | 3,596 | 51,673 |
+| Section texts, other markers | 18,476, 2,436 | 371,928, 66,247 |
+| Output files (local, gitignored) | listings 38.4 MB, sections 19.1 MB | listings 940.8 MB, sections 439.0 MB, markers 44.5 MB (B3a alone was 633.2, 421.4 and 49.8 MB; the new price, hours, quality and distance fields add about 49% to the listings file) |
+| Run time, peak memory | under 1 minute | 673 s the first time, 378 s with the dump in the disk cache; peak 854 MB (the README follow-up about keeping key inputs in memory still holds; 463K listings used about 430 MB in B3a) |
+| Largest city | | London: 2,639 listings, 5.1 MiB of rows; the 25 MiB Pages limit is not close, and one file per city stays |
+
+**Size re-estimate (estimates; nothing was loaded into Postgres).** Averages measured on the files: a listing row is 1,978 B, of which 1,611 B is content and 18.5% is the provenance repeated on every row; a section row is 1,178 B, 811 B content. Content alone is about 767 MB for listings and 302 MB for sections in the world (31 MB and 12 MB in India). Rows in Postgres do not repeat key names or provenance, and long text is compressed, so the B3 data comes to about **35–55 MB for India** and **0.8–1.1 GB for the world** with indexes. The earlier estimate (450–600 MB) was too low because a listing averages 1.6 KB, not 420 B. India still fits Supabase; the Neon move at ~250 MB is not reached by India alone. The world needs 3–4 Neon projects out of the 100 and 20 GB allowed, sharded by country group (every query is already scoped by country). **Recommendation unchanged:** B15 loads only what is needed (usable-or-better destinations, their districts and the browse pages); `out/` stays the full archive because the dump regenerates everything in minutes for free.
+
+**How old are prices and hours (numbers for the 2-year rule, which is still to be decided before B11 and B13).** Age is measured from the dump date (2026-11-01); a year is never turned into a day, and no value straddled the cutoff.
+
+| Listings with text | Within 2 years | Older | Undated (no, unreadable or implausible `lastedit`) |
+|---|---|---|---|
+| World, prices (105,373) | 15,244 (14.5%) | 47,170 (44.8%) | 42,959 (40.8%) |
+| World, hours (113,220) | 17,439 (15.4%) | 57,618 (50.9%) | 38,163 (33.7%) |
+| India, prices (3,207) | 499 (15.6%) | 1,087 (33.9%) | 1,621 (50.5%) |
+| India, hours (1,937) | 413 (21.3%) | 803 (41.5%) | 721 (37.2%) |
+
+A strict 2-year rule would show about 1 in 7 world prices and hours. The options are: strict (hide anything undated or old), show undated and old values labelled "date unknown" or "last checked", or use the page's revision date as an upper bound only. B3 stores the facts either way.
+
+**How well the text was read.** World prices: 79,315 parsed, 13,055 label only (Free, Budget, Mid-range), 9,241 partial, 3,762 unparsed. World hours: 63,153 structured, 50,067 raw only. India prices: 2,730 parsed, 249 label only, 150 partial, 78 unparsed; hours 1,408 structured, 529 raw only.
+
+**Quality flags** (flagged, never dropped; the limits are in `config/listing_quality.toml`, each with its written reason, set from the real India percentiles and checked against the world table). World, of 476,189 listings: no coordinates 170,139 (35.7%), invalid coordinates 1,249, coordinates on a page with no usable `{{geo}}` 15,143, far from the page's own point 1,143 (0.24%; city 100 km, district 30 km, park 250 km, rural area 200 km, airport 25 km; park was 60 km from India alone and would have flagged 5.7% of world parks), missing name 722, name with markup or a `{{station}}` template 8,430, bad URL 5,193, bad email 96, bad Wikidata ID 6, duplicates inside a city 1,541 (Wikidata 221, name and coordinates 424, name and address 222, name only 674; the last is low confidence), the same place under two kinds 392.
+
+**The Wikidata gap.** Listings without usable coordinates: 171,388 in the world, of which 22,675 (13.2%) have a Wikidata ID, 726 (0.4%) only a Wikipedia link, and 147,987 (86.3%) neither. India: 10,085, of which 788 (7.8%), 13 and 9,284. B4 can therefore fill about 1 in 8 of the world's missing coordinates and 1 in 13 in India. Address text is never geocoded.
+
+**Listing keys.** Keys now keep the letters of every script (NFKC, case-folded, long names capped with a hash; `key_version` 2). Before the change, counted on the world run: 775 keys were `unnamed` (680 with a truly empty name, 95 with a non-Latin name, mostly CN, RU, KR) and a further 2,959 names lost letters in the ASCII fold (DK 724, NO 386, PL 289, TR 236). The ASCII keys were never loaded, so no key changes in any database.
 
 What breaks first, in order: (1) the AI token budget, handled by facts-first text; (2) Supabase's 500 MB for working data, so move to Neon at ~250 MB (the weekly report prints the database size); (3) pipeline reads against Supabase's 5 GB egress; (4) Pages' 20,000 files; (5) Wikimedia's 2026 rate limits (they only slow the job); (6) Commons hotlink policy ("allowed but not generally recommended"; softened by the on-device image cache, the monthly photo check and the placeholder).
 
 ## 13. Not verified yet
 
-- Whether Cloudflare's free plan asks for a card at sign-up, and whether Pages direct uploads count toward the 500 builds a month.
+- Whether Pages direct uploads count toward the 500 builds a month on Cloudflare's free plan.
+- **Verified by the owner on 2026-11-11, no longer open:** Cloudflare sign-up did not ask for a card (the account was created with the project email; nothing else is set up yet).
+- **Decided in B3:** the 2016 baturin/wikivoyage-listings CSV is not used as a cross-check (too old); the live-page spot checks are.
+- **Open after B3:** the 2-year rule for prices and hours (numbers in section 12.1); whether Cloudflare compresses the published JSON automatically (the largest city file is about 5 MiB raw); degrees-minutes-seconds coordinates such as `17°21'18"N` are flagged invalid, not converted; names that are unrendered `{{station|...}}` templates (about 2.6% of India's names) are flagged, not repaired.
 - **Measured in B2, no longer open:** dumps are made on the 1st of each month (folders 20260201 to 20261101); India has 258 destinations at usable status or better.
 - **New from B2:**
   - Where the browse tree (continents, countries, regions) and the overview texts are stored in the database. Migration 2's `destinations` table is for cities, so this needs a design before B3 and B15.
