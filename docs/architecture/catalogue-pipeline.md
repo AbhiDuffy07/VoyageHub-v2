@@ -79,6 +79,7 @@ Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and I
 4. **Every price carries a "Check on official site" link.**
 
 Open design points for B11: which listing kinds and how many samples a city needs before a range is shown, which part of the spread the range covers (the example suggests the central bulk, not the extremes), and how the range differs from the Sleep/Eat `price-bands` job (job 12), which keeps its own "≤ 2 years" samples rule until B11 settles it.
+
 **Also later waves (owner decision 2026-11-10):** the content of **itineraries first**, then travel topics, airports, stations, dive guides, phrasebooks and events (job 1 already keeps, types and counts every one of these pages); and OpenStreetMap `diet:vegetarian` / `diet:vegan` tags on restaurants, read from the Geofabrik extracts that job 7 already downloads, for a vegetarian-friendly filter.
 **Removed:** `photo-copy` (hotlinks), `export-review`, `mark-reviewed`, `approve`, `approve-photos` (replaced by section 5), `publish --city` by hand (replaced by `readiness`).
 
