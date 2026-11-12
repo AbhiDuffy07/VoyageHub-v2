@@ -62,7 +62,7 @@ Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and I
 | 9 | `draft-blocks` | areas, places, `rules/durations.toml` | `day_blocks` (`draft`), `day_block_stops` | 1–3 blocks per area by time of day and interest; full-day blocks for day trips. Duration table keyed on a global list of place kinds (from Wikidata `P31`) |
 | 10 | `block-text` | a block's stops and their **source text only** | block title, intro, stop tips | Section 8. Facts first; AI wording added within budget |
 | 11 | `auto-check` | blocks with text | `auto_checked`, or `draft` with reasons in `check_failures` | Section 6. This is the **final gate** for blocks |
-| 12 | `price-bands` | Wikivoyage Sleep/Eat samples ≤ 2 years old | `price_bands` | Needs ≥ 2 samples per band, otherwise no row |
+| 12 | `price-bands` | Wikivoyage Sleep/Eat samples, fresh first (within 2 years); older and undated samples only when there are too few fresh ones, then labelled "approximate" (B11 rule after the job table) | `price_bands` | Middle of the spread, not the extremes; the minimum sample count is set in B11 from real data, below it no row |
 | 13 | `cost-estimate` | price anchors + World Bank ICP 2021 category levels (`catalogue/data/icp_2021.csv`, with its source URL) | `cost_estimates` | A city with too few anchors is scaled from a well-covered city in the same price zone. Always labelled "Estimate" |
 | 14 | `readiness` | everything above | `import_runs.report`, and publishes or unpublishes cities | Section 10 |
 | 15 | `publish-static` | published cities | JSON files, uploaded to Cloudflare Pages | Section 9 |
@@ -78,7 +78,7 @@ Wikivoyage decides *what counts as a destination*. Wikidata supplies facts and I
 3. **Official fee sources override everything** (the ASI fee list first, later the state departments' lists): where one exists for a place it is the price shown.
 4. **Every price carries a "Check on official site" link.**
 
-Open design points for B11: which listing kinds and how many samples a city needs before a range is shown, which part of the spread the range covers (the example suggests the central bulk, not the extremes), and how the range differs from the Sleep/Eat `price-bands` job (job 12), which keeps its own "≤ 2 years" samples rule until B11 settles it.
+**B11 rule for bands and ranges (owner ruling, 2026-11-12).** The Sleep/Eat `price-bands` (job 12) and the per-city attraction range both follow the same order, **fresh first**: for each city and kind, use **only samples dated within 2 years** when there are enough of them. When there are not, **include the older and undated samples as well** and label the band or range **"approximate"**. Either way the band or range covers **the middle of the spread, not the extremes**, so that outliers do not distort it. B11 sets the minimum sample count and the percentiles from real data (the freshness numbers in section 12.1 are the starting point); this rule fixes only the order and the labelling.
 
 **Also later waves (owner decision 2026-11-10):** the content of **itineraries first**, then travel topics, airports, stations, dive guides, phrasebooks and events (job 1 already keeps, types and counts every one of these pages); and OpenStreetMap `diet:vegetarian` / `diet:vegan` tags on restaurants, read from the Geofabrik extracts that job 7 already downloads, for a vegetarian-friendly filter.
 **Removed:** `photo-copy` (hotlinks), `export-review`, `mark-reviewed`, `approve`, `approve-photos` (replaced by section 5), `publish --city` by hand (replaced by `readiness`).

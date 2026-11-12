@@ -33,7 +33,7 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | B8 | `areas` + `draft-blocks` + duration table ⚙️ | 5 | |
 | B9 | Block text from facts + AI module (`generate_json`, provider chain, budget guard) + nightly polish ⚙️ | 5 | 🔑 Groq, Cloudflare Workers AI |
 | B10 | `auto-check` + block calibration on Jaipur ⚙️ | 4 | ~1 h of your rating |
-| B11 | `price-bands` + `cost-estimate` (ICP data file) ⚙️. Builds the per-city approximate price range for the price display rule (catalogue-pipeline.md, owner ruling 2026-11-12); B13 shows it with the "Check on official site" link | 4 | |
+| B11 | `price-bands` + `cost-estimate` (ICP data file) ⚙️. Builds the Sleep/Eat bands and the per-city attraction price range for the price display rule, fresh samples first and "approximate" when older or undated ones are needed, middle of the spread only (catalogue-pipeline.md, owner ruling 2026-11-12); B13 shows it with the "Check on official site" link | 4 | |
 | B12 | `readiness` + automatic publish and unpublish ⚙️ | 3 | |
 | B13 | `publish-static`: JSON Schema, files with per-section licences, Pages upload, manifest ⚙️ | 5 | 🔑 Cloudflare account (sign-up did not ask for a card, verified by the owner on 2026-11-11; the account exists and nothing else is set up yet) |
 | B14 | Workflows, schedules, concurrency, secrets, failure emails, Supabase keep-alive, the 60-day rule fix ⚙️ | 3 | secrets added by you |
