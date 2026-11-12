@@ -26,14 +26,14 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | B1 | New public repo: layout, ruff and pytest, CLI, run log, polite Wikimedia client, Postgres connection with TLS, CI hardening (*pipeline*) | 4 | 📦 httpx, mwparserfromhell, respx, psycopg, pydantic · new public repo · project contact email |
 | B2 | `discover` from the Wikivoyage dump: tree → country (territories with their own ISO code count as countries), Wikidata check, every article kept, counts per country ⚙️ **Built** (voyagehub-catalogue PR #2; real numbers in catalogue-pipeline.md section 12) | 4 | |
 | B3 | `fetch-listings`: **collect everything** from every article: all listing types (see, do, buy, eat, drink, sleep, go, other) with all their fields, and all standard section texts, each with source, revision, licence and attribution; prices in minor units, hours, Sleep/Eat samples, district pages ⚙️ **Built:** B3-0 (slug registry in `data/slugs.json`, voyagehub-catalogue PR #3) and B3a (PR #4) are merged; B3b (tiered prices, hours, quality flags, Unicode keys) is done locally and awaits review. Real numbers in catalogue-pipeline.md section 12.1 | 4 → ~13.5 (re-estimated 2026-11-11: B3-0 1 h, B3a 6 h, B3b 6.5 h; Phase B ~70 → ~79 h) | |
-| B4 | `enrich-wikidata` + `wikipedia-summary` ⚙️ | 3 | |
+| B4 | `enrich-wikidata` + `wikipedia-summary` ⚙️. Plan addition (owner, 2026-11-12): count how many attractions have a dated entry fee on Wikidata (property P2555) as a possible extra source of current prices | 3 | |
 | B5 | `photo-candidates` + scoring rules ⚙️ | 4 | |
 | B6 | Photo calibration kit, auto-approve, overrides, spot-check report ⚙️ | 3 | ~1 h of your labelling on Jaipur |
 | B7 | `routing`: Geofabrik, osmium, OSRM city clips, labelled fallback ⚙️. Also here, not in B3: Wikivoyage listings without coordinates may be matched to OpenStreetMap places, only under strict rules (same normalised name, same city, compatible type), never guessing | 5 | CI images · licence check |
 | B8 | `areas` + `draft-blocks` + duration table ⚙️ | 5 | |
 | B9 | Block text from facts + AI module (`generate_json`, provider chain, budget guard) + nightly polish ⚙️ | 5 | 🔑 Groq, Cloudflare Workers AI |
 | B10 | `auto-check` + block calibration on Jaipur ⚙️ | 4 | ~1 h of your rating |
-| B11 | `price-bands` + `cost-estimate` (ICP data file) ⚙️ | 4 | |
+| B11 | `price-bands` + `cost-estimate` (ICP data file) ⚙️. Builds the per-city approximate price range for the price display rule (catalogue-pipeline.md, owner ruling 2026-11-12); B13 shows it with the "Check on official site" link | 4 | |
 | B12 | `readiness` + automatic publish and unpublish ⚙️ | 3 | |
 | B13 | `publish-static`: JSON Schema, files with per-section licences, Pages upload, manifest ⚙️ | 5 | 🔑 Cloudflare account (sign-up did not ask for a card, verified by the owner on 2026-11-11; the account exists and nothing else is set up yet) |
 | B14 | Workflows, schedules, concurrency, secrets, failure emails, Supabase keep-alive, the 60-day rule fix ⚙️ | 3 | secrets added by you |
