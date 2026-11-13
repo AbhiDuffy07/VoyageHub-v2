@@ -26,25 +26,26 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | B1 | New public repo: layout, ruff and pytest, CLI, run log, polite Wikimedia client, Postgres connection with TLS, CI hardening (*pipeline*) | 4 | 📦 httpx, mwparserfromhell, respx, psycopg, pydantic · new public repo · project contact email |
 | B2 | `discover` from the Wikivoyage dump: tree → country (territories with their own ISO code count as countries), Wikidata check, every article kept, counts per country ⚙️ **Built** (voyagehub-catalogue PR #2; real numbers in catalogue-pipeline.md section 12) | 4 | |
 | B3 | `fetch-listings`: **collect everything** from every article: all listing types (see, do, buy, eat, drink, sleep, go, other) with all their fields, and all standard section texts, each with source, revision, licence and attribution; prices in minor units, hours, Sleep/Eat samples, district pages ⚙️ **Built:** B3-0 (slug registry in `data/slugs.json`, voyagehub-catalogue PR #3) and B3a (PR #4) are merged; B3b (tiered prices, hours, quality flags, Unicode keys) is done locally and awaits review. Real numbers in catalogue-pipeline.md section 12.1 | 4 → ~13.5 (re-estimated 2026-11-11: B3-0 1 h, B3a 6 h, B3b 6.5 h; Phase B ~70 → ~79 h) | |
-| B4 | `enrich-wikidata` + `wikipedia-summary` ⚙️. Plan addition (owner, 2026-11-12): count how many attractions have a dated entry fee on Wikidata (property P2555) as a possible extra source of current prices | 3 | |
-| B5 | `photo-candidates` + scoring rules ⚙️ | 4 | |
-| B6 | Photo calibration kit, auto-approve, overrides, spot-check report ⚙️ | 3 | ~1 h of your labelling on Jaipur |
-| B7 | `routing`: Geofabrik, osmium, OSRM city clips, labelled fallback ⚙️. Also here, not in B3: Wikivoyage listings without coordinates may be matched to OpenStreetMap places, only under strict rules (same normalised name, same city, compatible type), never guessing | 5 | CI images · licence check |
-| B8 | `areas` + `draft-blocks` + duration table ⚙️ | 5 | |
+| B4 | `enrich-wikidata` ⚙️ **Built** (voyagehub-catalogue PR #6) + `wikipedia-summary` ⚙️ **Built** (PR #8). Plan addition (owner, 2026-11-12): count how many attractions have a dated entry fee on Wikidata (P2555); result: 479 of 58,826, 20 dated, **not used** (official sources only). Real numbers in catalogue-pipeline.md section 12.2 | 3 → ~16 (re-estimated 2026-11-12) | |
+| B4c | `derive-timezone` ⚙️ **Built** (PR #9): the IANA time zone of each destination from its coordinates (`tzfpy` 2.1.1, exact pin, owner-approved), `timezone_basis: coordinates`, only where Wikidata gives no single zone for the place; credit "Time zones: timezone-boundary-builder, © OpenStreetMap contributors, ODbL". Found in the B4 world run: 14,687 of 24,917 destination rows had no time zone while `destinations.timezone` is NOT NULL; after the step 78 remain. **Blocks B15** until PR #9 is merged | ~3 (new) | 📦 tzfpy (approved) |
+| B5 | `photo-candidates` + scoring rules ⚙️. Choice order (owner, 2026-11-12): Wikidata P18 first, then Commons Quality, Featured and Valued images, then the best by size, shape and distance | 4 | |
+| B6 | Auto-approve, overrides and the spot-check report ⚙️. **No calibration by the owner** (decision 2026-11-12): the pipeline's author reviews about 30 sample photos and records the result | 3 | |
+| B7 | **Deferred (owner, 2026-11-12).** `routing`: Geofabrik, osmium, OSRM city clips, labelled fallback ⚙️. Also here, not in B3: Wikivoyage listings without coordinates may be matched to OpenStreetMap places, only under strict rules (same normalised name, same city, compatible type), never guessing | 5 | CI images · licence check |
+| B8 | `areas` + `draft-blocks` + duration table ⚙️. Until B7, travel times are straight-line distance × a detour factor, always labelled "estimate" | 5 | |
 | B9 | Block text from facts + AI module (`generate_json`, provider chain, budget guard) + nightly polish ⚙️ | 5 | 🔑 Groq, Cloudflare Workers AI |
-| B10 | `auto-check` + block calibration on Jaipur ⚙️ | 4 | ~1 h of your rating |
+| B10 | `auto-check` and automatic block checks ⚙️. **No calibration by the owner** (decision 2026-11-12): the pipeline's author reviews a sample of blocks and records the result | 4 | |
 | B11 | `price-bands` + `cost-estimate` (ICP data file) ⚙️. Builds the Sleep/Eat bands and the per-city attraction price range for the price display rule, fresh samples first and "approximate" when older or undated ones are needed, middle of the spread only (catalogue-pipeline.md, owner ruling 2026-11-12); B13 shows it with the "Check on official site" link | 4 | |
 | B12 | `readiness` + automatic publish and unpublish ⚙️ | 3 | |
 | B13 | `publish-static`: JSON Schema, files with per-section licences, Pages upload, manifest ⚙️ | 5 | 🔑 Cloudflare account (sign-up did not ask for a card, verified by the owner on 2026-11-11; the account exists and nothing else is set up yet) |
 | B14 | Workflows, schedules, concurrency, secrets, failure emails, Supabase keep-alive, the 60-day rule fix ⚙️ | 3 | secrets added by you |
-| B15 | Migration 10 + RLS test updates + importer login script (main) | 4 | ⚠️ you apply migration 10 and run the login script |
+| B15 | Migration 10 + RLS test updates + importer login script (main) | 4 | ⚠️ you apply migration 10 and run the login script · **blocked until B4c is done:** `destinations.timezone` is NOT NULL and B4 leaves 14,687 destination rows without a time zone |
 | B16 | Proving batch end to end: Jaipur, Agra, Varanasi, Udaipur, Kochi (swap one if thin), calibration rounds | 4 | your spot-check time |
 | B17 | India wave and fixes from real data ⚙️ | 3 | |
 
 **Milestones** (the order is built so the first one is useful on its own):
 
 1. **Browsable catalogue (~40 h):** B0–B6 and B12–B15. Proving batch, then India, published unattended with places, photos and summaries (`plannable: false`).
-2. **Blocks (~19 h):** B7–B10. Cities become plannable.
+2. **Blocks (~14 h):** B8–B10 (B7 is deferred). Cities become plannable, with travel times labelled "estimate".
 3. **Estimates and rollout (~11 h):** B11, B16, B17.
 
 **Later waves (owner decision 2026-11-10).** B2 already keeps every Wikivoyage article, typed and counted, so these cost nothing to keep; their content is built later: **itineraries first**, then travel topics, airports, stations, dive guides, phrasebooks and events; and OpenStreetMap `diet:vegetarian` / `diet:vegan` tags on restaurants (from the Geofabrik extracts that B7 already downloads) for a vegetarian-friendly filter.
