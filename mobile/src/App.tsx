@@ -1,7 +1,9 @@
 import { NavigationContainer } from '@react-navigation/native';
+import { useEffect } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
+import { startAuthListener } from './features/auth/authListener';
 import { navTheme } from './navigation/navTheme';
 import { RootNavigator } from './navigation/RootNavigator';
 import { store } from './store';
@@ -18,6 +20,7 @@ function ThemedNavigation() {
 }
 
 export default function App() {
+  useEffect(() => startAuthListener(store.dispatch), []);
   return (
     <Provider store={store}>
       <SafeAreaProvider>
