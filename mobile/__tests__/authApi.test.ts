@@ -43,6 +43,17 @@ describe('sendEmailCode', () => {
   });
 });
 
+describe('offline, as supabase-js reports it', () => {
+  // supabase-js returns (does not throw) this error when fetch fails; see auth-js fetch.js.
+  test('a returned AuthRetryableFetchError gets the offline message, not the raw text', async () => {
+    auth.signInWithOtp.mockResolvedValue({ error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch' } });
+
+    const result = await sendEmailCode('a@b.co');
+
+    expect(result).toEqual({ ok: false, message: "Can't reach VoyageHub. Check your connection and try again." });
+  });
+});
+
 describe('verifyEmailCode', () => {
   test('rejects a code that is not 6 digits without calling Supabase', async () => {
     const result = await verifyEmailCode('a@b.co', '12ab');

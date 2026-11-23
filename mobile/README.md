@@ -4,6 +4,20 @@ This is a new [**React Native**](https://reactnative.dev) project, bootstrapped 
 
 > **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
 
+## Step 0: Install and add your config (first time on a fresh clone)
+
+```sh
+npm ci
+```
+
+Then copy `env.example.json` to `env.json` and fill in the values (`env.json` is gitignored and never committed):
+
+```powershell
+Copy-Item env.example.json env.json
+```
+
+Without `env.json`, Metro stops with `Unable to resolve ../env.json`. `readConfig` names any value you left empty.
+
 ## Step 1: Start Metro
 
 First, you will need to run **Metro**, the JavaScript build tool for React Native.
