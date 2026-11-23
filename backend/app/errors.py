@@ -24,6 +24,21 @@ _CODES = {
 }
 
 
+class ApiError(Exception):
+    """An error with its own code (several codes share a status, e.g. two kinds of 503).
+
+    Subclasses set `status`, `code` and a safe `message`. The text passed to the constructor is
+    for the server log only and is never sent to the client."""
+
+    status = 500
+    code = "internal_error"
+    message = "Something went wrong on our side."
+
+    def __init__(self, log_detail: str = "", *, headers: dict[str, str] | None = None) -> None:
+        super().__init__(log_detail)
+        self.headers = headers
+
+
 def error_response(
     status: int, code: str, message: str, headers: dict[str, str] | None = None
 ) -> JSONResponse:
@@ -77,6 +92,11 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
     return error_response(422, "validation_error", "The request is not valid.")
 
 
+async def api_error(request: Request, exc: ApiError) -> JSONResponse:
+    logger.info("%s on %s %s: %s", exc.code, request.method, request.url.path, exc)
+    return error_response(exc.status, exc.code, exc.message, headers=exc.headers)
+
+
 async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     logger.error("unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
     return error_response(500, "internal_error", "Something went wrong on our side.")
@@ -85,6 +105,7 @@ async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_exception_handler(ApiError, api_error)
     app.add_exception_handler(psycopg.Error, database_error)
     app.add_exception_handler(psycopg.OperationalError, database_unavailable)  # incl. PoolTimeout
     app.add_exception_handler(Exception, unhandled_error)

@@ -1,4 +1,5 @@
-"""Call a whole ASGI app without a network (TestClient needs httpx, which is not installed yet)."""
+"""Call a whole ASGI app without a network. Written before httpx was a dependency; the older GET
+tests still use it, newer tests use FastAPI's TestClient."""
 
 import asyncio
 import json

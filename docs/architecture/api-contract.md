@@ -92,6 +92,39 @@ Request:
 - Response `201 {"data": {"trip_id": "uuid"}}`. The plan is already saved; the app opens S19 and reads the trip from Supabase.
 - Typical time: a few seconds (no AI call). The app shows one honest indeterminate indicator and gives up at 60 s.
 
+### `POST /v1/plans/draft` 🔒 (built 2026-11-23; not saved)
+
+Request (unknown fields are refused):
+
+```json
+{ "city": "jaipur", "days": 2, "pace": "standard", "interests": ["history", "food"] }
+```
+
+- `city`: a catalogue slug (`^[a-z0-9]+(-[a-z0-9]+)*$`, ≤ 64). `days` 1–14. `pace` `relaxed` (≤ 300 min a day) | `standard` (≤ 420) | `packed` (≤ 540), default `standard`. `interests`: up to 6, no repeats, from the fixed list above. Interests only steer the AI's choice: catalogue blocks carry no interest tags, so they cannot filter.
+- Response `200`:
+
+```json
+{ "data": {
+  "city": { "slug": "jaipur", "title": "Jaipur", "version": "\"<etag>\"", "timezone": "Asia/Kolkata", "hero": { "thumb_url": "…", "credit": { … } } },
+  "days": [ { "day": 1, "title": "Old city and gardens", "title_from_ai": true, "free_day": false, "minutes": 327,
+      "blocks": [ { "id": "jaipur-a01-morning-01", "slot": "morning", "title": "Morning around Jantar Mantar",
+          "intro": "…", "minutes": 228, "walk_km": 0.213, "day_trip": false,
+          "note": "Go early, before the tour groups.", "note_from_ai": true,
+          "stops": [ { "name": "Jantar Mantar", "lat": 26.92, "long": 75.82, "minutes_min": 120, "minutes_max": 180, "photo": { … } | null } ],
+          "cost": { "label": "estimate", "foreigner": { "currency": "INR", "total_low_minor": 63375, "total_high_minor": 113875, "complete": false, "note": "Check on official site", … }, "resident": { … } } } ],
+      "cost": { "label": "estimate", "foreigner": { "currency": "INR", "low_minor": 126750, "high_minor": 227750, "complete": false }, "resident": { … } } } ],
+  "disclaimer": "Costs are approximate catalogue estimates. Check on the official site.",
+  "credits": [ { "attribution": "…", "author": "…", "licence": "CC BY-SA 4.0", "licence_url": "…", "source_url": "…" } ],
+  "generated_by": { "provider": "groq", "prompt_version": "plan-draft-v1", "fallback_reason": null } },
+  "error": null }
+```
+
+- `generated_by.provider`: `groq` | `gemini` | `openrouter` | `rules`. With `rules`, `fallback_reason` is `no_providers` (no AI key set) or `all_failed`, `prompt_version` is null, and there is no AI text (`title_from_ai` and `note_from_ai` are false; the day title is the first block's catalogue title).
+- Everything except `day.title` and `block.note` comes from the catalogue. A day's `cost` side is the sum of its blocks only when every block total is known and in one currency, otherwise `null` (unknown is never 0; no conversion). A day with no blocks has `free_day: true` and the title "Free day: no more checked plans for this city".
+- Limits: 60 requests a minute per user (`rate_limited`), 10 new AI generations an hour per user (`plan_limit_reached`; cached answers don't count). Both are in memory per instance until C5.
+- Errors: `401 unauthorized`, `422 validation_error`, `404 not_found` (slug not in the catalogue), `422 destination_not_available` (browse-only or not ready), `429 rate_limited` / `plan_limit_reached` (with `Retry-After`), `502 plan_invalid` (the AI's answer still broke the rules after one repair), `503 catalogue_unavailable`, `503 ai_unavailable` (only if even the rules path cannot make a valid plan).
+- App timeout: 60 s (the backend stops calling AI after 55 s).
+
 ### `POST /v1/trips/{trip_id}/regenerate` 🔒 (S19 menu)
 
 Body: optional changes (`days`, `start_date`, `interests`, `pace`, `budget_minor`, `budget_currency`, `travellers`). It rebuilds the plan's `source = 'plan'` activities and the budget lines, and keeps the user's own activities (on the same day number when it still exists, otherwise on the last day). Needs owner/editor. `200 {"data": {"trip_id": "uuid", "version": 7}}`. Counts toward the daily plan limit.
@@ -173,18 +206,20 @@ Body `{"confirm": "DELETE"}`. `200 {"data": {"deleted": true}}`, then the app si
 | 409 | `generation_in_progress` | a plan is already being made for this user | "We're still building your last plan" |
 | 409 | `version_conflict` | regenerate on a stale version | refetch |
 | 422 | `destination_not_available` | destination not published, or not plannable (`"plannable": false`: no auto-checked blocks yet) | "Not in VoyageHub yet" |
-| 429 | `plan_limit_reached` | 5 plans today | "You've reached today's plan limit" |
+| 429 | `plan_limit_reached` | 5 plans today (C5); for `/plans/draft` today: 10 new AI generations an hour (`Retry-After`) | "You've reached today's plan limit" |
 | 429 | `rate_limited` | over 60 requests a minute (`Retry-After` header) | wait and retry once |
 | 502 | `upstream_unavailable` | an outside source failed and there's no fallback | that part says "Not available" |
 | 502 | `account_delete_failed` | Auth Admin call failed | "Nothing was deleted. Try again." |
-| 503 | `ai_unavailable` | every AI provider failed or the budget is used | per screen (S25: "Add your own") |
+| 502 | `plan_invalid` | `/plans/draft`: the AI's plan still broke the rules after one repair | "We could not build a reliable plan. Try again." |
+| 503 | `ai_unavailable` | every AI provider failed or the budget is used (for `/plans/draft`: only when even the rules path fails) | per screen (S25: "Add your own") |
+| 503 | `catalogue_unavailable` | the published catalogue could not be read and no copy under an hour old is held | retry later |
 | 500 | `internal_error` | anything else (logged with the request id) | ErrorState + Retry |
 
 ## 5. Timeouts the app should use
 
 | Call | App timeout |
 |---|---|
-| `POST /plans`, `/regenerate` | 60 s (S18), one request per tap |
+| `POST /plans`, `/plans/draft`, `/regenerate` | 60 s (S18), one request per tap |
 | suggestions, packing suggest | 30 s |
 | weather, FX, flight quote, tours | 10 s |
 | everything else | 15 s |
