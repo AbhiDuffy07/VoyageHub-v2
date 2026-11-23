@@ -1,5 +1,8 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { LoginScreen } from '../features/auth/LoginScreen';
+import { CityScreen } from '../features/city/CityScreen';
 import { PlannerScreen } from '../features/planner/PlannerScreen';
+import { TripScreen } from '../features/trips/TripScreen';
 import { useTheme } from '../theme/useTheme';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
@@ -17,6 +20,9 @@ export function RootNavigator() {
         component={PlannerScreen}
         options={{ title: 'Plan a trip', headerTitleStyle: { fontFamily: typography.titleMedium.fontFamily } }}
       />
+      <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Sign in', presentation: 'modal' }} />
+      <Stack.Screen name="City" component={CityScreen} options={{ title: 'City' }} />
+      <Stack.Screen name="Trip" component={TripScreen} options={{ title: 'Trip' }} />
     </Stack.Navigator>
   );
 }

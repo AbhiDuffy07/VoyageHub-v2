@@ -11,6 +11,9 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   Planner: undefined;
+  Login: undefined; // opens as a modal; closes itself once signed in
+  City: { slug: string };
+  Trip: { tripId: string };
 };
 
 declare global {
