@@ -6,6 +6,7 @@ import { Text } from '../../components/Text';
 import { TextField } from '../../components/TextField';
 import { useAppSelector } from '../../store';
 import { sendEmailCode, verifyEmailCode } from './authApi';
+import { signInWithGoogle } from './googleSignIn';
 
 /** S02 + S03 in one screen: email, then the 6-digit code. Plain on purpose; the real design comes with the Login screen. */
 export function LoginScreen() {
@@ -16,6 +17,8 @@ export function LoginScreen() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   // Sign-in finished (the Supabase listener updated Redux): return to the screen that asked for it.
   useEffect(() => {
@@ -27,12 +30,25 @@ export function LoginScreen() {
   async function submit() {
     setBusy(true);
     setError(null);
+    setGoogleError(null);
     const result = step === 'email' ? await sendEmailCode(email) : await verifyEmailCode(email, code);
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
     } else if (step === 'email') {
       setStep('code');
+    }
+  }
+
+  // Success needs no handling here: the Supabase listener updates Redux and the effect above closes this screen.
+  async function continueWithGoogle() {
+    setGoogleBusy(true);
+    setGoogleError(null);
+    setError(null);
+    const result = await signInWithGoogle();
+    setGoogleBusy(false);
+    if (!result.ok && 'message' in result) {
+      setGoogleError(result.message);
     }
   }
 
@@ -66,7 +82,17 @@ export function LoginScreen() {
           />
         </>
       )}
-      <Button label={step === 'email' ? 'Send code' : 'Verify'} onPress={submit} loading={busy} />
+      <Button label={step === 'email' ? 'Send code' : 'Verify'} onPress={submit} loading={busy} disabled={googleBusy} />
+      {step === 'email' ? (
+        <>
+          <Button label="Continue with Google" variant="tonal" onPress={continueWithGoogle} loading={googleBusy} disabled={busy} />
+          {googleError ? (
+            <Text color="error" accessibilityRole="alert">
+              {googleError}
+            </Text>
+          ) : null}
+        </>
+      ) : null}
       {step === 'code' ? (
         <Button
           label="Use a different email"

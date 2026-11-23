@@ -1,8 +1,9 @@
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { supabase } from '../../services/supabase';
 
 export type AuthResult = { ok: true } | { ok: false; message: string };
 
-const MESSAGES = {
+export const MESSAGES = {
   badEmail: 'Enter a valid email address.',
   badCode: 'Enter the 6-digit code from the email.',
   wrongCode: 'That code is wrong or has expired. Check it, or ask for a new one.',
@@ -34,7 +35,7 @@ function messageFor(error: AuthLikeError): string {
   }
 }
 
-async function run(call: () => Promise<{ error: AuthLikeError | null }>): Promise<AuthResult> {
+export async function run(call: () => Promise<{ error: AuthLikeError | null }>): Promise<AuthResult> {
   try {
     const { error } = await call();
     return error ? { ok: false, message: messageFor(error) } : { ok: true };
@@ -63,5 +64,14 @@ export async function verifyEmailCode(email: string, code: string): Promise<Auth
 }
 
 export async function signOut(): Promise<AuthResult> {
-  return run(() => supabase.auth.signOut());
+  const result = await run(() => supabase.auth.signOut());
+  if (result.ok) {
+    try {
+      // Forget the cached Google account, so the next "Continue with Google" shows the picker instead of reusing it.
+      await GoogleSignin.signOut();
+    } catch {
+      // The VoyageHub session is already gone, which is what signing out means; a stale Google cache is not worth an error.
+    }
+  }
+  return result;
 }

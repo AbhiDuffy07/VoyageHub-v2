@@ -8,13 +8,24 @@ const valid = {
 };
 
 describe('readConfig', () => {
-  test('returns the four values under camelCase names', () => {
+  test('returns the values under camelCase names', () => {
     expect(readConfig(valid)).toEqual({
       apiBaseUrl: 'http://10.0.2.2:8000',
       catalogueBaseUrl: 'https://example.pages.dev',
       supabaseUrl: 'https://abc.supabase.co',
       supabasePublishableKey: 'sb_publishable_x',
+      googleWebClientId: null,
     });
+  });
+
+  test('the Google web client ID is optional: missing or empty means Google sign-in is off', () => {
+    expect(readConfig({ ...valid, GOOGLE_WEB_CLIENT_ID: '  ' }).googleWebClientId).toBeNull();
+  });
+
+  test('reads the Google web client ID, trimmed', () => {
+    const raw = { ...valid, GOOGLE_WEB_CLIENT_ID: ' 123-abc.apps.googleusercontent.com ' };
+
+    expect(readConfig(raw).googleWebClientId).toBe('123-abc.apps.googleusercontent.com');
   });
 
   test('names every missing or empty value in one error', () => {
