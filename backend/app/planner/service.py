@@ -20,7 +20,7 @@ from typing import Protocol, TypeVar
 from pydantic import BaseModel
 
 from app.adapters.catalogue import LoadedCity
-from app.ai.client import AiUnavailable
+from app.ai.client import DEADLINE_SECONDS, AiUnavailable
 from app.ai.prompts import PROMPT_VERSION, build_messages, repair_messages
 from app.errors import ApiError
 from app.planner.assemble import build_draft
@@ -47,7 +47,9 @@ class CatalogueSource(Protocol):
 
 
 class JsonGenerator(Protocol):
-    def generate_json(self, messages: list[dict[str, str]], schema: type[T]) -> tuple[T, str]: ...
+    def generate_json(
+        self, messages: list[dict[str, str]], schema: type[T], *, time_left: float | None = None
+    ) -> tuple[T, str]: ...
 
 
 class _TtlCache:
@@ -98,12 +100,21 @@ class PlannerService:
         self._catalogue = catalogue
         self._ai = ai
         self._ai_models = ai_models
+        self._clock = clock
         self._cache = _TtlCache(cache_max_entries, cache_ttl_seconds, clock)
 
     def draft(
         self, request: PlanDraftRequest, *, before_generation: Callable[[], None] = _no_check
     ) -> PlanDraft:
-        """`before_generation` runs only on a cache miss (the per-user AI limit lives there)."""
+        """`before_generation` runs only on a cache miss (the per-user AI limit lives there).
+
+        One deadline (DEADLINE_SECONDS from the start) covers the AI answer and its repair, so the
+        request ends before the 60 s that Cloud Run and the app allow."""
+        started = self._clock()
+
+        def time_left() -> float:
+            return DEADLINE_SECONDS - (self._clock() - started)
+
         loaded = self._catalogue.get_city(request.city)
         key = self._cache_key(loaded, request)
         cached = self._cache.get(key)
@@ -114,14 +125,14 @@ class PlannerService:
         city, days, pace = loaded.city, request.days, request.pace
         messages = build_messages(city, days, pace, list(request.interests))
         try:
-            plan, provider = self._ai.generate_json(messages, AiPlan)
+            plan, provider = self._ai.generate_json(messages, AiPlan, time_left=time_left())
             errors = check_plan(plan, city, days, pace)
             if errors:
                 logger.info(
                     "plan from provider=%s broke %d rules; repairing", provider, len(errors)
                 )
                 plan, provider = self._ai.generate_json(
-                    repair_messages(messages, plan, errors), AiPlan
+                    repair_messages(messages, plan, errors), AiPlan, time_left=time_left()
                 )
                 errors = check_plan(plan, city, days, pace)
         except AiUnavailable as unavailable:

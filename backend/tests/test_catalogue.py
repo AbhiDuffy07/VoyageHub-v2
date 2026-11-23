@@ -93,6 +93,41 @@ def test_serves_the_stale_copy_when_the_network_fails_for_up_to_an_hour():
         client.get_city("jaipur")
 
 
+def test_after_a_failure_the_network_is_left_alone_for_30_seconds():
+    fake = FakeCatalogue(standard_files())
+    clock = Clock()
+    client = make_client(fake, clock)
+    client.get_city("jaipur")
+    fake.fail = True
+    clock.now += 61
+    client.get_city("jaipur")  # tries, fails, serves the stale copy
+    tried = len(fake.requests)
+    clock.now += 10
+    client.get_city("jaipur")
+    assert len(fake.requests) == tried  # no new 6 s wait on a known outage
+    clock.now += 31
+    fake.fail = False
+    client.get_city("jaipur")
+    assert len(fake.requests) > tried
+
+
+def test_with_no_copy_a_recent_failure_fails_fast():
+    fake = FakeCatalogue(standard_files())
+    fake.fail = True
+    client = make_client(fake)
+    with pytest.raises(CatalogueUnavailable):
+        client.get_city("jaipur")
+    with pytest.raises(CatalogueUnavailable):
+        client.get_city("jaipur")
+    assert fake.requests == ["v1/index.json"]
+
+
+def test_an_index_with_neither_cities_nor_shards_is_unavailable_not_404():
+    fake = FakeCatalogue({"v1/index.json": {"schema_version": 1}})
+    with pytest.raises(CatalogueUnavailable):
+        make_client(fake).get_city("jaipur")
+
+
 def test_no_copy_and_no_network_is_unavailable():
     fake = FakeCatalogue(standard_files())
     fake.fail = True

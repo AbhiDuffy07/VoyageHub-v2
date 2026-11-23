@@ -32,6 +32,8 @@ INDEX_PATH = "v1/index.json"
 TIMEOUT_SECONDS = 6.0
 REVALIDATE_SECONDS = 60.0
 STALE_MAX_SECONDS = 3600.0
+# After a failed fetch, don't touch the network for that file for this long.
+FAILURE_BACKOFF_SECONDS = 30.0
 PLANNABLE_SLOTS = ("morning", "afternoon", "full_day")
 
 
@@ -203,6 +205,7 @@ class CatalogueClient:
         )
         self._clock = clock
         self._files: dict[str, _Cached] = {}
+        self._failed_at: dict[str, float] = {}
 
     def close(self) -> None:
         self._http.close()
@@ -226,9 +229,11 @@ class CatalogueClient:
         top, _ = self._fetch(INDEX_PATH, IndexFile)
         if top.cities is not None:
             entries = top.cities
+        elif not top.shards:
+            raise CatalogueUnavailable("index has neither cities nor shards")
         else:
             entries = []
-            for shard in top.shards or []:
+            for shard in top.shards:
                 part, _ = self._fetch(self._safe_path(shard.file), IndexFile)
                 entries.extend(part.cities or [])
         return {e.slug: e for e in entries}
@@ -244,15 +249,27 @@ class CatalogueClient:
         now = self._clock()
         if cached is not None and now - cached.checked_at < REVALIDATE_SECONDS:
             return cached.value, cached.version
+        if now - self._failed_at.get(path, -FAILURE_BACKOFF_SECONDS) < FAILURE_BACKOFF_SECONDS:
+            # A known outage: answer at once instead of waiting on the timeout again.
+            return self._stale_or_raise(path, cached, now, "failed moments ago", log=False)
         try:
             fresh = self._download(path, model, cached, now)
         except CatalogueUnavailable as exc:
-            if cached is not None and now - cached.checked_at <= STALE_MAX_SECONDS:
-                logger.warning("catalogue %s: serving the stale copy (%s)", path, exc)
-                return cached.value, cached.version
-            raise
+            self._failed_at[path] = now
+            return self._stale_or_raise(path, cached, now, str(exc), log=True)
+        self._failed_at.pop(path, None)
         self._files[path] = fresh
         return fresh.value, fresh.version
+
+    @staticmethod
+    def _stale_or_raise(
+        path: str, cached: _Cached | None, now: float, why: str, *, log: bool
+    ) -> tuple[Any, str]:
+        if cached is not None and now - cached.checked_at <= STALE_MAX_SECONDS:
+            if log:
+                logger.warning("catalogue %s: serving the stale copy (%s)", path, why)
+            return cached.value, cached.version
+        raise CatalogueUnavailable(f"{path}: {why}")
 
     def _download(self, path: str, model: type[M], cached: _Cached | None, now: float) -> _Cached:
         headers = {"If-None-Match": cached.etag} if cached is not None and cached.etag else {}

@@ -64,7 +64,8 @@ def _day(number: int, ai_day: AiDay, blocks: list[Block], places: dict[str, Plac
     elif ai_title:
         title, from_ai = ai_title, True
     else:
-        title, from_ai = blocks[0].title or FREE_DAY_TITLE, False
+        catalogue_title = next((b.title for b in blocks if b.title), None)
+        title, from_ai = catalogue_title or f"Day {number}", False
     return DayOut(
         day=number,
         title=title,

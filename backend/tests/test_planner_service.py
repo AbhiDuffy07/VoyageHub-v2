@@ -19,14 +19,20 @@ INVENTED = {"days": [{"title": "Old city", "blocks": [{"id": "jaipur-secret-fort
 class FakeAi:
     """Queued answers: a dict (valid AiPlan JSON) or an exception; records every prompt."""
 
-    def __init__(self, *answers, configured=True, provider="groq"):
+    def __init__(self, *answers, configured=True, provider="groq", clock=None, cost=0.0):
         self.answers = list(answers)
         self.prompts: list[list[dict]] = []
+        self.time_left: list[float | None] = []
         self.configured = configured
         self.provider = provider
+        self.clock = clock  # if set, each call takes `cost` seconds on it
+        self.cost = cost
 
-    def generate_json(self, messages, schema):
+    def generate_json(self, messages, schema, *, time_left=None):
         self.prompts.append(messages)
+        self.time_left.append(time_left)
+        if self.clock is not None:
+            self.clock.now += self.cost
         if not self.configured:
             raise AiUnavailable("no_providers")
         answer = self.answers.pop(0)
@@ -187,6 +193,52 @@ def test_a_catalogue_update_changes_the_cache_key():
     clock.now += 61
     assert planner.draft(request()).city.title == "Jaipur (updated)"
     assert len(ai.prompts) == 2
+
+
+class StepClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_one_deadline_covers_the_first_call_and_the_repair():
+    clock = StepClock()
+    ai = FakeAi(INVENTED, GOOD, clock=clock, cost=40.0)
+    planner, _ = make(ai, clock=clock)
+    planner.draft(request())
+    assert ai.time_left[0] == pytest.approx(55.0)
+    assert ai.time_left[1] == pytest.approx(15.0)  # the repair gets only what is left
+
+
+def test_a_real_client_never_starts_a_call_after_55_seconds():
+    # Groq always times out (25 s each), Gemini takes 20 s to send an invented id.
+    import json as _json
+
+    from app.ai.client import AiClient, ProviderConfig
+
+    clock = StepClock()
+    started_at: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        started_at.append(clock.now)
+        limit = request.extensions["timeout"]["read"]
+        needed = 1000 if request.url.host == "api.groq.com" else 20
+        if needed > limit:  # what httpx does: give up at the timeout
+            clock.now += limit
+            raise httpx.ReadTimeout("slow", request=request)
+        clock.now += needed
+        content = _json.dumps(INVENTED)
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    providers = [ProviderConfig("groq", "m", "k1"), ProviderConfig("gemini", "m", "k2")]
+    ai = AiClient(providers, transport=httpx.MockTransport(handler), clock=clock)
+    planner, _ = make(ai, clock=clock)
+    draft = planner.draft(request())
+    assert all(t < 55 for t in started_at)
+    assert clock.now <= 55
+    assert draft.generated_by.provider == "rules"  # no time for a repair: the rules path answers
 
 
 def test_cached_drafts_expire():

@@ -147,6 +147,63 @@ def test_the_overall_deadline_shortens_and_then_stops_calls():
     assert [c[0] for c in script.calls] == ["groq", "gemini"]  # 5 s left: openrouter not tried
 
 
+def test_the_callers_time_left_caps_the_budget():
+    clock = Clock()
+    script = Script(
+        {"groq": [httpx.ReadTimeout("slow")], "gemini": [ok({"days": ["x"]})]},
+        clock=clock,
+        cost=25.0,
+    )
+    with pytest.raises(AiUnavailable) as caught:
+        client(script, clock=clock).generate_json(MESSAGES, Answer, time_left=30.0)
+    assert caught.value.reason == "all_failed"
+    assert [c[0] for c in script.calls] == ["groq"]  # 5 s left after it: gemini not started
+
+
+def test_too_little_time_left_means_no_call_at_all():
+    script = Script({"groq": [ok({"days": ["x"]})]})
+    with pytest.raises(AiUnavailable):
+        client(script).generate_json(MESSAGES, Answer, time_left=5.0)
+    assert script.calls == []
+
+
+@pytest.mark.parametrize(
+    "failure", [httpx.ReadTimeout("slow"), httpx.ConnectError("down"), httpx.Response(502)]
+)
+def test_an_outage_puts_the_provider_on_a_short_hold(failure):
+    clock = Clock()
+    script = Script(
+        {
+            "groq": [failure, ok({"days": ["g"]})],
+            "gemini": [ok({"days": ["1"]}), ok({"days": ["2"]})],
+        }
+    )
+    ai = client(script, names=("groq", "gemini"), clock=clock)
+    ai.generate_json(MESSAGES, Answer)
+    clock.now += 10
+    assert ai.generate_json(MESSAGES, Answer)[1] == "gemini"  # groq skipped, no 25 s wait
+    clock.now += 25
+    assert ai.generate_json(MESSAGES, Answer)[1] == "groq"
+
+
+def test_a_bad_answer_does_not_put_the_provider_on_hold():
+    script = Script(
+        {"groq": [ok("not json"), ok({"days": ["g"]})], "gemini": [ok({"days": ["1"]})]}
+    )
+    ai = client(script, names=("groq", "gemini"))
+    ai.generate_json(MESSAGES, Answer)
+    assert ai.generate_json(MESSAGES, Answer)[1] == "groq"
+
+
+def test_an_odd_usage_field_is_not_an_error():
+    response = httpx.Response(
+        200,
+        json={"choices": [{"message": {"content": '{"days": []}'}}], "usage": "lots"},
+    )
+    script = Script({"groq": [response]})
+    assert client(script).generate_json(MESSAGES, Answer)[1] == "groq"
+
+
 def test_logs_never_hold_keys_prompts_or_replies(caplog):
     caplog.set_level(logging.DEBUG)
     script = Script(

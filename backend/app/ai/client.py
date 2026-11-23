@@ -36,6 +36,9 @@ DEADLINE_SECONDS = 55.0
 # Not worth starting a call with less time than this left.
 MIN_CALL_SECONDS = 10.0
 DEFAULT_HOLD_SECONDS = 60.0
+# After a timeout, connection error or 5xx: skip that provider briefly instead of waiting on it
+# again on every request. A bad answer (not JSON, wrong shape) does not put it on hold.
+OUTAGE_HOLD_SECONDS = 30.0
 MAX_HOLD_SECONDS = 600.0
 TEMPERATURE = 0.2
 
@@ -106,17 +109,27 @@ class AiClient:
     def close(self) -> None:
         self._http.close()
 
-    def generate_json(self, messages: list[dict[str, str]], schema: type[T]) -> tuple[T, str]:
-        """The first valid answer and the provider name, or AiUnavailable."""
+    def generate_json(
+        self,
+        messages: list[dict[str, str]],
+        schema: type[T],
+        *,
+        time_left: float | None = None,
+    ) -> tuple[T, str]:
+        """The first valid answer and the provider name, or AiUnavailable.
+
+        `time_left`: what remains of the caller's own deadline (one request may call this twice,
+        for the answer and its repair; both must fit in one budget)."""
         if not self._providers:
             raise AiUnavailable("no_providers")
+        budget = self._deadline if time_left is None else min(self._deadline, time_left)
         started = self._clock()
         for provider in self._providers:
             now = self._clock()
             if now < self._hold_until.get(provider.name, 0.0):
                 logger.info("ai provider=%s skipped: on hold", provider.name)
                 continue
-            left = self._deadline - (now - started)
+            left = budget - (now - started)
             if left < MIN_CALL_SECONDS:
                 logger.warning("ai deadline reached before provider=%s", provider.name)
                 break
@@ -156,12 +169,16 @@ class AiClient:
                 timeout=timeout,
             )
         except httpx.TimeoutException:
-            raise _Failed("timeout") from None
+            raise _Failed("timeout", hold_seconds=OUTAGE_HOLD_SECONDS) from None
         except httpx.HTTPError as exc:
-            raise _Failed(f"connection ({type(exc).__name__})") from None
+            raise _Failed(
+                f"connection ({type(exc).__name__})", hold_seconds=OUTAGE_HOLD_SECONDS
+            ) from None
 
         if response.status_code == 429:
             raise _Failed("status 429", hold_seconds=_retry_after(response))
+        if response.status_code >= 500:
+            raise _Failed(f"status {response.status_code}", hold_seconds=OUTAGE_HOLD_SECONDS)
         if response.status_code != 200:
             raise _Failed(f"status {response.status_code}")
         try:
@@ -170,7 +187,8 @@ class AiClient:
             answer = schema.model_validate(json.loads(content))
         except (ValueError, KeyError, IndexError, TypeError):  # ValidationError is a ValueError
             raise _Failed("reply was not the expected JSON") from None
-        usage = body.get("usage") or {}
+        usage = body.get("usage")
+        usage = usage if isinstance(usage, dict) else {}
         logger.info(
             "ai provider=%s ok latency_ms=%d prompt_tokens=%s completion_tokens=%s",
             provider.name,

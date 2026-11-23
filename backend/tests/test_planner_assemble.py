@@ -143,6 +143,26 @@ def test_rules_days_use_catalogue_titles_and_free_days_say_so():
     assert draft.days[1].cost is None and draft.days[1].blocks == []
 
 
+def test_a_day_whose_first_block_has_no_title_is_not_called_a_free_day():
+    blocks = [block("x-morning-01", "morning", 100), block("x-afternoon-01", "afternoon", 100)]
+    blocks[0]["title"] = None
+    draft = build_draft(
+        loaded(city(blocks=blocks)),
+        ai({"blocks": [{"id": "x-morning-01"}, {"id": "x-afternoon-01"}]}, {"blocks": []}),
+        provider="rules",
+        prompt_version=None,
+    )
+    assert draft.days[0].title == "Afternoon around x-afternoon-01"
+    blocks[1]["title"] = None
+    draft = build_draft(
+        loaded(city(blocks=blocks)),
+        ai({"blocks": [{"id": "x-morning-01"}, {"id": "x-afternoon-01"}]}),
+        provider="rules",
+        prompt_version=None,
+    )
+    assert draft.days[0].title == "Day 1" and not draft.days[0].free_day
+
+
 def test_an_unknown_id_is_never_tolerated():
     with pytest.raises(KeyError):
         build_draft(
