@@ -1,18 +1,16 @@
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
 import { Button } from '../../components/Button';
 import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
+import { TextField } from '../../components/TextField';
 import { useAppSelector } from '../../store';
-import { useTheme } from '../../theme/useTheme';
 import { sendEmailCode, verifyEmailCode } from './authApi';
 
 /** S02 + S03 in one screen: email, then the 6-digit code. Plain on purpose; the real design comes with the Login screen. */
 export function LoginScreen() {
   const navigation = useNavigation();
   const status = useAppSelector(state => state.auth.status);
-  const { colors, spacing, rounded, typography } = useTheme();
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -38,56 +36,36 @@ export function LoginScreen() {
     }
   }
 
-  const inputStyle = [
-    typography.bodyLarge,
-    styles.input,
-    {
-      color: colors.onSurface,
-      backgroundColor: colors.surfaceContainerHigh,
-      borderRadius: rounded.pill,
-      paddingHorizontal: spacing[4],
-    },
-  ];
-
   return (
     <Screen edges={['left', 'right', 'bottom']} testID="screen-login">
       <Text variant="titleMedium" accessibilityRole="header">
         {step === 'email' ? 'Sign in to save trips and generate plans' : 'Enter your code'}
       </Text>
       {step === 'email' ? (
-        <TextInput
-          accessibilityLabel="Email address"
+        <TextField
+          label="Email address"
           autoCapitalize="none"
           autoComplete="email"
           autoCorrect={false}
           keyboardType="email-address"
           onChangeText={setEmail}
-          placeholder="Email address"
-          placeholderTextColor={colors.onSurfaceVariant}
-          style={inputStyle}
           value={email}
+          error={error}
         />
       ) : (
         <>
           <Text color="onSurfaceVariant">We sent a code to {email.trim().toLowerCase()}</Text>
-          <TextInput
-            accessibilityLabel="6-digit code"
+          <TextField
+            label="6-digit code"
             autoComplete="one-time-code"
             keyboardType="number-pad"
             maxLength={6}
             onChangeText={setCode}
-            placeholder="6-digit code"
-            placeholderTextColor={colors.onSurfaceVariant}
-            style={inputStyle}
             value={code}
+            error={error}
           />
         </>
       )}
-      {error ? (
-        <Text color="error" accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
       <Button label={step === 'email' ? 'Send code' : 'Verify'} onPress={submit} loading={busy} />
       {step === 'code' ? (
         <Button
@@ -103,7 +81,3 @@ export function LoginScreen() {
     </Screen>
   );
 }
-
-// Same touch-target height as Button (DESIGN.md: 48dp).
-const INPUT_HEIGHT = 48;
-const styles = StyleSheet.create({ input: { minHeight: INPUT_HEIGHT } });
