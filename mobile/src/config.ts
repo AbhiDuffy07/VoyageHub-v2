@@ -1,6 +1,6 @@
 // Build config lives in mobile/env.json (gitignored; copy env.example.json). Metro bundles the file,
-// so a changed value needs a new build. All four values are public by design (the Supabase key is the
-// publishable one); real secrets never come into the app (CLAUDE.md).
+// so a changed value needs a new build. All values are public by design (the Supabase key is the
+// publishable one, the Google value is a client ID, not a secret); real secrets never come into the app (CLAUDE.md).
 const REQUIRED_KEYS = ['API_BASE_URL', 'CATALOGUE_BASE_URL', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'] as const;
 
 export interface AppConfig {
@@ -8,6 +8,8 @@ export interface AppConfig {
   catalogueBaseUrl: string;
   supabaseUrl: string;
   supabasePublishableKey: string;
+  /** Google OAuth "Web application" client ID. Optional: null turns Google sign-in off. */
+  googleWebClientId: string | null;
 }
 
 /** Validates the raw env.json content and names every missing value at once. */
@@ -21,11 +23,13 @@ export function readConfig(raw: unknown): AppConfig {
     throw new Error(`mobile/env.json is missing: ${missing.join(', ')}. See env.example.json.`);
   }
   const text = (key: (typeof REQUIRED_KEYS)[number]) => (values[key] as string).trim();
+  const googleWebClientId = typeof values.GOOGLE_WEB_CLIENT_ID === 'string' ? values.GOOGLE_WEB_CLIENT_ID.trim() : '';
   return {
     apiBaseUrl: text('API_BASE_URL'),
     catalogueBaseUrl: text('CATALOGUE_BASE_URL'),
     supabaseUrl: text('SUPABASE_URL'),
     supabasePublishableKey: text('SUPABASE_PUBLISHABLE_KEY'),
+    googleWebClientId: googleWebClientId || null,
   };
 }
 

@@ -1,3 +1,4 @@
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { sendEmailCode, signOut, verifyEmailCode } from '../src/features/auth/authApi';
 import { supabase } from '../src/services/supabase';
 
@@ -8,6 +9,7 @@ jest.mock('../src/services/supabase', () => ({
 const auth = supabase.auth as unknown as Record<'signInWithOtp' | 'verifyOtp' | 'signOut', jest.Mock>;
 
 beforeEach(() => jest.resetAllMocks());
+afterEach(() => jest.restoreAllMocks());
 
 describe('sendEmailCode', () => {
   test('rejects a malformed email without calling Supabase', async () => {
@@ -95,9 +97,27 @@ describe('signOut', () => {
     expect(await signOut()).toEqual({ ok: false, message: 'Something went wrong. Please try again.' });
   });
 
-  test('signs out', async () => {
+  test('signs out, and forgets the cached Google account', async () => {
     auth.signOut.mockResolvedValue({ error: null });
+    const googleSignOut = jest.spyOn(GoogleSignin, 'signOut').mockResolvedValue(null);
 
     expect(await signOut()).toEqual({ ok: true });
+    expect(googleSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('still reports success when only the Google cache could not be cleared', async () => {
+    auth.signOut.mockResolvedValue({ error: null });
+    jest.spyOn(GoogleSignin, 'signOut').mockRejectedValue(new Error('native'));
+
+    expect(await signOut()).toEqual({ ok: true });
+  });
+
+  test('keeps the Google account when the VoyageHub sign-out failed', async () => {
+    auth.signOut.mockResolvedValue({ error: { code: 'x', message: 'raw' } });
+    const googleSignOut = jest.spyOn(GoogleSignin, 'signOut');
+
+    await signOut();
+
+    expect(googleSignOut).not.toHaveBeenCalled();
   });
 });
