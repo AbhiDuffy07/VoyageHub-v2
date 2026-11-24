@@ -63,6 +63,7 @@ Windows 11, PowerShell, VS Code. Android emulator: `Medium_Phone_API_36.1`. Pyth
 Commands to run, build and test (mobile verified 2026-11-08; backend added once scaffolded):
 
 **Mobile** (run in `mobile/`; React Native 0.88.1, JDK 17):
+- First time on a fresh clone: `npm ci`, then copy `env.example.json` to `env.json` (gitignored) and fill in the values. Without `env.json`, Metro fails with "Unable to resolve ../env.json".
 - `npm start` — Metro bundler. `npm run android` — build, install and open on the running emulator.
 - `npm run lint` · `npm run typecheck` · `npm test` — run all three before saying "done".
 - `npm run tokens` — regenerate `src/theme/tokens.generated.ts` and Android `colors.xml` after editing the `docs/DESIGN.md` front matter; `npm run tokens -- --check` fails if they are out of date. Never edit the generated files by hand.

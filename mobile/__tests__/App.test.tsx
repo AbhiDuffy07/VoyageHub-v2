@@ -9,6 +9,18 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: () => mockColorScheme,
 }));
 
+// Supabase reports "no stored session" as soon as the app subscribes, like the real client does at start.
+jest.mock('../src/services/supabase', () => ({
+  supabase: {
+    auth: {
+      onAuthStateChange: jest.fn((callback: (event: string, session: null) => void) => {
+        callback('INITIAL_SESSION', null);
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      }),
+    },
+  },
+}));
+
 // The Jest preset runs as iOS, where React Navigation names tabs "Home, tab, 1 of 5".
 const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
@@ -44,6 +56,15 @@ describe('App shell', () => {
     await user.press(tab('Plan a trip'));
 
     expect(await screen.findByText(/destination, dates, travellers, budget/)).toBeOnTheScreen();
+  });
+
+  test('starts the sign-in listener, so Profile offers "Sign in" once Supabase reports no session', async () => {
+    const user = userEvent.setup();
+    await render(<App />);
+
+    await user.press(tab('Profile'));
+
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeOnTheScreen();
   });
 
   test('uses the light surface colour in light mode', async () => {

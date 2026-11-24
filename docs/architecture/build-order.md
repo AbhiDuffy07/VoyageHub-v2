@@ -84,17 +84,17 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | E3 | Native Google sign-in (`signInWithIdToken`) | 3 | 📦 Google sign-in · Google Cloud OAuth client (🔑) |
 | E4–E7 | Shared components: Button, IconButton, Card, Header, Section, Chip, TextField, SearchField, BottomSheet, Skeleton, EmptyState, ErrorState, OfflineBanner, Toast, Tag, **MoneyText**, DestinationCard, TripCard, Ticket, TimelineItem, DaySelector, ProgressBar, BreakdownBar, BarChart, CurrencyPicker | 12 | 📦 bottom sheet + gestures |
 
-**E1 also fixes the 8 open Dependabot alerts in `mobile/`** (read from GitHub on 2026-11-10). Changing any version needs the owner's approval first (CLAUDE.md), and each fix is its own small commit:
+**E1 also handles the open Dependabot alerts in `mobile/`** (8 read on 2026-11-10; alert 9 appeared by 2026-11-14, so 9 in all). Owner decision 2026-11-14: **no `Gemfile` changes**, because this PC has no Ruby and a version change could not be tested. Only the `minimatch` alert is fixed in code; the owner dismisses the rest on GitHub as tooling that is not shipped in the app.
 
-| Alerts | Package | Where | Fix |
+| Alerts | Package | Where | Outcome and reason |
 |---|---|---|---|
-| 4 (high), 5, 6 (low) | `concurrent-ruby` | `mobile/Gemfile`, used only by iOS CocoaPods | Patched in **1.3.7**. **Careful:** the React Native template pins it `< 1.3.4` on purpose (the Gemfile does not record why). Do not just delete the pin: find the reason first, raise it together with `activesupport`, then prove `pod install` still works. |
-| 1, 2, 3 (medium) | `activesupport` | `mobile/Gemfile`, iOS CocoaPods only | Patched in **7.2.3.1**. The Gemfile excludes only `7.1.0`, so a lower bound of `>= 7.2.3.1` is the change. |
-| 8 (medium) | `minimatch` | `mobile/package-lock.json`, dev only | Patched in 11.0.1. It comes in through other packages, so update the parent that pulls it in (or an npm `overrides` entry if no parent allows it), then run lint, type-check and tests. |
-| 7 (low) | `deepmerge` | `mobile/package-lock.json`, dev only | **No patched version exists** (affects 4.2.0 to 4.3.1). It cannot be fixed by upgrading. Check whether a parent can drop it; otherwise dismiss the alert as dev-only with that reason written down. |
+| 8 (medium) | `minimatch` | `mobile/package-lock.json`, dev only | **Fixed** (branch `chore/mobile-dependabot`): an npm `overrides` entry puts `minimatch` 11.0.1 under `@typescript-eslint/typescript-estree`, the only parent that pulled in the vulnerable 10.x (its latest release still asks for `^10`). The other copies are 3.1.5, outside the affected range (7.0.0 to below 11.0.1). Lint, type-check and tests pass. 11.0.1 adds one small package, `@isaacs/nonrecursive-glob-match`. |
+| 4 (high), 5, 6 (low) | `concurrent-ruby` | `mobile/Gemfile`, iOS CocoaPods only | **Dismissed, not changed.** Build tooling on a developer machine only; the gem is never shipped in the app. The template pins it `< 1.3.4` and the reason is not recorded, so raising it needs `pod install` on a Mac. Patched in 1.3.7. Revisit when iOS work starts. |
+| 1, 2, 3 (medium) | `activesupport` | `mobile/Gemfile`, iOS CocoaPods only | **Dismissed, not changed.** Same reason. Patched in 7.2.3.1 (a lower bound of `>= 7.2.3.1` is the future change). |
+| 9 (high) | `activesupport` | `mobile/Gemfile`, iOS CocoaPods only | **Dismissed, not changed.** Same reason. The only fix for the 8.x line is 8.0.5.2, but `cocoapods-core` 1.17.0 requires `activesupport < 8` (rubygems.org, checked 2026-11-14), so it cannot be applied while we use CocoaPods. |
+| 7 (low) | `deepmerge` | `mobile/package-lock.json`, dev only | **Dismissed.** No patched version exists (affects 4.2.0 to 4.3.1). It is pulled in by the React Native CLI and Jest config, not by the app. |
 
-- **How to verify:** the Ruby changes can only be proven on a Mac (`bundle install`, `pod install`). iOS is a later stage, so unless a Mac is available by then, the checks that can run on Windows are: `bundle lock` resolves, and Dependabot shows the alerts closed. Say clearly in the PR if `pod install` was not run.
-- **If the Ruby pin cannot be raised safely,** keep it and dismiss the three `concurrent-ruby` alerts as "iOS build tooling only" (the gems are used only by CocoaPods on developer machines, not shipped in the app). Read each advisory first to confirm that, and record the reason here.
+- **Verification not possible here:** the Ruby gems can only be proven on a Mac (`bundle install`, `pod install`); nothing in them was changed.
 
 ## Phase F · Mobile screens (26 sessions, ~89 h)
 
