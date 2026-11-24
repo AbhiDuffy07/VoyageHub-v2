@@ -82,12 +82,27 @@ def test_an_invented_id_gets_one_repair_with_the_errors():
     assert repair[-2]["role"] == "assistant"
 
 
-def test_invented_twice_is_plan_invalid_and_nothing_is_built(caplog):
+def test_invented_twice_falls_back_to_rules_and_logs_no_ai_text(caplog):
+    caplog.set_level(logging.DEBUG)
     ai = FakeAi(INVENTED, INVENTED)
-    with pytest.raises(PlanInvalid):
-        make(ai)[0].draft(request())
+    planner, _ = make(ai)
+    draft = planner.draft(request())
     assert len(ai.prompts) == 2
+    assert draft.generated_by.provider == "rules"
+    assert draft.generated_by.fallback_reason == "ai_invalid"
     assert "jaipur-secret-fort" not in caplog.text
+    assert "ai_invalid" in caplog.text
+    # not cached: the next request asks the AI again
+    ai.answers.append(GOOD)
+    assert planner.draft(request()).generated_by.provider == "groq"
+
+
+def test_rules_failing_after_an_invalid_ai_answer_is_plan_invalid(monkeypatch):
+    import app.planner.service as service
+
+    monkeypatch.setattr(service, "rules_plan", lambda *a: AiPlan.model_validate(INVENTED))
+    with pytest.raises(PlanInvalid):
+        make(FakeAi(INVENTED, INVENTED))[0].draft(request())
 
 
 def test_the_provider_that_answered_is_reported():

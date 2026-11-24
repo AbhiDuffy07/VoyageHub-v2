@@ -138,7 +138,7 @@ class GeneratedBy(_Out):
     provider: Provider
     prompt_version: str | None
     # Why the rules path answered, when it did.
-    fallback_reason: Literal["no_providers", "all_failed"] | None = None
+    fallback_reason: Literal["no_providers", "all_failed", "ai_invalid"] | None = None
 
 
 class PlanDraft(_Out):

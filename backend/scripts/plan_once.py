@@ -24,7 +24,11 @@ from app.planner.service import CatalogueSource, JsonGenerator, PlannerService
 from app.settings import Settings
 
 _ZERO_DECIMAL_CURRENCIES = {"JPY", "KRW", "VND", "CLP", "ISK", "UGX"}
-_REASONS = {"no_providers": "no AI key set", "all_failed": "every AI provider failed"}
+_REASONS = {
+    "no_providers": "no AI key set",
+    "all_failed": "every AI provider failed",
+    "ai_invalid": "the AI's plan failed the checks",
+}
 
 
 def _parse(argv: list[str] | None) -> argparse.Namespace:

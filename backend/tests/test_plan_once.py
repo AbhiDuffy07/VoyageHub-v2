@@ -40,6 +40,14 @@ def test_when_every_provider_fails_it_says_so():
     assert "Answered by: rules (every AI provider failed)" in text
 
 
+def test_an_invalid_ai_answer_says_so():
+    from tests.test_planner_service import INVENTED
+
+    code, text = run(["jaipur", "--days", "1"], FakeAi(INVENTED, INVENTED))
+    assert code == 0
+    assert "Answered by: rules (the AI's plan failed the checks)" in text
+
+
 def test_an_unknown_city_is_a_non_zero_exit():
     code, text = run(["atlantis"], FakeAi(GOOD))
     assert code == 1

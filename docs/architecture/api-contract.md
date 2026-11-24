@@ -119,10 +119,10 @@ Request (unknown fields are refused):
   "error": null }
 ```
 
-- `generated_by.provider`: `groq` | `gemini` | `openrouter` | `rules`. With `rules`, `fallback_reason` is `no_providers` (no AI key set) or `all_failed`, `prompt_version` is null, and there is no AI text (`title_from_ai` and `note_from_ai` are false; the day title is the first block's catalogue title).
+- `generated_by.provider`: `groq` | `gemini` | `openrouter` | `rules`. With `rules`, `fallback_reason` is `no_providers` (no AI key set), `all_failed` (every provider failed or ran out of time) or `ai_invalid` (the AI's plan still broke the rules after one repair). `prompt_version` is then null and there is no AI text (`title_from_ai` and `note_from_ai` are false; the day title is the first block title the catalogue has).
 - Everything except `day.title` and `block.note` comes from the catalogue. A day's `cost` side is the sum of its blocks only when every block total is known and in one currency, otherwise `null` (unknown is never 0; no conversion). A day with no blocks has `free_day: true` and the title "Free day: no more checked plans for this city".
 - Limits: 60 requests a minute per user (`rate_limited`), 10 new AI generations an hour per user (`plan_limit_reached`; cached answers don't count). Both are in memory per instance until C5.
-- Errors: `401 unauthorized`, `422 validation_error`, `404 not_found` (slug not in the catalogue), `422 destination_not_available` (browse-only or not ready), `429 rate_limited` / `plan_limit_reached` (with `Retry-After`), `502 plan_invalid` (the AI's answer still broke the rules after one repair), `503 catalogue_unavailable`, `503 ai_unavailable` (only if even the rules path cannot make a valid plan).
+- Errors: `401 unauthorized`, `422 validation_error`, `404 not_found` (slug not in the catalogue), `422 destination_not_available` (browse-only or not ready), `429 rate_limited` / `plan_limit_reached` (with `Retry-After`), `502 plan_invalid` (the AI's answer still broke the rules after one repair **and** the rules plan failed too), `503 catalogue_unavailable`, `503 ai_unavailable` (no AI answered **and** the rules plan failed). Neither has happened in the sweep of all 70 plannable cities.
 - App timeout: 60 s (the backend stops calling AI after 55 s).
 
 ### `POST /v1/trips/{trip_id}/regenerate` 🔒 (S19 menu)
@@ -210,7 +210,7 @@ Body `{"confirm": "DELETE"}`. `200 {"data": {"deleted": true}}`, then the app si
 | 429 | `rate_limited` | over 60 requests a minute (`Retry-After` header) | wait and retry once |
 | 502 | `upstream_unavailable` | an outside source failed and there's no fallback | that part says "Not available" |
 | 502 | `account_delete_failed` | Auth Admin call failed | "Nothing was deleted. Try again." |
-| 502 | `plan_invalid` | `/plans/draft`: the AI's plan still broke the rules after one repair | "We could not build a reliable plan. Try again." |
+| 502 | `plan_invalid` | `/plans/draft`: the AI's plan still broke the rules after one repair and the rules fallback failed too | "We could not build a reliable plan. Try again." |
 | 503 | `ai_unavailable` | every AI provider failed or the budget is used (for `/plans/draft`: only when even the rules path fails) | per screen (S25: "Add your own") |
 | 503 | `catalogue_unavailable` | the published catalogue could not be read and no copy under an hour old is held | retry later |
 | 500 | `internal_error` | anything else (logged with the request id) | ErrorState + Retry |

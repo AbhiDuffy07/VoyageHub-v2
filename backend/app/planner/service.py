@@ -1,8 +1,10 @@
 """PlannerService.draft: catalogue -> cache -> AI -> check_plan (-> one repair) -> build_draft.
 
-When no AI provider is configured or every provider fails, the rules path builds the plan
-instead (same check_plan, same build_draft). An AI answer that is still wrong after one repair
-is refused (plan_invalid): it is never patched up or replaced silently.
+When no AI provider is configured, every provider fails, or the AI's answer is still wrong after
+one repair (reason "ai_invalid"), the rules path builds the plan instead (same check_plan, same
+build_draft). A wrong AI answer is never patched up; the response says which path answered.
+If the rules plan itself fails the check: plan_invalid after an invalid AI answer, otherwise
+ai_unavailable.
 
 Only validated AI drafts are cached (in memory, per instance). Rules drafts are not, so AI
 answers come back as soon as a provider recovers.
@@ -139,7 +141,10 @@ class PlannerService:
             return self._rules_draft(loaded, request, unavailable.reason)
         if errors:
             # Counts only: the errors quote AI-written text.
-            raise PlanInvalid(f"still {len(errors)} broken rules after one repair")
+            logger.info(
+                "plan from provider=%s still broke %d rules after one repair", provider, len(errors)
+            )
+            return self._rules_draft(loaded, request, "ai_invalid")
 
         draft = build_draft(loaded, plan, provider=provider, prompt_version=PROMPT_VERSION)
         self._cache.put(key, draft)
@@ -149,7 +154,10 @@ class PlannerService:
         plan = rules_plan(loaded.city, request.days, request.pace)
         errors = check_plan(plan, loaded.city, request.days, request.pace)
         if errors:
+            # Rules plans hold catalogue ids only, so these errors carry no AI text.
             logger.error("rules plan for %s failed its own check: %s", loaded.city.slug, errors)
+            if reason == "ai_invalid":
+                raise PlanInvalid("AI plan and rules plan both failed the check")
             raise AiUnavailable("rules_failed")
         logger.info("plan draft built by rules (reason: %s)", reason)
         return build_draft(

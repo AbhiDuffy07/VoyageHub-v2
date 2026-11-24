@@ -142,12 +142,23 @@ def test_the_ai_limit_counts_only_new_generations(key):
     assert "retry-after" in response.headers
 
 
-def test_plan_invalid_is_502_with_a_safe_message(key):
+def test_an_ai_plan_invalid_after_repair_is_answered_by_rules(key):
+    client, _ = build(key, ai=FakeAi(INVENTED, INVENTED))
+    response = post(client, key)
+    assert response.status_code == 200
+    assert response.json()["data"]["generated_by"]["fallback_reason"] == "ai_invalid"
+    assert "jaipur-secret-fort" not in response.text
+
+
+def test_plan_invalid_is_502_with_a_safe_message(key, monkeypatch):
+    import app.planner.service as service
+    from app.planner.schemas import AiPlan
+
+    monkeypatch.setattr(service, "rules_plan", lambda *a: AiPlan.model_validate(INVENTED))
     client, _ = build(key, ai=FakeAi(INVENTED, INVENTED))
     response = post(client, key)
     assert response.status_code == 502
-    error = response.json()["error"]
-    assert error["code"] == "plan_invalid"
+    assert response.json()["error"]["code"] == "plan_invalid"
     assert "jaipur-secret-fort" not in response.text
 
 
