@@ -169,7 +169,10 @@ class AiClient:
                 timeout=timeout,
             )
         except httpx.TimeoutException:
-            raise _Failed("timeout", hold_seconds=OUTAGE_HOLD_SECONDS) from None
+            # Only an outage if it had the full time; a timeout we shortened for the request's
+            # deadline says nothing about the provider's health.
+            hold = OUTAGE_HOLD_SECONDS if timeout >= self._timeout else None
+            raise _Failed("timeout", hold_seconds=hold) from None
         except httpx.HTTPError as exc:
             raise _Failed(
                 f"connection ({type(exc).__name__})", hold_seconds=OUTAGE_HOLD_SECONDS

@@ -186,6 +186,14 @@ def test_an_outage_puts_the_provider_on_a_short_hold(failure):
     assert ai.generate_json(MESSAGES, Answer)[1] == "groq"
 
 
+def test_a_timeout_cut_short_by_our_deadline_is_not_an_outage():
+    script = Script({"groq": [httpx.ReadTimeout("slow"), ok({"days": ["g"]})]})
+    ai = client(script, names=("groq",))
+    with pytest.raises(AiUnavailable):
+        ai.generate_json(MESSAGES, Answer, time_left=15.0)  # only 15 s, not the full 25
+    assert ai.generate_json(MESSAGES, Answer)[1] == "groq"  # not put on hold
+
+
 def test_a_bad_answer_does_not_put_the_provider_on_hold():
     script = Script(
         {"groq": [ok("not json"), ok({"days": ["g"]})], "gemini": [ok({"days": ["1"]})]}
