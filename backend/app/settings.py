@@ -1,8 +1,17 @@
+import re
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The AI providers app/ai/client.py knows how to call (each has a fixed URL there).
+AI_PROVIDER_NAMES = ("groq", "gemini", "openrouter")
+# Tried in this order; providers without a key are skipped. Free-tier model names change often,
+# so they are configuration (checked 2026-11-23): gemini-flash-latest is Google's moving alias,
+# openrouter/free is OpenRouter's router over whatever free models exist.
+DEFAULT_AI_MODELS = "groq:openai/gpt-oss-120b,gemini:gemini-flash-latest,openrouter:openrouter/free"
+_AI_MODEL_ITEM = re.compile(rf"^({'|'.join(AI_PROVIDER_NAMES)}):\S+$")
 
 
 class Settings(BaseSettings):
@@ -19,6 +28,42 @@ class Settings(BaseSettings):
     # Optional override. Normally left empty: the key list is at a fixed path under SUPABASE_URL.
     supabase_jwks_url: str | None = None
 
+    # Published catalogue (public files, not a secret).
+    catalogue_base_url: str = "https://voyagehub-catalogue.pages.dev"
+    # AI planner. Keys are optional: with none set, plans are built by the rules path.
+    ai_models: str = DEFAULT_AI_MODELS
+    groq_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
+    ai_timeout_seconds: float = Field(default=25.0, gt=0, le=55)
+    # Per instance, in memory (see app/limits.py).
+    rate_limit_per_min: int = Field(default=60, ge=1)
+    plan_ai_per_hour: int = Field(default=10, ge=1)
+
+    @field_validator("groq_api_key", "gemini_api_key", "openrouter_api_key", mode="before")
+    @classmethod
+    def _empty_key_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("ai_models")
+    @classmethod
+    def _known_providers(cls, value: str) -> str:
+        items = [item.strip() for item in value.split(",") if item.strip()]
+        if not all(_AI_MODEL_ITEM.match(item) for item in items):
+            raise ValueError(f"each item must be provider:model, provider in {AI_PROVIDER_NAMES}")
+        return ",".join(items)
+
+    @field_validator("catalogue_base_url", mode="before")
+    @classmethod
+    def _catalogue_https(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return "https://voyagehub-catalogue.pages.dev"
+        if isinstance(value, str) and not value.strip().startswith("https://"):
+            raise ValueError("must start with https://")
+        return value.strip().rstrip("/") if isinstance(value, str) else value
+
     @field_validator("supabase_url", "supabase_jwks_url")
     @classmethod
     def _must_be_https(cls, value: str | None) -> str | None:
@@ -29,6 +74,15 @@ class Settings(BaseSettings):
         if not value.startswith("https://"):
             raise ValueError("must start with https://")
         return value
+
+    def ai_keys(self) -> dict[str, str | None]:
+        """Provider name -> key, for app.ai.client.providers_from. Never log the result."""
+        keys = {
+            "groq": self.groq_api_key,
+            "gemini": self.gemini_api_key,
+            "openrouter": self.openrouter_api_key,
+        }
+        return {name: key.get_secret_value() if key else None for name, key in keys.items()}
 
     @property
     def auth_issuer(self) -> str:

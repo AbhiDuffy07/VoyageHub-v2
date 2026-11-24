@@ -81,6 +81,38 @@ def test_the_key_list_url_is_an_error_when_nothing_is_configured(monkeypatch):
         _ = Settings(_env_file=None).jwks_url
 
 
+AI_KEY_NAMES = ["GROQ_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY"]
+
+
+@pytest.mark.parametrize("name", AI_KEY_NAMES)
+def test_ai_keys_are_secrets_and_empty_means_unset(monkeypatch, name):
+    monkeypatch.setenv(name, "sk-hunter2")
+    settings = Settings(_env_file=None)
+    assert "hunter2" not in repr(settings)
+    assert "sk-hunter2" in settings.ai_keys().values()
+    monkeypatch.setenv(name, "  ")
+    assert getattr(Settings(_env_file=None), name.lower()) is None
+
+
+def test_ai_models_default_and_validation(monkeypatch):
+    monkeypatch.delenv("AI_MODELS", raising=False)
+    assert Settings(_env_file=None).ai_models.startswith("groq:")
+    monkeypatch.setenv("AI_MODELS", " groq:a , gemini:b ")
+    assert Settings(_env_file=None).ai_models == "groq:a,gemini:b"
+    for bad in ["openai:gpt", "groq", "groq:"]:
+        monkeypatch.setenv("AI_MODELS", bad)
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None)
+
+
+def test_catalogue_url_must_be_https_and_empty_means_default(monkeypatch):
+    monkeypatch.setenv("CATALOGUE_BASE_URL", "http://example.com")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+    monkeypatch.setenv("CATALOGUE_BASE_URL", "")
+    assert Settings(_env_file=None).catalogue_base_url == "https://voyagehub-catalogue.pages.dev"
+
+
 @pytest.mark.parametrize("name", ["SUPABASE_URL", "SUPABASE_JWKS_URL"])
 def test_an_empty_value_counts_as_not_set(monkeypatch, name):
     # What you get by copying .env.example as it is: `NAME=` with nothing after it.
