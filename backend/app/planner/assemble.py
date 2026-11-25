@@ -6,7 +6,7 @@ notes, and both are flagged. Call it only with a plan that passed check_plan: an
 raises KeyError instead of being skipped.
 """
 
-from app.adapters.catalogue import Block, Cost, Credit, LoadedCity, Photo, Place
+from app.adapters.catalogue import Block, Cost, CostPair, Credit, LoadedCity, Photo, Place
 from app.planner.schemas import (
     AiDay,
     AiPlan,
@@ -58,14 +58,7 @@ def build_draft(
 
 def _day(number: int, ai_day: AiDay, blocks: list[Block], places: dict[str, Place]) -> DayOut:
     notes = {c.id: c.note for c in ai_day.blocks}
-    ai_title = (ai_day.title or "").strip()
-    if not blocks:
-        title, from_ai = FREE_DAY_TITLE, False
-    elif ai_title:
-        title, from_ai = ai_title, True
-    else:
-        catalogue_title = next((b.title for b in blocks if b.title), None)
-        title, from_ai = catalogue_title or f"Day {number}", False
+    title, from_ai = day_title(number, ai_day.title, [b.title for b in blocks])
     return DayOut(
         day=number,
         title=title,
@@ -73,8 +66,21 @@ def _day(number: int, ai_day: AiDay, blocks: list[Block], places: dict[str, Plac
         free_day=not blocks,
         minutes=sum(b.minutes or 0 for b in blocks),
         blocks=[_block(b, notes.get(b.id), places) for b in blocks],
-        cost=_day_cost(blocks),
+        cost=day_cost([b.cost for b in blocks]),
     )
+
+
+def day_title(
+    number: int, ai_title: str | None, block_titles: list[str | None]
+) -> tuple[str, bool]:
+    """A day's title and whether the AI wrote it (also used when reading a saved trip)."""
+    ai_title = (ai_title or "").strip()
+    if not block_titles:
+        return FREE_DAY_TITLE, False
+    if ai_title:
+        return ai_title, True
+    catalogue_title = next((t for t in block_titles if t), None)
+    return catalogue_title or f"Day {number}", False
 
 
 def _block(block: Block, note: str | None, places: dict[str, Place]) -> BlockOut:
@@ -105,11 +111,12 @@ def _block(block: Block, note: str | None, places: dict[str, Place]) -> BlockOut
     )
 
 
-def _day_cost(blocks: list[Block]) -> DayCost | None:
-    if not blocks:
+def day_cost(costs: list[CostPair | None]) -> DayCost | None:
+    """A day's estimate from its blocks' cost pairs (also used when reading a saved trip)."""
+    if not costs:
         return None
-    foreigner = _sum_side([b.cost.foreigner if b.cost else None for b in blocks])
-    resident = _sum_side([b.cost.resident if b.cost else None for b in blocks])
+    foreigner = _sum_side([c.foreigner if c else None for c in costs])
+    resident = _sum_side([c.resident if c else None for c in costs])
     if foreigner is None and resident is None:
         return None
     return DayCost(foreigner=foreigner, resident=resident)
@@ -136,7 +143,11 @@ def _sum_side(costs: list[Cost | None]) -> DayCostSide | None:
 
 
 def _credits(hero: Photo | None, days: list[DayOut]) -> list[Credit]:
-    photos = [hero] + [s.photo for d in days for b in d.blocks for s in b.stops]
+    return credits_for([hero] + [s.photo for d in days for b in d.blocks for s in b.stops])
+
+
+def credits_for(photos: list[Photo | None]) -> list[Credit]:
+    """One credit per source file, in first-seen order."""
     seen: dict[str, Credit] = {}
     for p in photos:
         if p is not None and p.credit.source_url not in seen:

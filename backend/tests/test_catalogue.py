@@ -207,3 +207,25 @@ def test_null_costs_and_unknown_extra_fields_are_accepted():
     files = standard_files(blocks=[b])
     loaded = make_client(FakeCatalogue(files)).get_city("jaipur")
     assert loaded.city.blocks[0].cost.foreigner.total_low_minor is None
+
+
+@pytest.mark.parametrize("tier", ["plannable", "browse_only", "not_ready"])
+def test_find_city_answers_from_the_index_for_any_tier(tier):
+    fake = FakeCatalogue({"v1/index.json": flat_index(index_entry(tier=tier))})
+    entry = make_client(fake).find_city("jaipur")
+    assert (entry.slug, entry.tier) == ("jaipur", tier)
+    assert fake.requests == ["v1/index.json"]  # the city file is not needed
+
+
+def test_find_city_of_an_unknown_slug_is_not_found():
+    fake = FakeCatalogue(standard_files())
+    with pytest.raises(CatalogueNotFound):
+        make_client(fake).find_city("atlantis")
+
+
+@pytest.mark.parametrize("slug", ["../index", "Jaipur", "a" * 65, ""])
+def test_find_city_refuses_a_bad_slug_before_any_request(slug):
+    fake = FakeCatalogue(standard_files())
+    with pytest.raises(CatalogueNotFound):
+        make_client(fake).find_city(slug)
+    assert fake.requests == []

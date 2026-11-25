@@ -198,3 +198,14 @@ def current_user(
     except AuthUnavailable as exc:
         logger.warning("token check unavailable: %s", exc)
         raise HTTPException(503, "Sign-in checks are not available right now.") from None
+
+
+def access_token(
+    user: AuthenticatedUser = Depends(current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> str:
+    """The verified bearer token itself, for the one call that must pass it on to Supabase
+    (account deletion). Depends on current_user, so it is never handed out unverified."""
+    if credentials is None:  # unreachable: current_user already refused this request
+        raise HTTPException(401, "Sign in again.", headers={"WWW-Authenticate": "Bearer"})
+    return credentials.credentials
