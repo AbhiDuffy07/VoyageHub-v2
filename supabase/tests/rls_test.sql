@@ -136,8 +136,8 @@ savepoint blk;
 set local role authenticated;
 select test.assert_enforcing('authenticated');
 select test.claims('00000000-0000-0000-0000-00000000000a');
-insert into public.trips (id, destination_id, title, days, travellers, budget_minor, budget_currency)
-values ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001', 'Jaipur weekend', 3, 2, 1500000, 'INR');
+insert into public.trips (id, city_slug, title, days, travellers, budget_minor, budget_currency)
+values ('30000000-0000-0000-0000-00000000000a', 'jaipur', 'Jaipur weekend', 3, 2, 1500000, 'INR');
 select test.expect((select count(*) from public.trips) = 1, 'A sees the trip A created');
 select test.expect(private.is_trip_member('30000000-0000-0000-0000-00000000000a'),
                    'the moved membership helper still answers for a member (policies keep working)');
@@ -149,28 +149,50 @@ select test.expect((select role::text from public.trip_members where trip_id = '
                    'the owner row is created with the trip');
 -- Documents a known limit: RETURNING fails because the owner row doesn't exist yet when it is
 -- checked. The backend therefore makes trip ids itself and inserts without RETURNING.
-select test.expect_error($s$insert into public.trips (destination_id, title, days, travellers, budget_minor, budget_currency)
-                           values ('10000000-0000-0000-0000-000000000001', 'Returning', 1, 1, 100000, 'INR') returning id$s$,
+select test.expect((select city_slug from public.trips where id = '30000000-0000-0000-0000-00000000000a') = 'jaipur'
+               and (select destination_id from public.trips where id = '30000000-0000-0000-0000-00000000000a') is null,
+                   'a trip is keyed by its catalogue slug, with no destinations row (migration 10)');
+select test.expect_error($s$insert into public.trips (city_slug, title, days, travellers, budget_minor, budget_currency)
+                           values ('jaipur', 'Returning', 1, 1, 100000, 'INR') returning id$s$,
                          '42501', 'insert … returning on trips is refused (backend inserts without RETURNING)');
-select test.expect_error($s$insert into public.favourites (destination_id) values ('10000000-0000-0000-0000-000000000002')$s$,
-                         '42501', 'cannot favourite a draft destination');
-select test.expect_error($s$insert into public.trips (destination_id, title, days, travellers, budget_minor, budget_currency)
-                           values ('10000000-0000-0000-0000-000000000002', 'Agra', 2, 1, 100000, 'INR')$s$,
-                         '42501', 'trips only for published destinations');
-select test.expect_error($s$insert into public.trips (created_by, destination_id, title, days, travellers, budget_minor, budget_currency)
-                           values ('00000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000001', 'Spoof', 2, 1, 100000, 'INR')$s$,
+select test.expect_error($s$insert into public.trips (title, days, travellers, budget_minor, budget_currency)
+                           values ('No city', 2, 1, 100000, 'INR')$s$,
+                         '23502', 'a trip needs a city slug');
+select test.expect_error($s$insert into public.trips (city_slug, title, days, travellers, budget_minor, budget_currency)
+                           values ('../Agra', 'Bad slug', 2, 1, 100000, 'INR')$s$,
+                         '23514', 'a trip''s city slug must match the catalogue slug pattern');
+select test.expect_error($s$insert into public.trips (created_by, city_slug, title, days, travellers, budget_minor, budget_currency)
+                           values ('00000000-0000-0000-0000-00000000000b', 'jaipur', 'Spoof', 2, 1, 100000, 'INR')$s$,
                          '42501', 'cannot create a trip in someone else''s name');
-select test.expect_error($s$insert into public.trips (destination_id, title, start_date, end_date, days, travellers, budget_minor, budget_currency)
-                           values ('10000000-0000-0000-0000-000000000001', 'Bad', '2026-12-01', '2026-12-03', 2, 1, 100000, 'INR')$s$,
+select test.expect_error($s$insert into public.trips (city_slug, title, start_date, end_date, days, travellers, budget_minor, budget_currency)
+                           values ('jaipur', 'Bad', '2026-12-01', '2026-12-03', 2, 1, 100000, 'INR')$s$,
                          '23514', 'days must match the dates (first and last day both count)');
+insert into public.favourites (city_slug) values ('jaipur');
+insert into public.favourites (city_slug) values ('jaipur') on conflict do nothing;
+select test.expect((select count(*) from public.favourites) = 1
+               and (select user_id from public.favourites) = '00000000-0000-0000-0000-00000000000a',
+                   'A favourites a city by slug, once (the default user is the caller)');
+select test.expect_error($s$insert into public.favourites (user_id, city_slug) values ('00000000-0000-0000-0000-00000000000b', 'agra')$s$,
+                         '42501', 'cannot add a favourite for someone else');
+select test.expect_error($s$insert into public.favourites (city_slug) values ('Not A Slug')$s$,
+                         '23514', 'a favourite''s slug must match the catalogue slug pattern');
 
 insert into public.trip_days (id, trip_id, day_number) values
   ('40000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000a', 1),
   ('40000000-0000-0000-0000-0000000000a2', '30000000-0000-0000-0000-00000000000a', 2),
   ('40000000-0000-0000-0000-0000000000a3', '30000000-0000-0000-0000-00000000000a', 3);
-insert into public.activities (trip_id, day_id, position, kind, title, place_id, source)
+insert into public.activities (trip_id, day_id, position, kind, title, source, block_key, place_key, details)
 values ('30000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 1, 'sight', 'Hawa Mahal',
-        '20000000-0000-0000-0000-000000000002', 'plan');
+        'plan', 'jaipur-a05-morning-01', 'see:hawa-mahal', '{"slot": "morning", "minutes": 88}');
+select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title, source, details)
+                           values ('30000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 9, 'sight', 'Array', 'plan', '[1, 2]')$s$,
+                         '23514', 'an activity''s details must be a JSON object');
+select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title, source, details)
+                           values ('30000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 9, 'sight', 'Huge', 'plan',
+                                   jsonb_build_object('x', repeat('a', 20000)))$s$,
+                         '23514', 'an activity''s details are capped at 16 KB');
+select test.expect_error($s$update public.activities set details = '{}' where trip_id = '30000000-0000-0000-0000-00000000000a'$s$,
+                         '42501', 'a client cannot rewrite a saved block snapshot');
 insert into public.expenses (trip_id, title, amount_minor, currency_code, category)
 values ('30000000-0000-0000-0000-00000000000a', 'Lassi', 6000, 'INR', 'food');
 insert into public.packing_items (trip_id, label, source) values ('30000000-0000-0000-0000-00000000000a', 'Sunscreen', 'ai');
@@ -204,6 +226,7 @@ select test.expect((select count(*) from public.trips) = 0, 'B cannot see A''s t
 select test.expect((select count(*) from public.activities) = 0, 'B cannot see A''s activities');
 select test.expect((select count(*) from public.expenses) = 0, 'B cannot see A''s expenses');
 select test.expect((select count(*) from public.profiles) = 1, 'B sees only B''s own profile');
+select test.expect((select count(*) from public.favourites) = 0, 'B cannot see A''s favourites');
 select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
                            values ('30000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 2, 'custom', 'Sneaky')$s$,
                          '42501', 'B cannot add an activity to A''s trip');
@@ -211,8 +234,9 @@ select test.expect_error($s$select public.set_trip_dates('30000000-0000-0000-000
                          '42501', 'B cannot change A''s dates');
 update public.trips set title = 'Hacked' where id = '30000000-0000-0000-0000-00000000000a';
 delete from public.trips where id = '30000000-0000-0000-0000-00000000000a';
-insert into public.trips (id, destination_id, title, days, travellers, budget_minor, budget_currency)
-values ('30000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000001', 'B trip', 1, 1, 100000, 'INR');
+insert into public.trips (id, city_slug, title, days, travellers, budget_minor, budget_currency)
+values ('30000000-0000-0000-0000-00000000000b', 'jaipur', 'B trip', 1, 1, 100000, 'INR');
+insert into public.favourites (city_slug) values ('jaipur');
 insert into public.trip_days (id, trip_id, day_number) values ('40000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-00000000000b', 1);
 select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
                            values ('30000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-00000000000a', 2, 'custom', 'Wrong day')$s$,
@@ -266,7 +290,9 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 
 -- ---------- 7. account deletion leaves nothing behind ----------
-insert into public.favourites (user_id, destination_id) values ('00000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001');
+select test.expect(exists (select 1 from public.favourites where user_id = '00000000-0000-0000-0000-00000000000a')
+               and exists (select 1 from public.trip_members where user_id = '00000000-0000-0000-0000-00000000000a'),
+                   'before deletion A has a favourite and a trip membership');
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
 select test.expect(not exists (select 1 from public.trips where id = '30000000-0000-0000-0000-00000000000a'),
                    'deleting the account deletes the trip it owned');
@@ -278,6 +304,10 @@ select test.expect(not exists (select 1 from public.activities where trip_id = '
 select test.expect(not exists (select 1 from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a')
                and not exists (select 1 from public.favourites where user_id = '00000000-0000-0000-0000-00000000000a'),
                    'profile and favourites are gone');
+select test.expect(not exists (select 1 from public.trip_members where user_id = '00000000-0000-0000-0000-00000000000a'),
+                   'its trip memberships are gone');
+select test.expect(exists (select 1 from public.favourites where user_id = '00000000-0000-0000-0000-00000000000b'),
+                   'other users'' favourites are untouched');
 select test.expect(exists (select 1 from public.trips where id = '30000000-0000-0000-0000-00000000000b'),
                    'other users'' trips are untouched');
 
