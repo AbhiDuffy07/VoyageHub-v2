@@ -68,38 +68,43 @@ def assert_parameterized(db: FakeDatabase, *values: str) -> None:
         assert "{" not in sql and "%(" not in sql
 
 
+def saving_db(**kwargs) -> FakeDatabase:
+    """A database where the user has no trips yet (the count query answers 0)."""
+    return FakeDatabase(FakeCursor([(0,)]), **kwargs)
+
+
 def test_save_writes_trip_days_and_activities_in_one_user_transaction():
-    db = FakeDatabase()
+    db = saving_db()
     SqlTripStore(db).save(USER, new_trip())
     assert db.users == [USER] and db.committed == 1
     sql = db.statements()
-    assert re.search(r"insert into public\.trips", sql[0], re.I)
-    assert re.search(r"insert into public\.trip_days", sql[1], re.I)
-    assert re.search(r"insert into public\.activities", sql[2], re.I)
+    assert re.search(r"insert into public\.trips", sql[1], re.I)
+    assert re.search(r"insert into public\.trip_days", sql[2], re.I)
+    assert re.search(r"insert into public\.activities", sql[3], re.I)
     assert_parameterized(db, "jaipur", "drop table", str(TRIP), "Start early")
 
 
 def test_the_trip_insert_has_no_returning_clause():
     # The owner row is written by an AFTER trigger, so RETURNING would fail RLS (migration 5).
-    db = FakeDatabase()
+    db = saving_db()
     SqlTripStore(db).save(USER, new_trip())
-    assert "returning" not in db.statements()[0].lower()
+    assert "returning" not in db.statements()[1].lower()
 
 
 def test_save_passes_every_column_as_a_parameter():
-    db = FakeDatabase()
+    db = saving_db()
     trip = new_trip()
     SqlTripStore(db).save(USER, trip)
-    _, sql, params = db.log[0]
+    _, sql, params = db.log[1]
     assert sql.count("%s") == len(params) == len(trip.trip)
     assert params[list(trip.trip).index("title")] == "Robert'); drop table trips;--"
-    _, _, activity_params = db.log[2]
+    _, _, activity_params = db.log[3]
     assert len(activity_params) == 1
     assert any(isinstance(p, str) and '"catalogue_version"' in p for p in activity_params[0])
 
 
 def test_a_failure_while_saving_rolls_back_the_whole_save():
-    db = FakeDatabase(fail_on="public.activities")
+    db = saving_db(fail_on="public.activities")
     with pytest.raises(RuntimeError):
         SqlTripStore(db).save(USER, new_trip())
     assert db.rolled_back == 1 and db.committed == 0
@@ -202,3 +207,26 @@ def test_delete_reports_whether_a_row_was_deleted(rowcount, expected):
     _, sql, params = db.log[0]
     assert sql.strip().lower().startswith("delete from public.trips")
     assert params == (TRIP,)
+
+
+def test_save_refuses_a_user_who_already_has_the_maximum_trips_and_writes_nothing():
+    from app.trips.store import MAX_TRIPS_PER_USER, TripLimitReached
+
+    db = FakeDatabase(FakeCursor([(MAX_TRIPS_PER_USER,)]))
+    with pytest.raises(TripLimitReached) as error:
+        SqlTripStore(db).save(USER, new_trip())
+    assert (error.value.status, error.value.code) == (409, "trip_limit_reached")
+    _, sql, params = db.log[0]
+    assert "count(*)" in sql.lower() and params == (USER.id,)
+    assert len(db.log) == 1  # nothing inserted
+    assert db.rolled_back == 1
+
+
+def test_save_below_the_maximum_counts_first_then_inserts():
+    from app.trips.store import MAX_TRIPS_PER_USER
+
+    db = FakeDatabase(FakeCursor([(MAX_TRIPS_PER_USER - 1,)]))
+    SqlTripStore(db).save(USER, new_trip())
+    sql = db.statements()
+    assert "count(*)" in sql[0].lower()
+    assert re.search(r"insert into public\.trips", sql[1], re.I)

@@ -119,6 +119,7 @@ Lists use keyset pagination on `(created_at, id)` with an opaque base64 cursor, 
 | One generation in flight per user | partial unique index on `plan_requests (user_id) where status = 'running'`; 409 `generation_in_progress`. A `running` row older than 2 minutes is marked `failed` first, so a crashed instance never blocks a user |
 | 60 requests per minute per user, all endpoints | in-memory sliding window (`app/limits.py`, built 2026-11-23; used by every user endpoint since 2026-11-24, one shared count per user). `shortcut: counts per Cloud Run instance (max 2), reset on restart; move to a DB counter if instances grow` |
 | 10 new AI plan drafts per hour per user (`PLAN_AI_PER_HOUR`) | same in-memory window, counted only on a cache miss; 429 `plan_limit_reached`. Interim until the DB-backed daily limit above (C5) |
+| 200 saved trips per user (`MAX_TRIPS_PER_USER`) | counted inside the save transaction; 409 `trip_limit_reached` (security review 2026-11-25: one account must not fill the free database) |
 | AI tokens | budget guard (section 5) |
 | Wikimedia, MET | the jobs' polite-fetch rules; the API makes no Wikimedia calls |
 
@@ -139,7 +140,7 @@ Lists use keyset pagination on `(created_at, id)` with an opaque base64 cursor, 
 2. **Re-check the user with Supabase:** `GET <SUPABASE_URL>/auth/v1/user` with the user's own token. It must answer 200 with the same user id; 401/403 or another id → 401 and nothing else happens. Signing out does not revoke an access token (it stays valid for about an hour), so this catches a signed-out session. (Security review of PR #10.)
 3. One call to the Supabase Auth Admin API, `DELETE /auth/v1/admin/users/<id>`, with `SUPABASE_SERVICE_ROLE_KEY`. Headers (Supabase docs, checked 2026-11-25): the key always goes on `apikey`; a legacy `service_role` JWT also goes on `Authorization: Bearer`; a new `sb_secret_…` key does not, because it is not a JWT.
 4. The database does the rest in that same delete: `profiles`, `favourites`, `destination_requests`, `plan_requests` and `trip_members` rows cascade; the trigger on `trip_members` deletes every trip left with no active member, which cascades to its days, activities, budget lines, expenses and packing items (checked by `supabase/tests/rls_test.sql` section 7).
-5. A timeout, connection error or non-2xx in step 2 or 3 → 502 `account_delete_failed`, and **nothing is deleted** (S05: "error: nothing deleted, retry"). Key or URL not set → 503 `service_unavailable` (the admin client is not even created). 8 s timeout per call. Only status codes are logged: never the key, the token or a response body.
+5. A timeout, connection error or non-2xx in step 2, or a connection error or non-2xx in step 3 → 502 `account_delete_failed`, and **nothing is deleted**. A timeout after step 3 was sent → 502 `account_delete_unconfirmed` (it may have worked; the app asks the user to sign in again to check) (S05: "error: nothing deleted, retry"). Key or URL not set → 503 `service_unavailable` (the admin client is not even created). 8 s timeout per call. Only status codes are logged: never the key, the token or a response body.
 
 ## 10. Configuration (environment variables; names only, in `backend/.env.example`)
 

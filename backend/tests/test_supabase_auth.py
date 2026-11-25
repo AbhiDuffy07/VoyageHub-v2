@@ -43,6 +43,8 @@ class FakeSupabase:
         if request.url.path.startswith("/auth/v1/admin/users/"):
             if self.fail == "delete":
                 raise httpx.ReadTimeout("slow", request=request)
+            if self.fail == "delete-connect":  # never reached Supabase
+                raise httpx.ConnectError("down", request=request)
             return httpx.Response(self.delete_status, json={})
         return httpx.Response(404)
 
@@ -94,7 +96,7 @@ def test_a_session_supabase_does_not_confirm_is_401_and_nothing_is_deleted(fake)
         FakeSupabase(fail="user"),
         FakeSupabase(delete_status=500),
         FakeSupabase(delete_status=404),
-        FakeSupabase(fail="delete"),
+        FakeSupabase(fail="delete-connect"),
     ],
 )
 def test_supabase_failing_is_502_account_delete_failed(fake):
@@ -127,3 +129,13 @@ def test_the_key_and_token_never_reach_the_logs(caplog):
 def test_every_call_has_a_timeout():
     admin = make(FakeSupabase())
     assert admin.timeout_seconds == 8.0
+
+
+def test_a_lost_answer_to_the_delete_does_not_claim_nothing_was_deleted():
+    # Supabase may have deleted the account before the reply was lost.
+    from app.adapters.supabase_auth import AccountDeleteUnconfirmed
+
+    with pytest.raises(AccountDeleteUnconfirmed) as error:
+        delete_account(make(FakeSupabase(fail="delete")), USER, TOKEN)
+    assert (error.value.status, error.value.code) == (502, "account_delete_unconfirmed")
+    assert "Nothing was deleted" not in error.value.message

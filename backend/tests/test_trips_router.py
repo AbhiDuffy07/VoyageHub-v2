@@ -29,7 +29,7 @@ from tests.catalogue_fixtures import (
     index_entry,
     standard_files,
 )
-from tests.fake_db import FakeDatabase
+from tests.fake_db import FakeCursor, FakeDatabase
 from tests.test_auth import ISSUER, SUB, FakeKeys, make_token
 from tests.test_supabase_auth import LEGACY_KEY, FakeSupabase
 from tests.test_trips_service import FULL, SAVE
@@ -227,7 +227,7 @@ def test_saving_is_rate_limited_per_user(key):
 def test_a_store_failure_is_a_safe_500(key):
     env = Env(key)
     env.app.dependency_overrides[get_trip_store] = lambda: SqlTripStore(
-        FakeDatabase(fail_on="public.activities")
+        FakeDatabase(FakeCursor([(0,)]), fail_on="public.activities")
     )
     response = env.save()
     assert response.status_code == 500
@@ -475,3 +475,15 @@ def test_without_a_database_the_trip_endpoints_are_503(key):
     del env.app.dependency_overrides[get_trip_store]
     response = env.call("GET", "/v1/trips")
     assert response.status_code == 503
+
+
+def test_saving_past_the_trip_cap_is_409_and_nothing_is_saved(key):
+    from app.trips.store import MAX_TRIPS_PER_USER
+
+    env = Env(key)
+    db = FakeDatabase(FakeCursor([(MAX_TRIPS_PER_USER,)]))
+    env.app.dependency_overrides[get_trip_store] = lambda: SqlTripStore(db)
+    response = env.save()
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "trip_limit_reached"
+    assert not any("insert" in sql.lower() for sql in db.statements())

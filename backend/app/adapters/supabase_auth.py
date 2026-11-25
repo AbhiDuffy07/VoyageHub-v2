@@ -41,6 +41,15 @@ class AccountDeleteFailed(ApiError):
     message = "Nothing was deleted. Try again."
 
 
+class AccountDeleteUnconfirmed(ApiError):
+    """The admin delete was sent but no answer came back: it may have worked, so the user is
+    not told that nothing was deleted (code review 2026-11-25)."""
+
+    status = 502
+    code = "account_delete_unconfirmed"
+    message = "We couldn't confirm the deletion. Sign in again to check, then retry if needed."
+
+
 class SupabaseAuthAdmin:
     def __init__(
         self,
@@ -84,17 +93,30 @@ class SupabaseAuthAdmin:
         headers = {"apikey": key}
         if not key.startswith(_NEW_KEY_PREFIX):
             headers["Authorization"] = f"Bearer {key}"  # legacy service_role JWT
-        response = self._send("DELETE", f"admin/users/{user_id}", headers, step="admin delete")
+        response = self._send(
+            "DELETE", f"admin/users/{user_id}", headers, step="admin delete", may_have_run=True
+        )
         if not 200 <= response.status_code < 300:
             raise AccountDeleteFailed(f"admin delete: status {response.status_code}")
 
     def _send(
-        self, method: str, path: str, headers: dict[str, str], *, step: str
+        self,
+        method: str,
+        path: str,
+        headers: dict[str, str],
+        *,
+        step: str,
+        may_have_run: bool = False,
     ) -> httpx.Response:
         try:
             response = self._http.request(method, path, headers=headers)
-        except httpx.HTTPError as exc:
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            # Never reached Supabase: certainly nothing happened.
             raise AccountDeleteFailed(f"{step}: {type(exc).__name__}") from None
+        except httpx.HTTPError as exc:
+            # Sent, but the answer was lost: a delete may have gone through.
+            unsure = AccountDeleteUnconfirmed if may_have_run else AccountDeleteFailed
+            raise unsure(f"{step}: {type(exc).__name__}") from None
         logger.info("supabase %s: status %s", step, response.status_code)
         return response
 

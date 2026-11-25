@@ -15,7 +15,21 @@ from uuid import UUID
 from psycopg import Connection
 
 from app.auth import AuthenticatedUser
+from app.errors import ApiError
 from app.trips.service import NewTrip
+
+# One account can't fill the shared free database (security review 2026-11-25). Far above
+# any real traveller; the daily plan limit (C5) comes on top.
+MAX_TRIPS_PER_USER = 200
+
+
+class TripLimitReached(ApiError):
+    status = 409
+    code = "trip_limit_reached"
+    message = "You have a lot of saved trips. Delete some to save a new one."
+
+
+_COUNT_MINE = "select count(*) from public.trips where created_by = %s"
 
 # Insert column orders. build_trip's rows must have exactly these keys (checked on save).
 TRIP_INSERT_COLUMNS = (
@@ -154,6 +168,10 @@ class SqlTripStore:
         days = [_values(d, DAY_INSERT_COLUMNS) for d in trip.days]
         activities = [_values(a, ACTIVITY_INSERT_COLUMNS) for a in trip.activities]
         with self._db.as_user(user) as conn:
+            # Two saves at the same moment can pass this together: at most a trip or two over.
+            (count,) = conn.execute(_COUNT_MINE, (user.id,)).fetchone()
+            if count >= MAX_TRIPS_PER_USER:
+                raise TripLimitReached(f"user has {count} trips")
             conn.execute(_INSERT_TRIP, trip_values)
             _insert_many(conn, _INSERT_DAY, days)
             _insert_many(conn, _INSERT_ACTIVITY, activities)

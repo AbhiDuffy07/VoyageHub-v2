@@ -91,7 +91,8 @@ The app first gets a draft (`POST /v1/plans/draft`, below), then saves the user'
 - The server re-checks every id, day shape, pace cap and AI-text rule against today's catalogue, then rebuilds every fact from it. A plan that no longer passes is `422 plan_rejected` ("Make a new draft"). With `provider: "rules"`, any titles or notes sent are dropped (a rules plan has no AI text).
 - `title` optional, 1–80 after trimming (default "Jaipur: 2 days"). `travellers` 1–50. `budget_minor` > 0 with an ISO `budget_currency`, stored exactly as typed. `start_date` optional (undated plan → Trips › Saved); with one, the end date is `start + days − 1` and each day gets its date. `origin_code` optional (3 capital letters).
 - Response `201 {"data": {"trip_id": "uuid"}}`. Trip, days and one activity per block are saved in one transaction (all or nothing). The app opens S19 with `GET /v1/trips/{id}`.
-- Errors: `401`, `422 validation_error`, `422 plan_rejected`, `404 not_found` (city not in the catalogue), `422 destination_not_available`, `429 rate_limited`, `503 catalogue_unavailable`, `503 service_unavailable` (no database). Budget lines and FX (rest of C4) come later.
+- At most 200 saved trips per user (`409 trip_limit_reached`), so one account can't fill the shared database.
+- Errors: `401`, `409 trip_limit_reached`, `422 validation_error`, `422 plan_rejected`, `404 not_found` (city not in the catalogue), `422 destination_not_available`, `429 rate_limited`, `503 catalogue_unavailable`, `503 service_unavailable` (no database). Budget lines and FX (rest of C4) come later.
 
 ### `GET /v1/trips?limit=20&cursor=…` 🔒 (S32 My Trips)
 
@@ -219,7 +220,7 @@ Viator Basic Access results, cached ≤ 1 hour, each with price, currency, fetch
 
 ### `DELETE /v1/me` 🔒 (S05; built 2026-11-24, renamed from `/v1/account`)
 
-Body `{"confirm": "DELETE"}` (anything else is `422`). `200 {"data": {"deleted": true}}`, then the app signs out. The backend first asks Supabase whether the session is still good: if not, `401` and nothing is deleted. A Supabase failure → `502 account_delete_failed`, and nothing was deleted. `503 service_unavailable` when account deletion is not configured on the server. The trips, days, activities, favourites and profile go in the same delete.
+Body `{"confirm": "DELETE"}` (anything else is `422`). `200 {"data": {"deleted": true}}`, then the app signs out. The backend first asks Supabase whether the session is still good: if not, `401` and nothing is deleted. A Supabase failure → `502 account_delete_failed`, and nothing was deleted. If the delete was sent but its answer was lost (timeout), `502 account_delete_unconfirmed`: it may have worked, so the app asks the user to sign in again to check. `503 service_unavailable` when account deletion is not configured on the server. The trips, days, activities, favourites and profile go in the same delete.
 
 ## 4. Error codes
 
@@ -231,12 +232,14 @@ Body `{"confirm": "DELETE"}` (anything else is `422`). `200 {"data": {"deleted":
 | 404 | `not_found` | trip or destination not visible to this user | "This trip no longer exists" |
 | 404 | `feature_unavailable` | partner feature not switched on | hide the card |
 | 409 | `generation_in_progress` | a plan is already being made for this user | "We're still building your last plan" |
+| 409 | `trip_limit_reached` | `POST /plans`: the user already has 200 saved trips | "Delete some trips to save a new one" |
 | 409 | `version_conflict` | regenerate on a stale version | refetch |
 | 422 | `plan_rejected` | `POST /plans`: the saved choices no longer pass the plan rules against today's catalogue | "This plan no longer matches the catalogue. Make a new draft." |
 | 422 | `destination_not_available` | destination not published, or not plannable (`"plannable": false`: no auto-checked blocks yet) | "Not in VoyageHub yet" |
 | 429 | `plan_limit_reached` | 5 plans today (C5); for `/plans/draft` today: 10 new AI generations an hour (`Retry-After`) | "You've reached today's plan limit" |
 | 429 | `rate_limited` | over 60 requests a minute (`Retry-After` header) | wait and retry once |
 | 502 | `upstream_unavailable` | an outside source failed and there's no fallback | that part says "Not available" |
+| 502 | `account_delete_unconfirmed` | `DELETE /me`: the delete was sent but its answer was lost (timeout), so it may have worked | "We couldn't confirm the deletion. Sign in again to check." (a failed sign-in means it worked) |
 | 502 | `account_delete_failed` | `DELETE /me`: the Supabase session check or Auth Admin call failed | "Nothing was deleted. Try again." |
 | 502 | `plan_invalid` | `/plans/draft`: the AI's plan still broke the rules after one repair and the rules fallback failed too | "We could not build a reliable plan. Try again." |
 | 503 | `ai_unavailable` | every AI provider failed or the budget is used (for `/plans/draft`: only when even the rules path fails) | per screen (S25: "Add your own") |
