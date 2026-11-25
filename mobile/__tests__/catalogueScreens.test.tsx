@@ -138,6 +138,14 @@ describe('City', () => {
     expect(screen.getByText('No ready-made plans yet.')).toBeOnTheScreen();
   });
 
+  test('a single-price band reads as one amount, not "X to X"', async () => {
+    const one = { ...jaipur, price_bands: [{ ...jaipur.price_bands[0], low_minor: 5000, high_minor: 5000 }] };
+    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: one } });
+
+    expect(await screen.findByText('approximately ₹50')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^approximately /).props.accessibilityLabel).not.toMatch(/ to /);
+  });
+
   test('a city the pipeline has not finished checking says so', async () => {
     await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, tier: 'not_ready' } } });
 

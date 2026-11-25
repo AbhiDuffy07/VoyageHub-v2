@@ -105,7 +105,10 @@ function BlockCard({ block }: { block: Block }) {
 // If the device cannot say the currency in words, the screen reader reads the printed text instead.
 function spokenRange(band: PriceBand): string | undefined {
   try {
-    return `approximately ${spokenMoney(band.low_minor, band.currency)} to ${spokenMoney(band.high_minor, band.currency)}`;
+    const low = spokenMoney(band.low_minor, band.currency);
+    return band.low_minor === band.high_minor
+      ? `approximately ${low}`
+      : `approximately ${low} to ${spokenMoney(band.high_minor, band.currency)}`;
   } catch {
     return undefined;
   }

@@ -22,7 +22,9 @@ type Json = Record<string, unknown>;
 
 const SCHEMA_VERSION = 1;
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const SHARD_FILE = /^\/?(v1\/index\/[a-z]+\.json)$/;
+const SHARD_FILE = /^\/?(v1\/index\/[a-z0-9]+(-[a-z0-9]+)*\.json)$/;
+// The pipeline hotlinks Commons photos from these hosts only; anything else could track users by IP.
+const PHOTO_URL = /^https:\/\/(thumb|upload)\.wikimedia\.org\/\S*$/i;
 const CURRENCY = /^[A-Z]{3}$/;
 const TIERS: readonly Tier[] = ['plannable', 'browse_only', 'not_ready'];
 
@@ -33,8 +35,9 @@ const numberOrNull = (value: unknown): number | null => (typeof value === 'numbe
 const isMinor = (value: unknown): value is number => Number.isSafeInteger(value);
 const isTier = (value: unknown): value is Tier => TIERS.includes(value as Tier);
 
+/** https with a plain host name: no "user@" part, which could show one site's name and open another. */
 export function isHttpsUrl(value: unknown): value is string {
-  return typeof value === 'string' && /^https:\/\/[^\s/]+\.[^\s]*$/i.test(value);
+  return typeof value === 'string' && /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#]\S*)?$/i.test(value);
 }
 
 /** Keeps the good items of a list; a value that is not a list gives an empty one. */
@@ -63,7 +66,7 @@ function readCredit(raw: unknown): Credit | null {
 }
 
 function readPhoto(raw: unknown): Photo | null {
-  if (!isObject(raw) || !isHttpsUrl(raw.thumb_url)) {
+  if (!isObject(raw) || typeof raw.thumb_url !== 'string' || !PHOTO_URL.test(raw.thumb_url)) {
     return null;
   }
   const credit = readCredit(raw.credit);

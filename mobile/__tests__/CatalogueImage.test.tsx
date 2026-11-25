@@ -30,6 +30,15 @@ describe('CatalogueImage', () => {
     expect(screen.queryByTestId('catalogue-image')).not.toBeOnTheScreen();
   });
 
+  test('tries a new photo again after an earlier one failed', async () => {
+    await render(<CatalogueImage photo={photo} aspectRatio={1.5} />);
+    await fireEvent(screen.getByTestId('catalogue-image'), 'error');
+
+    await screen.rerender(<CatalogueImage photo={{ ...photo, thumb_url: `${photo.thumb_url}?v=2` }} aspectRatio={1.5} />);
+
+    expect(screen.getByTestId('catalogue-image')).toBeOnTheScreen();
+  });
+
   test('says "No photo yet" when there is no photo', async () => {
     await render(<CatalogueImage photo={null} aspectRatio={1.5} />);
 

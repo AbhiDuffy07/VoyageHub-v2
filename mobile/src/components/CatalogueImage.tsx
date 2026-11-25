@@ -24,7 +24,9 @@ interface CatalogueImageProps {
 /** A Commons photo, or a plain placeholder. Never a stand-in photo of another place (screen-plan S12). */
 export function CatalogueImage({ photo, aspectRatio, width, accessibilityLabel }: CatalogueImageProps) {
   const { colors, rounded, spacing } = useTheme();
-  const [failed, setFailed] = useState(false);
+  // Remember which URL failed, so a new photo in the same frame is tried again.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = photo !== null && failedUrl === photo.thumb_url;
   const frame = { aspectRatio, width: width ?? '100%', borderRadius: rounded.md } as const;
 
   if (!photo || failed) {
@@ -41,7 +43,7 @@ export function CatalogueImage({ photo, aspectRatio, width, accessibilityLabel }
     <Image
       testID="catalogue-image"
       source={{ uri: photo.thumb_url, headers: { 'User-Agent': PHOTO_USER_AGENT } }}
-      onError={() => setFailed(true)}
+      onError={() => setFailedUrl(photo.thumb_url)}
       resizeMode="cover"
       accessible={Boolean(accessibilityLabel)}
       accessibilityRole={accessibilityLabel ? 'image' : undefined}

@@ -55,6 +55,44 @@ describe('getCities', () => {
     expect(result.data?.map(c => c.slug)).toEqual(['agra', 'kochi']);
   });
 
+  test('lists a city only once when two shards both have it', async () => {
+    mockCatalogue({
+      'v1/index.json': {
+        status: 200,
+        body: {
+          schema_version: 1,
+          shards: [
+            { country_iso: 'IN', file: 'v1/index/in.json', cities: 2 },
+            { country_iso: null, file: 'v1/index/unknown.json', cities: 1 },
+          ],
+        },
+      },
+      'v1/index/in.json': { status: 200, body: { schema_version: 1, cities: [agra, kochi] } },
+      'v1/index/unknown.json': { status: 200, body: { schema_version: 1, cities: [kochi] } },
+    });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.data?.map(c => c.slug)).toEqual(['agra', 'kochi']);
+  });
+
+  test('fails instead of hiding a shard that points to more shards', async () => {
+    mockCatalogue({
+      'v1/index.json': {
+        status: 200,
+        body: { schema_version: 1, shards: [{ country_iso: 'IN', file: 'v1/index/in.json', cities: 1 }] },
+      },
+      'v1/index/in.json': {
+        status: 200,
+        body: { schema_version: 1, shards: [{ country_iso: 'IN', file: 'v1/index/deeper.json', cities: 1 }] },
+      },
+    });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.error).toEqual(expect.objectContaining({ status: 'CUSTOM_ERROR' }));
+  });
+
   test('fails as a whole when one shard cannot be loaded, so no country silently goes missing', async () => {
     mockCatalogue({
       'v1/index.json': {

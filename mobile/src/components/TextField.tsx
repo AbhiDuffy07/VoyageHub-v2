@@ -1,4 +1,4 @@
-﻿import { CircleAlert } from 'lucide-react-native';
+import { CircleAlert } from 'lucide-react-native';
 import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/useTheme';

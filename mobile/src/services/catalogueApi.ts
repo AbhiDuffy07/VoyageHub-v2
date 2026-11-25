@@ -1,7 +1,7 @@
 import { createApi, fetchBaseQuery, type FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
 import { config } from '../config';
 import type { CityFile, IndexCity } from './catalogue/types';
-import { parseCity, parseIndex, SLUG } from './catalogue/validate';
+import { CatalogueFormatError, parseCity, parseIndex, SLUG } from './catalogue/validate';
 
 // A city file can be ~900 KB, so the limit allows a slow mobile connection.
 const TIMEOUT_MS = 30_000;
@@ -41,12 +41,23 @@ export const catalogueApi = createApi({
           if (failed?.error) {
             return { error: failed.error };
           }
-          return {
-            data: shards.flatMap(shard => {
-              const part = parseIndex(shard.data);
-              return part.kind === 'cities' ? part.cities : []; // a shard never nests further shards
-            }),
-          };
+          const cities = shards.flatMap(shard => {
+            const part = parseIndex(shard.data);
+            if (part.kind !== 'cities') {
+              throw new CatalogueFormatError('an index shard points to more shards'); // never silently hide it
+            }
+            return part.cities;
+          });
+          // A city in two shards would show twice (and break list keys): keep the first.
+          const seen = new Set<string>();
+          const unique = cities.filter(city => {
+            if (seen.has(city.slug)) {
+              return false;
+            }
+            seen.add(city.slug);
+            return true;
+          });
+          return { data: unique };
         } catch (error) {
           return formatError(error);
         }

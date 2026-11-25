@@ -35,6 +35,12 @@ describe('parseIndex', () => {
     expect(parseIndex(raw)).toEqual({ kind: 'shards', files: ['v1/index/in.json', 'v1/index/unknown.json'] });
   });
 
+  test('accepts a shard named like a slug', () => {
+    const raw = { schema_version: 1, shards: [{ country_iso: 'IN', file: 'v1/index/in-north.json', cities: 1 }] };
+
+    expect(parseIndex(raw)).toEqual({ kind: 'shards', files: ['v1/index/in-north.json'] });
+  });
+
   test('never follows a shard path outside the catalogue index folder', () => {
     const raw = {
       schema_version: 1,
@@ -85,6 +91,24 @@ describe('parseCity', () => {
 
     expect(city.hero).toBeNull();
     expect(city.places[0].photo).toBeNull();
+  });
+
+  test('drops a link whose address hides another host behind "user@"', () => {
+    const raw = clone(jaipur);
+    raw.places[0].photo.credit.source_url = 'https://commons.wikimedia.org@evil.example/x';
+
+    expect(parseCity(raw, 'jaipur').places[0].photo).toBeNull();
+  });
+
+  test('loads photos only from Wikimedia, so a bad file cannot track users through images', () => {
+    const raw = clone(jaipur);
+    raw.hero.thumb_url = 'https://tracker.example/pixel.png';
+    raw.places[0].photo.thumb_url = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg';
+
+    const city = parseCity(raw, 'jaipur');
+
+    expect(city.hero).toBeNull();
+    expect(city.places[0].photo).not.toBeNull();
   });
 
   test('drops a ride-app link that is not https', () => {
