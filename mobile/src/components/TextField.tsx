@@ -1,4 +1,5 @@
-import { CircleAlert } from 'lucide-react-native';
+﻿import { CircleAlert } from 'lucide-react-native';
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { Text } from './Text';
@@ -8,13 +9,15 @@ interface TextFieldProps extends Omit<TextInputProps, 'style' | 'accessibilityLa
   label: string;
   /** Plain words about what is wrong and what to do. Shown with an icon, never colour alone. */
   error?: string | null;
+  /** React 19 passes ref as a prop; Explore uses it to put the keyboard up. */
+  ref?: Ref<ComponentRef<typeof TextInput>>;
 }
 
 // DESIGN.md search-field / input: pill, 48dp tall.
 const HEIGHT = 48;
 const ICON_SIZE = 16;
 
-export function TextField({ label, error, ...inputProps }: TextFieldProps) {
+export function TextField({ label, error, ref, ...inputProps }: TextFieldProps) {
   const { colors, rounded, spacing, typography } = useTheme();
   // The visible label is hidden from screen readers: the input already carries it, and reading it twice is noise.
   return (
@@ -23,6 +26,7 @@ export function TextField({ label, error, ...inputProps }: TextFieldProps) {
         {label}
       </Text>
       <TextInput
+        ref={ref}
         accessibilityLabel={label}
         placeholderTextColor={colors.onSurfaceVariant}
         {...inputProps}

@@ -1,0 +1,54 @@
+import { ImageOff } from 'lucide-react-native';
+import { useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import type { Photo } from '../services/catalogue/types';
+import { useTheme } from '../theme/useTheme';
+import { Text } from './Text';
+
+// Wikimedia answers 403 to the app's default agent ("okhttp/..."), so photos say who is asking.
+// Wikimedia's policy asks for a contact link; this is the public catalogue repo (no personal email).
+export const PHOTO_USER_AGENT = 'VoyageHub/0.1 (Android app; https://github.com/AbhiDuffy07/voyagehub-catalogue)';
+
+const ICON_SIZE = 24;
+
+interface CatalogueImageProps {
+  photo: Photo | null;
+  /** width / height of the frame; the photo is cropped to fill it. */
+  aspectRatio: number;
+  /** Fixed width for thumbnails; full width when left out. */
+  width?: number;
+  /** What the photo shows, for screen readers. Left out: the photo is decorative. */
+  accessibilityLabel?: string;
+}
+
+/** A Commons photo, or a plain placeholder. Never a stand-in photo of another place (screen-plan S12). */
+export function CatalogueImage({ photo, aspectRatio, width, accessibilityLabel }: CatalogueImageProps) {
+  const { colors, rounded, spacing } = useTheme();
+  const [failed, setFailed] = useState(false);
+  const frame = { aspectRatio, width: width ?? '100%', borderRadius: rounded.md } as const;
+
+  if (!photo || failed) {
+    return (
+      <View style={[frame, styles.centre, { backgroundColor: colors.photoPlaceholder, gap: spacing[1] }]}>
+        <ImageOff size={ICON_SIZE} color={colors.onPhotoPlaceholder} />
+        <Text variant="bodySmall" color="onPhotoPlaceholder">
+          {photo ? 'Photo unavailable' : 'No photo yet'}
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <Image
+      testID="catalogue-image"
+      source={{ uri: photo.thumb_url, headers: { 'User-Agent': PHOTO_USER_AGENT } }}
+      onError={() => setFailed(true)}
+      resizeMode="cover"
+      accessible={Boolean(accessibilityLabel)}
+      accessibilityRole={accessibilityLabel ? 'image' : undefined}
+      accessibilityLabel={accessibilityLabel}
+      style={[frame, { backgroundColor: colors.photoPlaceholder }]}
+    />
+  );
+}
+
+const styles = StyleSheet.create({ centre: { alignItems: 'center', justifyContent: 'center' } });

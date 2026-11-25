@@ -21,7 +21,7 @@ export function RootNavigator() {
         options={{ title: 'Plan a trip', headerTitleStyle: { fontFamily: typography.titleMedium.fontFamily } }}
       />
       <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Sign in', presentation: 'modal' }} />
-      <Stack.Screen name="City" component={CityScreen} options={{ title: 'City' }} />
+      <Stack.Screen name="City" component={CityScreen} options={({ route }) => ({ title: route.params.title ?? 'City' })} />
       <Stack.Screen name="Trip" component={TripScreen} options={{ title: 'Trip' }} />
     </Stack.Navigator>
   );
