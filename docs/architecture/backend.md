@@ -26,8 +26,9 @@ backend/
     limits.py        per-user rate limit + daily plan limit
     routers/         plans.py, trips.py, destinations.py, fx.py, account.py, health.py
     adapters/        catalogue.py (city JSON loader), weather.py, fx.py, viator.py, flights.py, cache.py, breaker.py, http.py
-    ai/              client.py (provider chain), budget.py (token guard), schemas/, prompts/ (copied from the pipeline repo when needed)
-    planner/         assemble.py (the day-block assembler), money.py, links.py
+    ai/              client.py (provider chain, built), prompts.py (plan draft prompt, built), budget.py (token guard, later)
+    planner/         schemas.py, validate.py (check_plan), rules.py (no-AI fallback), assemble.py (build_draft),
+                     service.py (draft flow + cache), all built 2026-11-23 for /plans/draft; money.py, links.py later
   (the import jobs are in the separate repo voyagehub-catalogue, see catalogue-pipeline.md)
   tests/             pytest; respx fakes every outside HTTP call
   .env.example       variable names only
@@ -59,14 +60,29 @@ Follows data-sources §11.1. Input: destination, optional dates or N days, trave
 
 Deterministic for the same inputs (seeded by the inputs), so tests can pin exact plans. A Jaipur fixture built from the data-sources §11.1 sample day is the first golden test.
 
+### 4a. Plan draft with AI (`POST /v1/plans/draft`, built 2026-11-23)
+
+The owner asked for an AI planner ahead of the code-only assembler above. It is a separate,
+non-saving endpoint; sections 4.1–4.9 still describe the saving `POST /v1/plans` (C2–C4).
+
+1. **Load** the city through `adapters/catalogue.py`: sync `httpx`, 6 s timeout, each file cached with its ETag (re-checked at most once a minute, `304` reuses it; on a network error the last good copy is served for up to an hour, otherwise 503 `catalogue_unavailable`; after a failure that file is not fetched again for 30 s, so a catalogue outage answers at once instead of waiting 6 s per request). An index with neither `cities` nor `shards` is 503. A sharded index re-checks each shard file once a minute (fine at today's flat 88-city index; revisit if shards grow). The slug is checked against the catalogue pattern before any URL is built, and file paths named in the index must stay under `v1/`. The index tier and the file tier must both be `plannable`, with at least one usable block (slot `morning`/`afternoon`/`full_day`, known minutes); otherwise 422 `destination_not_available`. A slug not in the index is 404.
+2. **Cache** (in memory, per instance, LRU 256, 24 h): key = sha256 of slug, city file version (ETag), days, pace, sorted interests, `PROMPT_VERSION`, `AI_MODELS`. Shared across users (drafts carry no user data). Only validated **AI** drafts are stored. **Rules drafts are not cached**, so AI answers return as soon as a provider recovers.
+3. **AI** (`ai/client.py`) gets only `id | slot | title | minutes | day_trip | stop names` for the city's usable blocks, plus days, pace and interests. It answers `{"days": [{"title", "blocks": [{"id", "note"}]}]}`.
+4. **`check_plan`** (`planner/validate.py`, pure): exactly N days; every id exists in this city's usable blocks (case-exact); no id twice; a day is `full_day` alone or at most one `morning` then one `afternoon`; day minutes ≤ pace cap (relaxed 300, standard 420, packed 540), except a `day_trip` block alone; an empty day only when no unused block could fill it; AI text has no prices or currency, links, durations or distances, or clock times, and has length caps (title 60, note 160). Errors are never fixed silently.
+5. On errors: **one repair call** with the error list. Still wrong → the rules fallback with reason `ai_invalid` (owner decision 2026-11-24; logged by count only, since the errors quote AI text). The AI's answer is never patched.
+6. **Rules fallback** (`planner/rules.py`): when no provider is configured (`no_providers`), every provider fails or time runs out (`all_failed`, also during the repair), or the AI's plan is still invalid after the repair (`ai_invalid`), each day takes the first unused `morning` block that fits the cap, then the first unused `afternoon` block that fits what's left; a still-empty day takes a `full_day` block (or a day-trip block too long to pair). Always catalogue order within a slot. No AI text. It passes the same `check_plan` and `build_draft`; `generated_by.provider = "rules"`. Rules drafts are not cached. Only if the rules plan fails `check_plan` (not seen in the sweep of all 70 plannable cities × 1/3/7 days × 3 paces): 502 `plan_invalid` after an `ai_invalid` answer, otherwise 503 `ai_unavailable`.
+7. **`build_draft`** (`planner/assemble.py`, pure) copies every fact from the catalogue: block title, slot, minutes, walk_km, day_trip, intro, stops (coordinates, minutes, each stop's own place photo or `null`), cost (both sides, label, complete, note). Day cost per side = sum only when every block total is known and in one currency; else `null`. Credits list every photo shown. The AI adds only day titles and notes (`title_from_ai`, `note_from_ai`). An unknown id raises; it is never skipped.
+
 ## 5. AI module (`ai/`)
 
-- One function: `generate_json(task, messages, schema_model) -> schema_model`.
-- **Providers** come from `AI_MODELS` in order, default `groq:openai/gpt-oss-120b, groq:openai/gpt-oss-20b, cloudflare:<model chosen in the benchmark>`. All three are called through plain `httpx` against OpenAI-compatible endpoints, so no SDKs.
-- For each provider: strict JSON schema in the request where supported → Pydantic validation of the reply → on invalid JSON, timeout, 429 or 5xx, move to the next provider. One attempt per provider per request: no retry storms. `retry-after` puts that provider on hold.
+- One function: `generate_json(messages, schema_model, *, time_left=None) -> (schema_model, provider_name)` (built 2026-11-23). `time_left` is what remains of the request's own deadline.
+- **Providers** come from `AI_MODELS` in order (revised 2026-11-23, owner request). Default: `groq:openai/gpt-oss-120b,gemini:gemini-flash-latest,openrouter:openrouter/free`. Gemini's alias and OpenRouter's free router were checked that day; free-tier model names change, so they live in config. A provider whose key is not set is skipped. All are called through plain `httpx` against OpenAI-compatible `/chat/completions` endpoints (key in the `Authorization` header, never in the URL), so no SDKs. Cloudflare can be added later as one line in `PROVIDER_URLS` plus `AI_PROVIDER_NAMES`.
+- For each provider: `response_format: json_object` (supported by all three; correctness comes from **our** Pydantic validation, not the provider) → on timeout, connection error, 429, any non-200, non-JSON or the wrong shape, move to the next provider. One attempt per provider per request: no retry storms. `Retry-After` puts that provider on hold (1–600 s, default 60); a timeout (only when the call had the full 25 s), connection error or 5xx holds it for 30 s, so a dead provider does not cost 25 s on every request (a bad answer does not hold it). Per call `AI_TIMEOUT_SECONDS` (25). **One 55 s deadline per request**, started before the catalogue fetch and shared by the answer and its repair (`time_left`); a provider is not started with under 10 s left, and running out of time counts as "every provider failed", so the rules path answers.
+- **Threads:** the endpoint is a plain `def`, so each draft holds one of the thread pool's workers (anyio default 40, the same as Cloud Run concurrency) for up to 55 s. Many drafts at the same moment on one instance could delay other `def` endpoints. Not limited yet; a cap on concurrent AI calls is the fix if it shows up.
+- Logs: provider, outcome label, latency, token counts. Never the key, the prompt, the reply, a response body or exception text. `httpx`/`httpcore` loggers are held at WARNING.
 - **Budget guard** (`budget.py`): before a call, check `ai_usage` for today against the model's daily and per-minute token limits (Groq free: 200,000 a day, 8,000 a minute per model). After a call, add the real token counts. The nightly block batch stops at ~50% of what's left.
 - **Cache** (`ai_cache`): key = sha256 of every input the model receives + model + prompt version. Only validated output is stored.
-- **Where AI is used in v1:** block text (nightly batch); Stay/Food text per destination × category × band; packing lists per destination × month × length band (1–3, 4–7, 8–14 days) × sorted activity kinds. Never at plan time (see README decisions). Never Gemini's free tier for real users.
+- **Where AI is used in v1:** the plan draft (section 4a; revised 2026-11-23, it was "never at plan time"); block text (nightly batch); Stay/Food text per destination × category × band; packing lists per destination × month × length band (1–3, 4–7, 8–14 days) × sorted activity kinds. Gemini's and OpenRouter's free tiers are used only as plan-draft fallbacks, because those prompts hold catalogue rows and days/pace/interests only, never user data (the earlier rule "never Gemini's free tier for real users" is relaxed for this case only).
 - **Prompt rules:** the model receives only catalogue rows and source text; it may only pick IDs from lists it is given; prices, hours and URLs are never in its output.
 
 ## 6. Adapters (`adapters/`)
@@ -88,7 +104,8 @@ Deterministic for the same inputs (seeded by the inputs), so tests can pin exact
 |---|---|
 | 5 plans per user per day (S18 "today's plan limit") | count today's `plan_requests` rows; 429 `plan_limit_reached` |
 | One generation in flight per user | partial unique index on `plan_requests (user_id) where status = 'running'`; 409 `generation_in_progress`. A `running` row older than 2 minutes is marked `failed` first, so a crashed instance never blocks a user |
-| 60 requests per minute per user, all endpoints | in-memory sliding window. `shortcut: counts per Cloud Run instance (max 2), move to a DB counter if instances grow` |
+| 60 requests per minute per user, all endpoints | in-memory sliding window (`app/limits.py`, built 2026-11-23; used by `/plans/draft` so far). `shortcut: counts per Cloud Run instance (max 2), reset on restart; move to a DB counter if instances grow` |
+| 10 new AI plan drafts per hour per user (`PLAN_AI_PER_HOUR`) | same in-memory window, counted only on a cache miss; 429 `plan_limit_reached`. Interim until the DB-backed daily limit above (C5) |
 | AI tokens | budget guard (section 5) |
 | Wikimedia, MET | the jobs' polite-fetch rules; the API makes no Wikimedia calls |
 
@@ -98,7 +115,8 @@ Deterministic for the same inputs (seeded by the inputs), so tests can pin exact
 - Codes and statuses are listed in [api-contract.md](api-contract.md).
 - **Database errors are logged without their message.** psycopg messages can carry user input (`Key (email)=(x) already exists`, `invalid input syntax for type uuid: "x"`), and a traceback prints them too. So only the class name, the SQLSTATE and the request path are logged (`errors.py`). Validation errors log the field and the kind of problem, never the submitted value. Connection trouble → 503 `service_unavailable`; any other database error → 500 `internal_error`.
 - A failed outside call degrades only its own part: weather down → "Weather not available" in that fact; FX down → typed amounts only + "Conversion not available".
-- Timeouts: AI 45 s per provider with a 55 s overall cap (S18 gives up at 60 s); weather, FX and partners 6–8 s.
+- Timeouts: AI 25 s per provider (`AI_TIMEOUT_SECONDS`) with a 55 s overall cap (S18 gives up at 60 s); catalogue 6 s; weather, FX and partners 6–8 s.
+- Specific codes (`catalogue_unavailable`, `ai_unavailable`, `plan_invalid`, `destination_not_available`, `plan_limit_reached`, …) are raised as `ApiError` subclasses (`errors.py`): each carries its status, code and a safe message. Its constructor text goes to the log only.
 
 ## 9. Account deletion (S05)
 
@@ -118,7 +136,12 @@ Deterministic for the same inputs (seeded by the inputs), so tests can pin exact
 | `API_DATABASE_URL` | Postgres as `api_server` through the session pooler (login `api_server.<project_ref>`, expected from Supavisor's `<role>.<tenant>` format; confirmed by the smoke test). The only database URL the backend and Cloud Run get. Written by `scripts/set_api_password.py`; the app refuses to start if it logs in as anyone else |
 | `ADMIN_DATABASE_URL` | the `postgres` admin login for the migration scripts only. Never deployed |
 | `SUPABASE_SERVICE_ROLE_KEY` | account deletion only |
-| `GROQ_API_KEY`, `CF_ACCOUNT_ID`, `CF_AI_TOKEN`, `AI_MODELS` | AI chain |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | AI chain; each optional (empty = that provider is skipped; none = rules-only drafts) |
+| `AI_MODELS` | provider order and models, `name:model,…` (default in section 5) |
+| `AI_TIMEOUT_SECONDS` (default 25) | per AI call |
+| `CATALOGUE_BASE_URL` (default `https://voyagehub-catalogue.pages.dev`) | published catalogue; public, not a secret |
+| `PLAN_AI_PER_HOUR` (default 10) | new AI plan drafts per user per hour |
+| `CF_ACCOUNT_ID`, `CF_AI_TOKEN` | Cloudflare AI (not wired yet) |
 | `CONTACT_EMAIL`, `APP_WEBSITE` | User-Agent |
 | `OPEN_METEO_ALLOWED` | weather fallback switch (false once the app earns money) |
 | `VIATOR_API_KEY`, `TRAVELPAYOUTS_TOKEN` | partner features; empty = feature off |
@@ -143,6 +166,8 @@ The app's keys never appear here, and these never appear in the app. Settings fa
 
 - Whether `set local role` + claims works through the Supavisor *transaction* pooler (only the session pooler is used and tested; prepared statements are off so either works). Pool: 1–5 connections per instance, 120 s idle drop; the role's limits (15 s statements, 30 s idle-in-transaction) are migration 9 and are smoke-tested through the pooler; the real connection cap is 15, see section 11.
 - A real Supabase-issued access token has never been run through `auth.py` (it is tested with locally generated ES256 keys and the live key list's shape); that needs a signed-in user.
-- AI JSON validity, latency and tokens per call per provider (Phase C benchmark); whether Groq strict mode enforces `enum` values.
+- AI JSON validity, latency and tokens per call per provider (Phase C benchmark); whether Groq strict mode enforces `enum` values. The plan-draft AI path has only been run against fakes; no real Groq, Gemini or OpenRouter call has been made yet. Whether `gemini-flash-latest` and `openrouter/free` honour `response_format: json_object` is unverified (our validation catches it if they don't).
+- **Parked (owner, 2026-11-24): `httpx2` warning.** Starlette 1.10 warns that using `httpx` with its TestClient is deprecated and suggests installing `httpx2`. Tests pass; it's only a warning. Decide (and get approval for any new dependency) before the next Starlette/FastAPI upgrade.
+- AI free text (day titles, notes) cannot be proven free of invented claims: prices, links, durations and times are blocked and length is capped, but a wrong sentence can still pass.
 - The Cloud Run free-tier region list and the spend cap's minimum amount.
 - Viator and Travelpayouts details (India coverage, INR, display rules), at their sign-ups.

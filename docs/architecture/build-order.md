@@ -62,6 +62,7 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | C2 | Assembler: filters and slot filling, with the Jaipur golden test. **Input is the published `cities/<slug>.json`** (pipeline revision, 2026-11-10), not database rows | 5 | |
 | C3 | Assembler: travel legs, meals, rest, checks, free time | 4 | |
 | C4 | Budget lines + FX use; `POST /v1/plans` saving in one transaction | 4 | |
+| C0 | **Done 2026-11-23 (owner request, ahead of order):** `POST /v1/plans/draft`: AI picks catalogue block ids (Groq → Gemini → OpenRouter), a rules fallback when no AI answers, `check_plan` + `build_draft`, in-memory per-minute and per-hour limits. Not saved. See backend.md section 4a. | — | |
 | C5 | Limits (`plan_requests`, per-minute); `regenerate`. **Rate limiting is built here, together with `POST /v1/plans` (C4):** per-user 60 requests/minute (in-memory window), 5 plans/day, one generation in flight. Until then no endpoint is rate limited (the PR #10 security review flagged this). | 4 | |
 
 ## Phase D · Other backend features (5 sessions, ~17 h)
