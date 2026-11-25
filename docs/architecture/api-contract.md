@@ -27,8 +27,8 @@ All money fields are `*_minor` integers + ISO codes, passed straight to MoneyTex
 
 - Files are plain `GET`s with ETag; the app sends `If-None-Match` and treats `304` as "unchanged". `index.json` carries the schema version and build time, so the app can ignore a file whose major schema version it does not know.
 - The 2-year rule for Wikivoyage prices and hours is applied when the files are built. The app still checks each `as_of` date when it shows hours or a price.
-- **Still read from Supabase** (personal data): `favourites`, `destination_requests`, `profiles`, `trips`, `trip_days`, `activities`, `trip_members`, `trip_budget_lines`, `expenses`, `packing_items`, and the `destinations` registry (id, slug, name, country code, status) that trips and favourites point to.
-- **`activities` stores a catalogue place by `place_key` plus a snapshot of its title and coordinates** (database.md section 9), not by a foreign key, so a trip survives catalogue changes. Screens that showed "`places_visible` for pins" read the snapshot.
+- **Personal data** (`favourites`, `destination_requests`, `profiles`, `trips`, `trip_days`, `activities`, `trip_members`, `trip_budget_lines`, `expenses`, `packing_items`) stays in Supabase. **For now the app reads and writes trips and favourites through the backend** (`/v1/trips`, `/v1/favourites`, section 3), not the Data API directly (revised 2026-11-24). Trips and favourites are keyed by the **city slug** (migration 10); there is no destinations registry row behind them.
+- **A saved plan block is an `activities` row with `block_key`, `place_key` (its first stop) and `details`**, a server-built snapshot of the block as the plan showed it (database.md section 9), not a foreign key, so a trip survives catalogue changes. Screens that showed "`places_visible` for pins" read the snapshot's stops.
 
 | Screen | Reads (table or view → fields) | Writes |
 |---|---|---|
@@ -69,28 +69,55 @@ Every response carries `X-Request-Id`. Messages are safe to show; the app maps c
 
 `200 {"data": {"status": "ok", "version": "0.1.0"}}`. No auth.
 
-### `POST /v1/plans` 🔒 (S18)
+### `POST /v1/plans` 🔒 (S18: save a draft as a trip; built 2026-11-24)
 
-Request:
+The app first gets a draft (`POST /v1/plans/draft`, below), then saves the user's choice. Request (unknown fields are refused, at every level):
 
 ```json
 {
-  "destination_id": "uuid",
-  "origin_code": "DEL",
-  "start_date": "2026-12-10",
-  "days": 3,
+  "city": "jaipur", "days": 2, "pace": "standard", "interests": ["history", "food"],
+  "plan": { "days": [
+    { "title": "Old city and gardens", "blocks": [ { "id": "jaipur-a01-morning-01", "note": "Go early." }, { "id": "jaipur-a07-afternoon-01" } ] },
+    { "blocks": [ { "id": "jaipur-a03-full_day-01" } ] } ] },
+  "generated_by": { "provider": "groq", "prompt_version": "plan-draft-v1" },
+  "title": "Pink City weekend",
   "travellers": 2,
-  "budget_minor": 1500000,
-  "budget_currency": "INR",
-  "interests": ["history", "food"],
-  "pace": "standard"
+  "budget_minor": 1500000, "budget_currency": "INR",
+  "start_date": "2026-12-10", "origin_code": "DEL"
 }
 ```
 
-- `start_date` optional (undated plan → Trips › Saved). `days` 1–14 is always required; with a start date, the end date is `start + days − 1`.
-- `interests`: up to 6 from the fixed list (history, architecture, spiritual, food, nature, markets, photography, family, nightlife, shopping, adventure, relaxing).
-- Response `201 {"data": {"trip_id": "uuid"}}`. The plan is already saved; the app opens S19 and reads the trip from Supabase.
-- Typical time: a few seconds (no AI call). The app shows one honest indeterminate indicator and gives up at 60 s.
+- `city`, `days`, `pace`, `interests`: same rules as the draft. `plan` is **only the draft's choices**: block ids, and the AI's day titles (≤ 60) and notes (≤ 160). There is no place for names, minutes, prices, stops or photos; sending them is a `422 validation_error`.
+- The server re-checks every id, day shape, pace cap and AI-text rule against today's catalogue, then rebuilds every fact from it. A plan that no longer passes is `422 plan_rejected` ("Make a new draft"). With `provider: "rules"`, any titles or notes sent are dropped (a rules plan has no AI text).
+- `title` optional, 1–80 after trimming (default "Jaipur: 2 days"). `travellers` 1–50. `budget_minor` > 0 with an ISO `budget_currency`, stored exactly as typed. `start_date` optional (undated plan → Trips › Saved); with one, the end date is `start + days − 1` and each day gets its date. `origin_code` optional (3 capital letters).
+- Response `201 {"data": {"trip_id": "uuid"}}`. Trip, days and one activity per block are saved in one transaction (all or nothing). The app opens S19 with `GET /v1/trips/{id}`.
+- Errors: `401`, `422 validation_error`, `422 plan_rejected`, `404 not_found` (city not in the catalogue), `422 destination_not_available`, `429 rate_limited`, `503 catalogue_unavailable`, `503 service_unavailable` (no database). Budget lines and FX (rest of C4) come later.
+
+### `GET /v1/trips?limit=20&cursor=…` 🔒 (S32 My Trips)
+
+The user's trips (active membership), newest first. `limit` 1–50 (default 20); `cursor` is the opaque `next_cursor` from the previous page (a changed cursor is `422`).
+
+```json
+{ "data": { "trips": [ { "id": "uuid", "city_slug": "jaipur", "title": "Pink City weekend", "days": 2,
+    "start_date": "2026-12-10", "end_date": "2026-12-11", "travellers": 2,
+    "budget_minor": 1500000, "budget_currency": "INR", "pace": "standard", "created_at": "…" } ],
+  "next_cursor": "…" | null }, "error": null }
+```
+
+### `GET /v1/trips/{trip_id}` 🔒 (S19)
+
+`{"data": {"trip": {…summary fields, "interests", "origin_code", "catalogue_version", "generated_by": {"provider", "prompt_version"}}, "days": [ …same shape as the draft's days, plus "date" ], "disclaimer", "credits"}}`. Blocks come from the saved snapshots (so the trip reads the same after the catalogue changes); day titles, minutes and costs use the draft's rules. Someone else's trip and an unknown id are both `404 not_found` (never 403).
+
+### `DELETE /v1/trips/{trip_id}` 🔒 (S19, S32)
+
+Owner only. Days and activities go with it. `200 {"data": {"deleted": true}}`; `404` when there was nothing of yours to delete.
+
+### `GET /v1/favourites`, `PUT` / `DELETE /v1/favourites/{city_slug}` 🔒 (S11, S34)
+
+- `GET`: `{"data": {"favourites": [ {"city_slug": "jaipur", "created_at": "…"} ]}}`, newest first (at most 500).
+- `PUT`: the slug must be in the published catalogue index (any tier, so browse-only cities count), else `404 not_found` and nothing is written. Idempotent. `200 {"data": {"city_slug": "jaipur", "favourite": true}}`.
+- `DELETE`: idempotent (also for a city that has left the catalogue). `200 {"data": {"city_slug": "jaipur", "favourite": false}}`.
+- A slug that fails the pattern is `422` before anything is read.
 
 ### `POST /v1/plans/draft` 🔒 (built 2026-11-23; not saved)
 
@@ -190,9 +217,9 @@ No body. Inserts AI items (`source = 'ai'`) the trip doesn't already have and ne
 
 Viator Basic Access results, cached ≤ 1 hour, each with price, currency, fetch time, a Viator link and, only if Viator's display rules allow, its rating credited to Viator. `404 feature_unavailable` until the sign-up.
 
-### `DELETE /v1/account` 🔒 (S05)
+### `DELETE /v1/me` 🔒 (S05; built 2026-11-24, renamed from `/v1/account`)
 
-Body `{"confirm": "DELETE"}`. `200 {"data": {"deleted": true}}`, then the app signs out. Any failure → `502 account_delete_failed`, and nothing was deleted.
+Body `{"confirm": "DELETE"}` (anything else is `422`). `200 {"data": {"deleted": true}}`, then the app signs out. The backend first asks Supabase whether the session is still good: if not, `401` and nothing is deleted. A Supabase failure → `502 account_delete_failed`, and nothing was deleted. `503 service_unavailable` when account deletion is not configured on the server. The trips, days, activities, favourites and profile go in the same delete.
 
 ## 4. Error codes
 
@@ -205,11 +232,12 @@ Body `{"confirm": "DELETE"}`. `200 {"data": {"deleted": true}}`, then the app si
 | 404 | `feature_unavailable` | partner feature not switched on | hide the card |
 | 409 | `generation_in_progress` | a plan is already being made for this user | "We're still building your last plan" |
 | 409 | `version_conflict` | regenerate on a stale version | refetch |
+| 422 | `plan_rejected` | `POST /plans`: the saved choices no longer pass the plan rules against today's catalogue | "This plan no longer matches the catalogue. Make a new draft." |
 | 422 | `destination_not_available` | destination not published, or not plannable (`"plannable": false`: no auto-checked blocks yet) | "Not in VoyageHub yet" |
 | 429 | `plan_limit_reached` | 5 plans today (C5); for `/plans/draft` today: 10 new AI generations an hour (`Retry-After`) | "You've reached today's plan limit" |
 | 429 | `rate_limited` | over 60 requests a minute (`Retry-After` header) | wait and retry once |
 | 502 | `upstream_unavailable` | an outside source failed and there's no fallback | that part says "Not available" |
-| 502 | `account_delete_failed` | Auth Admin call failed | "Nothing was deleted. Try again." |
+| 502 | `account_delete_failed` | `DELETE /me`: the Supabase session check or Auth Admin call failed | "Nothing was deleted. Try again." |
 | 502 | `plan_invalid` | `/plans/draft`: the AI's plan still broke the rules after one repair and the rules fallback failed too | "We could not build a reliable plan. Try again." |
 | 503 | `ai_unavailable` | every AI provider failed or the budget is used (for `/plans/draft`: only when even the rules path fails) | per screen (S25: "Add your own") |
 | 503 | `catalogue_unavailable` | the published catalogue could not be read and no copy under an hour old is held | retry later |

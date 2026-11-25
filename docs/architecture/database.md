@@ -1,7 +1,8 @@
 # Database (Supabase Postgres)
 
 - **Date:** 2026-11-10 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–9 are **applied** to the dev project and frozen (change them only with a new migration). The owner verified on 2026-11-10 that 8 and 9 are applied; the comment inside file 9 still says "NOT applied" because applied files are not edited.
-- **Planned change (approved 2026-11-10, not written yet):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 10 is applied, the tables and policies below stay exactly as they are.
+- **Migration 10 (written 2026-11-24, NOT applied):** trips and favourites are keyed by catalogue **slug** instead of a `destinations` row, and a saved plan block keeps a server-built snapshot (section 9). Owner decision 2026-11-24.
+- **Planned change (approved 2026-11-10, now migration 11, B15):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 11 is applied, the catalogue tables and policies below stay exactly as they are.
 - **Based on:** screen-plan §4 (data per entity and the group-trip rules), data-sources §11 (day blocks, fees, "Report a price").
 
 ## 1. Rules the schema enforces
@@ -26,8 +27,9 @@
 | 7 | `…120700_roles_and_grants.sql` | roles `catalogue_importer` and `api_server` (NOLOGIN), all grants, importer and backend policies |
 | 8 | `…150000_security_advisor_fixes.sql` | new table `place_hours` (hours moved out of `places`), row policies and column grants on `places`, `place_hours`, `place_prices`, invoker views, membership helpers moved to schema `private`, index `activities (trip_id, day_id)` replacing `activities_trip_idx` |
 | 9 | `…180000_api_server_limits.sql` | role settings for `api_server`: `CONNECTION LIMIT 25`, `statement_timeout = 15s`, `idle_in_transaction_session_timeout = 30s`. The real connection cap is the pooler's Pool Size (15), see backend.md section 11 |
+| 10 | `20261124120000_user_data_by_slug.sql` (**not applied**) | `trips.city_slug` (NOT NULL, slug pattern) + `catalogue_version`, `destination_id` nullable, insert policy = "created by me" only; `activities.block_key`, `place_key`, `details` (a JSON object ≤ 16 KB, no client update grant); `favourites` re-keyed to `(user_id, city_slug)`. Safe only while trips and favourites are empty |
 
-`supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 73 checks, including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
+`supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 84 checks (73 before migration 10), including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
 
 ## 3. Tables in plain words
 
@@ -60,17 +62,17 @@
 | Table | One row is… | Notes |
 |---|---|---|
 | `profiles` | a user's settings | display name (1–50), home currency. Created automatically at sign-up (name from Google when available). Theme stays on the device |
-| `favourites` | a hearted destination | user + destination, unique pair |
+| `favourites` | a hearted city | user + city slug, unique pair (by `destination_id` until migration 10) |
 | `destination_requests` | "Request this destination" | one request per city per user |
 
 ### Trips (shared by members)
 
 | Table | One row is… | Notes |
 |---|---|---|
-| `trips` | a trip | created by, destination (published only), title, origin code, optional start/end dates, **days 1–14 (must match the dates)**, travellers, **trip budget** minor + currency, interests, pace, cover photo, how the plan was made (generator, model, prompt version, time), `version` |
+| `trips` | a trip | created by, city slug (checked against the published catalogue by the backend; migration 10) and the catalogue file version it was planned from, title, origin code, optional start/end dates, **days 1–14 (must match the dates)**, travellers, **trip budget** minor + currency, interests, pace, cover photo, how the plan was made (generator, model, prompt version, time), `version` |
 | `trip_members` | a person on a trip | role (owner/editor/viewer), status, invited by, joined at. **Exactly one owner**, added by a trigger in the same statement as the trip |
 | `trip_days` | a day of a trip | day number (1–14), optional date, title |
-| `activities` | a stop in the plan | day (must be a day of the same trip), fractional position, kind, times, title, catalogue place **or** free-text place, block, AI text, note, estimated cost (both amount and currency or neither), source (plan/user), created by, `version` |
+| `activities` | a stop in the plan | day (must be a day of the same trip), fractional position, kind, times, title, catalogue place **or** free-text place, block, AI text, note, estimated cost (both amount and currency or neither), source (plan/user), created by, `version`. A saved plan block (migration 10) has `block_key`, `place_key` and `details`, the server-built snapshot of the block (slot, minutes, walk, stops with coordinates/photo/credit, cost pair, catalogue version) |
 | `trip_budget_lines` | the planned amount for one category | stay/food/activities/transport/flights, amount minor + currency, basis (estimate/user), source note |
 | `expenses` | money spent | title, amount minor (> 0) + currency as typed, category (+ other), date, note, created by, **paid by** (UI in v1.1; must be a member) |
 | `packing_items` | an item to pack | label (unique per trip, ignoring case), group, quantity, packed, source (ai/user), position, created by |
@@ -96,7 +98,7 @@ The definitions from the screen plan are used as-is: **trip budget** = everyone,
 | `day_blocks`, `day_block_stops`, `travel_times` | none | none | read **owner-approved** blocks of published cities | read and write |
 | `profiles` | none | read and update own (name, home currency) | as the user only | none |
 | `favourites`, `destination_requests` | none | own rows | as the user only | none |
-| `trips` | none | read if member; create for self (published city only); update if owner/editor (listed columns); delete if owner | as the user only | none |
+| `trips` | none | read if member; create for self (after migration 10 the slug is checked by the backend, not RLS); update if owner/editor (listed columns); delete if owner | as the user only | none |
 | `trip_members` | none | read members of own trips (no writes in v1) | as the user only | none |
 | days, activities, budget lines, expenses, packing | none | read if member; write if owner/editor | as the user only | none |
 | `fx_rates`, `ai_cache`, `ai_usage` | none | none | read and write | read and write |
@@ -131,7 +133,7 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 
 **Known gaps to close in v1.1** (from the database review, 2026-11-09; harmless while every trip has one member):
 
-- **Faked AI labels.** A client may insert an activity with `source = 'plan'` and its own `ai_text`, or a budget line with `basis = 'estimate'`. In v1 that only fools the user themself. Before editors exist, move those fields behind a `SECURITY DEFINER` function that only `api_server` may call, and narrow the client insert grants to user fields.
+- **Faked AI labels and snapshots.** A client may insert an activity with `source = 'plan'` and its own `ai_text` or `details` snapshot (migration 10), a trip with any `city_slug`, or a budget line with `basis = 'estimate'`, straight through the Data API. In v1 that only fools the user themself; the backend API never trusts the app and rebuilds every fact from the catalogue. Before editors exist, move those fields behind a `SECURITY DEFINER` function that only `api_server` may call, and narrow the client insert grants to user fields.
 - **Owner deletes their account while others remain.** The trip survives with no owner row and nobody can delete it. Fix: the hand-over step above (promote the longest-standing editor).
 - **Two members leaving at the same moment** can both see "someone else is still here". Fix: lock the trip row inside `delete_memberless_trip`.
 - **Day rows beyond `days`.** Changing `trips.days` doesn't trim `trip_days`. Today only the backend's regenerate changes `days` and it rewrites the days; enforce with a trigger if clients ever can.
@@ -154,19 +156,29 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 - Approved `photos` rows expose `approved_by` and `last_checked_at` to clients. Harmless (it's the owner's name or initials); narrow with column grants if wanted.
 - The database review was by reading only; it found one HIGH issue (`INSERT … RETURNING` on trips, now documented and tested as a known limit) and several medium ones (fixed: base-table bypass of the 2-year rule, missing indexes; deferred: the v1.1 gaps above).
 
-## 9. Planned: migration 10 (approved 2026-11-10; written in session B15, applied by the owner)
+## 9. Migration 10 (written 2026-11-24) and planned migration 11 (B15)
+
+### 9a. Migration 10: user data by slug (written, **not applied**)
+
+**Why.** The catalogue is published as static files, so `destinations`, `places` and `day_blocks` stay empty (checked on the dev project 2026-11-24: 0 rows in each, and in `trips`, `favourites` and `auth.users`). Trips and favourites needed a published `destinations` row, so nothing could be saved at all. Owner decision 2026-11-24: key user data by catalogue slug.
+
+**What it does:** see the migration table in section 2. The backend checks every slug against the published catalogue before it writes (`POST /v1/plans`, `PUT /v1/favourites/{slug}`); the database checks only the slug pattern. A saved block keeps its catalogue key plus a snapshot, so a trip survives catalogue changes. `rls_test.sql` now covers slug trips and favourites, the snapshot checks, that a client can't insert a trip for someone else, and that deleting the auth user removes the profile, favourites, trip memberships, trips, days and activities.
+
+**Rehearsal:** `python -m scripts.db_rls_test <ref> --rehearse` (always rolled back) before the owner applies it. Until it is applied, a plain `db_rls_test` run fails, because the RLS test already expects the slug columns.
+
+### 9b. Planned: migration 11 (approved 2026-11-10 as "migration 10"; written in session B15, applied by the owner)
 
 **Why.** The catalogue grows to the whole world, and every app read of it would use Supabase's 5 GB/month egress and 500 MB database. So the catalogue is published as static files (catalogue-pipeline.md sections 1 and 9) and Supabase keeps only personal data. The tables in section 3 stay as the pipeline's **working data**: in this project for India, then in Neon's free plan if it outgrows ~250 MB (every query is scoped by country, so the move is a dump and a new connection string).
 
-**What migration 10 will do** (nothing here is built or applied yet):
+**What migration 11 will do** (nothing here is built or applied yet):
 
 | # | Change | Reason |
 |---|---|---|
 | a | Revoke `anon` and `authenticated` access to the catalogue, block and routing tables and to the views `places_visible` and `place_prices_visible` | The app reads static files instead |
-| b | Keep `destinations` readable, **listed columns only** (id, slug, name, country code, status), as a thin registry | Trips keep their foreign key and the "published city only" rule on `trips.destination_id` |
-| c | `activities`: replace the foreign key to `places` with `place_key` (the catalogue's stable key) plus a snapshot of title and coordinates | A trip must survive catalogue changes and a move of the working data to Neon |
+| b | Keep `destinations` readable, **listed columns only** (id, slug, name, country code, status), as a thin registry, if still wanted (trips no longer need it since migration 10) | `trips.destination_id` is nullable and unused after migration 10 |
+| c | ~~`activities`: `place_key` plus a snapshot~~ | Done in migration 10 (`place_key`, `block_key`, `details`) |
 | d | The `api_server` policy for owner-approved blocks becomes unused (the planner reads city JSON) | Left in place until a later clean-up; harmless |
 
 **What the B4 output has no column for yet (decide in B15).** `destinations`: the Wikipedia licence, revision, permalink and history link (only `wiki_summary`, its URL and fetch time exist, and a check ties the first two together); `timezone_basis` and the time-zone credit; `timezone` is NOT NULL, so destinations without a zone (78 after B4c, no coordinate or a disputed border) stay `draft`. `places`: the coordinate's source (Wikivoyage or Wikidata) and any flag, the UNESCO badge and its parent site's ID and label (`is_unesco` alone cannot say "Part of UNESCO World Heritage Site: <site>"). `data_source` has no `wikidata` value. Coordinates held back as `via_link_unverified` are not loaded.
 
-`supabase/tests/rls_test.sql` is updated in the same session, and the migration is rehearsed with `python -m scripts.db_rls_test <ref> --rehearse` (always rolled back) before the owner applies it. Applied files 1–9 are not edited.
+`supabase/tests/rls_test.sql` is updated in the same session, and the migration is rehearsed with `python -m scripts.db_rls_test <ref> --rehearse` (always rolled back) before the owner applies it. Applied files are not edited.

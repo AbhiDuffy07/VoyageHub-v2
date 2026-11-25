@@ -73,6 +73,19 @@ non-saving endpoint; sections 4.1–4.9 still describe the saving `POST /v1/plan
 6. **Rules fallback** (`planner/rules.py`): when no provider is configured (`no_providers`), every provider fails or time runs out (`all_failed`, also during the repair), or the AI's plan is still invalid after the repair (`ai_invalid`), each day takes the first unused `morning` block that fits the cap, then the first unused `afternoon` block that fits what's left; a still-empty day takes a `full_day` block (or a day-trip block too long to pair). Always catalogue order within a slot. No AI text. It passes the same `check_plan` and `build_draft`; `generated_by.provider = "rules"`. Rules drafts are not cached. Only if the rules plan fails `check_plan` (not seen in the sweep of all 70 plannable cities × 1/3/7 days × 3 paces): 502 `plan_invalid` after an `ai_invalid` answer, otherwise 503 `ai_unavailable`.
 7. **`build_draft`** (`planner/assemble.py`, pure) copies every fact from the catalogue: block title, slot, minutes, walk_km, day_trip, intro, stops (coordinates, minutes, each stop's own place photo or `null`), cost (both sides, label, complete, note). Day cost per side = sum only when every block total is known and in one currency; else `null`. Credits list every photo shown. The AI adds only day titles and notes (`title_from_ai`, `note_from_ai`). An unknown id raises; it is never skipped.
 
+### 4b. Saving a draft (`POST /v1/plans`, built 2026-11-24; part of C4)
+
+The app saves the draft the user chose. It sends only the choices (block ids, the AI's day titles and notes, trip settings). Facts have no field in the body (`extra="forbid"` at every level), so anything factual the app tries to send is a 422, never stored.
+
+1. Per-minute limit (`PlanLimits.check_request`).
+2. `CatalogueClient.get_city(slug)` (plannable only), **before** any database transaction (db.py rule: no outside calls inside one).
+3. `check_plan` again, with the same rules as the draft. Any error → 422 `plan_rejected`, logged by count only. With `provider: "rules"`, titles and notes sent are dropped first (rules plans have no AI text).
+4. `build_draft` rebuilds names, minutes, stops, coordinates, prices, photos and credits from today's catalogue (`trips/service.py: build_trip`, pure).
+5. One `as_user` transaction (`trips/store.py`, fixed SQL strings, values only as parameters): the `trips` row (uuid from the backend, no `RETURNING`; `plan_generator` `ai-draft` or `rules`, `plan_model` = the provider or null, `catalogue_version` = the city file's ETag), `trip_days` (the AI's title only; a catalogue title is rebuilt when read), one `activities` row per block (`kind = 'sight'`, `source = 'plan'`, `block_key`, `place_key` of the first stop, `ai_text` = the AI note, `details` = the block snapshot without AI text). Any failure rolls the whole save back.
+6. Reading (`GET /v1/trips/{id}`, `trips/read.py`) turns the snapshots back into the draft's day and block shape. Day titles, minutes, costs and credits use the same helpers as `build_draft` (`day_title`, `day_cost`, `credits_for` in `planner/assemble.py`), so a saved trip shows exactly what the draft showed. A snapshot that doesn't parse is a logged 500, never a silently skipped block.
+
+Lists use keyset pagination on `(created_at, id)` with an opaque base64 cursor, joined through `trip_members` so the user's own membership rows drive the query. Budget lines and FX (the rest of C4) are not built yet.
+
 ## 5. AI module (`ai/`)
 
 - One function: `generate_json(messages, schema_model, *, time_left=None) -> (schema_model, provider_name)` (built 2026-11-23). `time_left` is what remains of the request's own deadline.
@@ -104,7 +117,7 @@ non-saving endpoint; sections 4.1–4.9 still describe the saving `POST /v1/plan
 |---|---|
 | 5 plans per user per day (S18 "today's plan limit") | count today's `plan_requests` rows; 429 `plan_limit_reached` |
 | One generation in flight per user | partial unique index on `plan_requests (user_id) where status = 'running'`; 409 `generation_in_progress`. A `running` row older than 2 minutes is marked `failed` first, so a crashed instance never blocks a user |
-| 60 requests per minute per user, all endpoints | in-memory sliding window (`app/limits.py`, built 2026-11-23; used by `/plans/draft` so far). `shortcut: counts per Cloud Run instance (max 2), reset on restart; move to a DB counter if instances grow` |
+| 60 requests per minute per user, all endpoints | in-memory sliding window (`app/limits.py`, built 2026-11-23; used by every user endpoint since 2026-11-24, one shared count per user). `shortcut: counts per Cloud Run instance (max 2), reset on restart; move to a DB counter if instances grow` |
 | 10 new AI plan drafts per hour per user (`PLAN_AI_PER_HOUR`) | same in-memory window, counted only on a cache miss; 429 `plan_limit_reached`. Interim until the DB-backed daily limit above (C5) |
 | AI tokens | budget guard (section 5) |
 | Wikimedia, MET | the jobs' polite-fetch rules; the API makes no Wikimedia calls |
@@ -120,12 +133,13 @@ non-saving endpoint; sections 4.1–4.9 still describe the saving `POST /v1/plan
 
 ## 9. Account deletion (S05)
 
-`DELETE /v1/account` with `{"confirm": "DELETE"}`:
+`DELETE /v1/me` with `{"confirm": "DELETE"}` (built 2026-11-24, `routers/account.py` + `adapters/supabase_auth.py`):
 
-1. Verify the JWT **and re-check the user with Supabase** (for example `GET /auth/v1/user` with the same access token, or require a recent `iat`) before doing anything. Signing out does not revoke an access token: it stays valid until it expires (about an hour), and deletion cannot be undone. (Security review of PR #10; this applies to every other destructive endpoint too.) Check the confirmation word.
-2. One call to the Supabase Auth Admin API (`DELETE /auth/v1/admin/users/<id>`) with the service-role key.
-3. The database does the rest in that same delete transaction: `profiles`, `favourites`, `destination_requests`, `plan_requests` and `trip_members` rows cascade; the trigger on `trip_members` deletes every trip left with no active member, which cascades to its days, activities, budget lines, expenses and packing items.
-4. If step 2 fails, **nothing is deleted** (S05: "error: nothing deleted, retry").
+1. Verify the JWT and check the confirmation word (anything else is 422).
+2. **Re-check the user with Supabase:** `GET <SUPABASE_URL>/auth/v1/user` with the user's own token. It must answer 200 with the same user id; 401/403 or another id → 401 and nothing else happens. Signing out does not revoke an access token (it stays valid for about an hour), so this catches a signed-out session. (Security review of PR #10.)
+3. One call to the Supabase Auth Admin API, `DELETE /auth/v1/admin/users/<id>`, with `SUPABASE_SERVICE_ROLE_KEY`. Headers (Supabase docs, checked 2026-11-25): the key always goes on `apikey`; a legacy `service_role` JWT also goes on `Authorization: Bearer`; a new `sb_secret_…` key does not, because it is not a JWT.
+4. The database does the rest in that same delete: `profiles`, `favourites`, `destination_requests`, `plan_requests` and `trip_members` rows cascade; the trigger on `trip_members` deletes every trip left with no active member, which cascades to its days, activities, budget lines, expenses and packing items (checked by `supabase/tests/rls_test.sql` section 7).
+5. A timeout, connection error or non-2xx in step 2 or 3 → 502 `account_delete_failed`, and **nothing is deleted** (S05: "error: nothing deleted, retry"). Key or URL not set → 503 `service_unavailable` (the admin client is not even created). 8 s timeout per call. Only status codes are logged: never the key, the token or a response body.
 
 ## 10. Configuration (environment variables; names only, in `backend/.env.example`)
 
@@ -135,7 +149,7 @@ non-saving endpoint; sections 4.1–4.9 still describe the saving `POST /v1/plan
 | `SUPABASE_JWKS_URL` | optional override for the key-list URL; leave empty normally (an empty value counts as not set) |
 | `API_DATABASE_URL` | Postgres as `api_server` through the session pooler (login `api_server.<project_ref>`, expected from Supavisor's `<role>.<tenant>` format; confirmed by the smoke test). The only database URL the backend and Cloud Run get. Written by `scripts/set_api_password.py`; the app refuses to start if it logs in as anyone else |
 | `ADMIN_DATABASE_URL` | the `postgres` admin login for the migration scripts only. Never deployed |
-| `SUPABASE_SERVICE_ROLE_KEY` | account deletion only |
+| `SUPABASE_SERVICE_ROLE_KEY` | account deletion only (`DELETE /v1/me`). A legacy `service_role` key or a new `sb_secret_…` key; empty = account deletion answers 503. Server only, never in the app |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | AI chain; each optional (empty = that provider is skipped; none = rules-only drafts) |
 | `AI_MODELS` | provider order and models, `name:model,…` (default in section 5) |
 | `AI_TIMEOUT_SECONDS` (default 25) | per AI call |
@@ -168,6 +182,8 @@ The app's keys never appear here, and these never appear in the app. Settings fa
 - A real Supabase-issued access token has never been run through `auth.py` (it is tested with locally generated ES256 keys and the live key list's shape); that needs a signed-in user.
 - AI JSON validity, latency and tokens per call per provider (Phase C benchmark); whether Groq strict mode enforces `enum` values. The plan-draft AI path has only been run against fakes; no real Groq, Gemini or OpenRouter call has been made yet. Whether `gemini-flash-latest` and `openrouter/free` honour `response_format: json_object` is unverified (our validation catches it if they don't).
 - **Parked (owner, 2026-11-24): `httpx2` warning.** Starlette 1.10 warns that using `httpx` with its TestClient is deprecated and suggests installing `httpx2`. Tests pass; it's only a warning. Decide (and get approval for any new dependency) before the next Starlette/FastAPI upgrade.
+- **Saving and reading trips and favourites against the real database** (2026-11-24): all tests use a recording fake connection and fake stores. It needs migration 10 applied **and** a signed-in user (the dev project has 0 users). The SQL itself (casts, `executemany`, keyset compare) has not run on Postgres yet.
+- **The real Supabase admin delete and `/auth/v1/user` check** have only run against a fake. The header rules come from Supabase's docs; a real run needs the key in `backend/.env` and a throwaway account.
 - AI free text (day titles, notes) cannot be proven free of invented claims: prices, links, durations and times are blocked and length is capped, but a wrong sentence can still pass.
 - The Cloud Run free-tier region list and the spend cap's minimum amount.
 - Viator and Travelpayouts details (India coverage, INR, display rules), at their sign-ups.
