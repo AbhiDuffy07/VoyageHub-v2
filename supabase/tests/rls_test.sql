@@ -255,8 +255,10 @@ grant api_server to current_user;
 select test.expect(pg_has_role('api_server', 'authenticated', 'set'),
                    'api_server may switch to authenticated (migration 7 membership grant)');
 select test.expect(not exists (select 1 from pg_roles where rolname in ('api_server', 'catalogue_importer')
-                               and (rolsuper or rolbypassrls or rolcanlogin)),
-                   'server roles are NOLOGIN and do not bypass RLS');
+                               and (rolsuper or rolbypassrls)),
+                   'server roles are not superusers and do not bypass RLS');
+-- Login is deliberately not checked: both roles start NOLOGIN (migration 7), and the owner
+-- turns login on later (scripts/set_api_password.py for api_server; B15 for the importer).
 set local role api_server;
 select test.assert_enforcing('api_server');
 select test.expect((select count(*) from public.day_blocks) = 1, 'the backend sees only owner-approved blocks');
