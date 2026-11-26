@@ -1,8 +1,9 @@
 # Database (Supabase Postgres)
 
-- **Date:** 2026-11-10 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–9 are **applied** to the dev project and frozen (change them only with a new migration). The owner verified on 2026-11-10 that 8 and 9 are applied; the comment inside file 9 still says "NOT applied" because applied files are not edited.
-- **Migration 10 (written 2026-11-24, NOT applied):** trips and favourites are keyed by catalogue **slug** instead of a `destinations` row, and a saved plan block keeps a server-built snapshot (section 9). Owner decision 2026-11-24.
-- **Planned change (approved 2026-11-10, now migration 11, B15):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 11 is applied, the catalogue tables and policies below stay exactly as they are.
+- **Date:** 2026-11-10 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–10 are **applied** to the dev project and frozen (change them only with a new migration). The owner verified on 2026-11-10 that 8 and 9 are applied, and applied 10 on 2026-11-26; the comments inside files 9 and 10 still say "NOT applied" because applied files are not edited.
+- **Migration 10 (applied 2026-11-26):** trips and favourites are keyed by catalogue **slug** instead of a `destinations` row, and a saved plan block keeps a server-built snapshot (section 9). Owner decision 2026-11-24.
+- **Migration 11 (written 2026-11-26, NOT applied):** `plan_save_keys`, the Idempotency-Key store for `POST /v1/plans` (section 9). Owner decision 2026-11-26.
+- **Planned change (approved 2026-11-10, now migration 12, B15):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 12 is applied, the catalogue tables and policies below stay exactly as they are.
 - **Based on:** screen-plan §4 (data per entity and the group-trip rules), data-sources §11 (day blocks, fees, "Report a price").
 
 ## 1. Rules the schema enforces
@@ -27,9 +28,10 @@
 | 7 | `…120700_roles_and_grants.sql` | roles `catalogue_importer` and `api_server` (NOLOGIN), all grants, importer and backend policies |
 | 8 | `…150000_security_advisor_fixes.sql` | new table `place_hours` (hours moved out of `places`), row policies and column grants on `places`, `place_hours`, `place_prices`, invoker views, membership helpers moved to schema `private`, index `activities (trip_id, day_id)` replacing `activities_trip_idx` |
 | 9 | `…180000_api_server_limits.sql` | role settings for `api_server`: `CONNECTION LIMIT 25`, `statement_timeout = 15s`, `idle_in_transaction_session_timeout = 30s`. The real connection cap is the pooler's Pool Size (15), see backend.md section 11 |
-| 10 | `20261124120000_user_data_by_slug.sql` (**not applied**) | `trips.city_slug` (NOT NULL, slug pattern) + `catalogue_version`, `destination_id` nullable, insert policy = "created by me" only; `activities.block_key`, `place_key`, `details` (a JSON object ≤ 16 KB, no client update grant); `favourites` re-keyed to `(user_id, city_slug)`. Safe only while trips and favourites are empty |
+| 10 | `20261124120000_user_data_by_slug.sql` (applied 2026-11-26) | `trips.city_slug` (NOT NULL, slug pattern) + `catalogue_version`, `destination_id` nullable, insert policy = "created by me" only; `activities.block_key`, `place_key`, `details` (a JSON object ≤ 16 KB, no client update grant); `favourites` re-keyed to `(user_id, city_slug)`. Safe only while trips and favourites are empty |
+| 11 | `20261126120000_plan_save_keys.sql` (**not applied**) | `plan_save_keys (user_id, key, request_hash, trip_id, created_at)`, primary key `(user_id, key)`; deleted with the account and with the trip; the user reads, adds (only for a trip they created) and deletes own rows, no update grant |
 
-`supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 84 checks (73 before migration 10), including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
+`supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 94 checks (84 before migration 11, 73 before migration 10), including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
 
 ## 3. Tables in plain words
 
@@ -98,6 +100,7 @@ The definitions from the screen plan are used as-is: **trip budget** = everyone,
 | `day_blocks`, `day_block_stops`, `travel_times` | none | none | read **owner-approved** blocks of published cities | read and write |
 | `profiles` | none | read and update own (name, home currency) | as the user only | none |
 | `favourites`, `destination_requests` | none | own rows | as the user only | none |
+| `plan_save_keys` | none | read, add (own trip only) and delete own rows; no update | as the user only | none |
 | `trips` | none | read if member; create for self (after migration 10 the slug is checked by the backend, not RLS); update if owner/editor (listed columns); delete if owner | as the user only | none |
 | `trip_members` | none | read members of own trips (no writes in v1) | as the user only | none |
 | days, activities, budget lines, expenses, packing | none | read if member; write if owner/editor | as the user only | none |
@@ -156,21 +159,29 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 - Approved `photos` rows expose `approved_by` and `last_checked_at` to clients. Harmless (it's the owner's name or initials); narrow with column grants if wanted.
 - The database review was by reading only; it found one HIGH issue (`INSERT … RETURNING` on trips, now documented and tested as a known limit) and several medium ones (fixed: base-table bypass of the 2-year rule, missing indexes; deferred: the v1.1 gaps above).
 
-## 9. Migration 10 (written 2026-11-24) and planned migration 11 (B15)
+## 9. Migrations 10 and 11, and planned migration 12 (B15)
 
-### 9a. Migration 10: user data by slug (written, **not applied**)
+### 9a. Migration 10: user data by slug (applied 2026-11-26)
 
 **Why.** The catalogue is published as static files, so `destinations`, `places` and `day_blocks` stay empty (checked on the dev project 2026-11-24: 0 rows in each, and in `trips`, `favourites` and `auth.users`). Trips and favourites needed a published `destinations` row, so nothing could be saved at all. Owner decision 2026-11-24: key user data by catalogue slug.
 
 **What it does:** see the migration table in section 2. The backend checks every slug against the published catalogue before it writes (`POST /v1/plans`, `PUT /v1/favourites/{slug}`); the database checks only the slug pattern. A saved block keeps its catalogue key plus a snapshot, so a trip survives catalogue changes. `rls_test.sql` now covers slug trips and favourites, the snapshot checks, that a client can't insert a trip for someone else, and that deleting the auth user removes the profile, favourites, trip memberships, trips, days and activities.
 
-**Rehearsal:** `python -m scripts.db_rls_test <ref> --rehearse` (always rolled back) before the owner applies it. Until it is applied, a plain `db_rls_test` run fails, because the RLS test already expects the slug columns.
+**Applied** by the owner on 2026-11-26 with `db_apply --apply`, after a passing `--rehearse`; the plain RLS test passed afterwards.
 
-### 9b. Planned: migration 11 (approved 2026-11-10 as "migration 10"; written in session B15, applied by the owner)
+### 9b. Migration 11: plan save keys (written 2026-11-26, **not applied**)
+
+**Why.** A double tap on "Save", or a retry after a lost reply, must save one trip. The app sends an `Idempotency-Key` with `POST /v1/plans`; the backend keeps (user, key) → trip for 24 hours and answers a repeat with the trip already saved (api-contract.md). It is a table, not memory, because the backend runs on up to 2 Cloud Run instances and restarts. Owner decision 2026-11-26; this took the number 11, so the catalogue lock-down below is now 12.
+
+**What it does:** see the migration table in section 2. The backend writes the key in the same `as_user` transaction as the trip, after it, so a second save with the same key rolls its whole trip back. It deletes the user's keys older than 24 hours whenever it stores a new one and ignores older rows when it looks a key up, so keys don't pile up; keys of a user who never saves again stay until the account or the trip is deleted (a few rows). `rls_test.sql` covers own rows only, own trip only, no update, the hash format, one row per user and key, and deletion with the trip and with the account.
+
+**Rehearsal:** `python -m scripts.db_rls_test <ref> --rehearse` before the owner applies it. Until it is applied, a plain `db_rls_test` run fails (the RLS test already expects the table), and a save **with** an `Idempotency-Key` fails with a database error; saves without the header are unaffected.
+
+### 9c. Planned: migration 12 (approved 2026-11-10 as "migration 10", renumbered 11 on 2026-11-24 and 12 on 2026-11-26; written in session B15, applied by the owner)
 
 **Why.** The catalogue grows to the whole world, and every app read of it would use Supabase's 5 GB/month egress and 500 MB database. So the catalogue is published as static files (catalogue-pipeline.md sections 1 and 9) and Supabase keeps only personal data. The tables in section 3 stay as the pipeline's **working data**: in this project for India, then in Neon's free plan if it outgrows ~250 MB (every query is scoped by country, so the move is a dump and a new connection string).
 
-**What migration 11 will do** (nothing here is built or applied yet):
+**What migration 12 will do** (nothing here is built or applied yet):
 
 | # | Change | Reason |
 |---|---|---|
