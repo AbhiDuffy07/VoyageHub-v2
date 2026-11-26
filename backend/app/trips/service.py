@@ -5,6 +5,7 @@ build_draft over the published catalogue, never from the app. AI text is kept on
 plan came from an AI provider, and stays marked as AI text.
 """
 
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -22,12 +23,25 @@ from app.trips.schemas import TITLE_MAX, BlockSnapshot, SavePlanRequest
 logger = logging.getLogger(__name__)
 
 ACTIVITY_TITLE_MAX = 120
+# activities.details check in migration 10: octet_length(details::text) <= 16384.
+SNAPSHOT_MAX_BYTES = 16384
 
 
 class PlanRejected(ApiError):
     status = 422
     code = "plan_rejected"
     message = "This plan no longer matches the catalogue. Make a new draft."
+
+
+class PlanTooLarge(ApiError):
+    status = 422
+    code = "plan_too_large"
+    message = "This plan is too big to save. Make a new draft."
+
+
+def snapshot_bytes(details: dict[str, Any]) -> int:
+    """The size Postgres checks: jsonb::text uses ", " and ": " and keeps text as UTF-8."""
+    return len(json.dumps(details, ensure_ascii=False).encode())
 
 
 @dataclass(frozen=True)
@@ -141,6 +155,11 @@ def _activity_row(
     snapshot = BlockSnapshot(
         **block.model_dump(exclude={"note", "note_from_ai"}), catalogue_version=loaded.version
     )
+    details = snapshot.model_dump(mode="json")
+    size = snapshot_bytes(details)
+    if size > SNAPSHOT_MAX_BYTES:
+        # Refused here, before any transaction, instead of as a database check failure (a 500).
+        raise PlanTooLarge(f"block {block.id} snapshot is {size} bytes")
     first_stop = next(
         (b.stops[0] for b in loaded.city.blocks if b.id == block.id and b.stops), None
     )
@@ -154,6 +173,6 @@ def _activity_row(
         "ai_text": block.note if block.note_from_ai else None,
         "block_key": block.id,
         "place_key": first_stop.key if first_stop else None,
-        "details": snapshot.model_dump(mode="json"),
+        "details": details,
         "created_by": user_id,
     }

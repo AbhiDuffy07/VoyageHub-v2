@@ -224,3 +224,47 @@ def test_a_block_without_a_title_uses_its_first_stop_name(loaded):
         replace(loaded, city=city), body(days=1, plan={"days": [{"blocks": [{"id": M5}]}]})
     )
     assert trip.activities[0]["title"] == city.blocks[4].stops[0].name
+
+
+def test_the_snapshot_limit_is_the_one_migration_10_enforces():
+    from app.trips import service
+    from scripts.sql_files import discover_migrations
+
+    sql = next(m.sql for m in discover_migrations() if m.version == "20261124120000")
+    assert service.SNAPSHOT_MAX_BYTES == 16384
+    assert "octet_length(details::text) <= 16384" in sql
+
+
+def test_snapshot_bytes_counts_utf8_with_postgres_jsonb_spacing():
+    from app.trips.service import snapshot_bytes
+
+    # jsonb::text writes ", " and ": " and keeps non-ASCII text as UTF-8.
+    assert snapshot_bytes({"a": [1, 2]}) == len(b'{"a": [1, 2]}')
+    assert snapshot_bytes({"a": "é"}) == len('{"a": "é"}'.encode()) == 11
+
+
+def _largest_snapshot(trip) -> int:
+    from app.trips.service import snapshot_bytes
+
+    return max(snapshot_bytes(a["details"]) for a in trip.activities)
+
+
+def test_a_snapshot_over_the_limit_is_refused_before_the_database(loaded, monkeypatch, caplog):
+    from app.trips import service
+
+    largest = _largest_snapshot(build(loaded))
+    monkeypatch.setattr(service, "SNAPSHOT_MAX_BYTES", largest - 1)
+    with pytest.raises(service.PlanTooLarge) as error:
+        build(loaded)
+    assert (error.value.status, error.value.code) == (422, "plan_too_large")
+    detail = str(error.value)
+    assert str(largest) in detail
+    assert "Place" not in detail  # the block key and size only, never catalogue text
+
+
+def test_a_snapshot_exactly_at_the_limit_is_saved(loaded, monkeypatch):
+    from app.trips import service
+
+    largest = _largest_snapshot(build(loaded))
+    monkeypatch.setattr(service, "SNAPSHOT_MAX_BYTES", largest)
+    assert len(build(loaded).activities) == 3
