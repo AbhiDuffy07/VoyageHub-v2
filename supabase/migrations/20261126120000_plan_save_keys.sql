@@ -22,7 +22,10 @@ create table public.plan_save_keys (
   created_at   timestamptz not null default now(),
   primary key (user_id, key) -- starts with user_id, so it also covers that foreign key
 );
-create index plan_save_keys_trip_idx on public.plan_save_keys (trip_id);
+-- One key per trip: the backend writes exactly one per save, and it bounds the rows a client
+-- can write through the Data API to its trips (themselves capped by the backend). Also
+-- covers the trips foreign key.
+create unique index plan_save_keys_trip_key on public.plan_save_keys (trip_id);
 
 alter table public.plan_save_keys enable row level security;
 
@@ -39,6 +42,9 @@ create policy "add own save keys" on public.plan_save_keys
 create policy "remove own save keys" on public.plan_save_keys
   for delete to authenticated using (user_id = (select auth.uid()));
 
--- No update: a key can't be pointed at another trip later. A client writing its own rows
--- through the Data API can only block its own keys.
-grant select, insert, delete on public.plan_save_keys to authenticated;
+-- No update: a key can't be pointed at another trip later. Insert is limited to the columns
+-- the backend writes, so created_at is always the server's now() and no key can be made to
+-- outlive its 24 hours. A client writing its own rows through the Data API can only block
+-- its own keys.
+grant select, delete on public.plan_save_keys to authenticated;
+grant insert (user_id, key, request_hash, trip_id) on public.plan_save_keys to authenticated;

@@ -212,6 +212,21 @@ select test.expect_error($s$insert into public.plan_save_keys (user_id, key, req
                          '23514', 'a save key''s request hash must be a sha256 hex string');
 select test.expect_error($s$update public.plan_save_keys set trip_id = trip_id$s$,
                          '42501', 'a save key cannot be changed (no update grant)');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+                           values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-0000000000a4', repeat('d', 64),
+                                   '30000000-0000-0000-0000-00000000000a')$s$,
+                         '23505', 'a trip has at most one save key');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id, created_at)
+                           values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-0000000000a5', repeat('e', 64),
+                                   '30000000-0000-0000-0000-00000000000a', now() + interval '10 years')$s$,
+                         '42501', 'a client cannot choose a save key''s created_at (column insert grant)');
+-- The backend's own statement: a key already stored is a quiet no-op, not an error.
+insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-00000000000a', repeat('a', 64),
+        '30000000-0000-0000-0000-00000000000a')
+on conflict (user_id, key) do nothing;
+select test.expect((select count(*) from public.plan_save_keys) = 1,
+                   'storing a key that already exists with on conflict do nothing adds nothing');
 insert into public.trips (id, city_slug, title, days, travellers, budget_minor, budget_currency)
 values ('30000000-0000-0000-0000-0000000000a9', 'jaipur', 'Deleted soon', 1, 1, 100000, 'INR');
 insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
