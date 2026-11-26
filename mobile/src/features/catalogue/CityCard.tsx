@@ -21,7 +21,7 @@ interface CityCardProps {
 /** One city in a list: photo, name, country. Opens the city page. */
 export const CityCard = memo(function CityCardRow({ city, onOpen }: CityCardProps) {
   const { spacing } = useTheme();
-  const country = countryName(city.country_iso);
+  const country = countryName(city);
   return (
     <Pressable
       accessibilityRole="button"

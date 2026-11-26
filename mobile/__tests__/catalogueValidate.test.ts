@@ -13,6 +13,16 @@ describe('parseIndex', () => {
     expect(result.kind === 'cities' && result.cities.map(c => c.slug)).toEqual(['agra', 'jaipur', 'kochi']);
   });
 
+  test('keeps the published country name, and treats a missing or non-text one as missing', () => {
+    const raw = clone(index);
+    raw.cities[0].country_name = 'India';
+    raw.cities[1].country_name = 42;
+
+    const result = parseIndex(raw);
+
+    expect(result.kind === 'cities' && result.cities.map(c => c.country_name)).toEqual(['India', null, null]);
+  });
+
   test('drops a city entry that is not usable instead of failing the whole list', () => {
     const raw = clone(index);
     raw.cities[0].slug = '../etc/passwd';

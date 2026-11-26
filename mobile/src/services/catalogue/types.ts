@@ -31,6 +31,8 @@ export interface IndexCity {
   slug: string;
   title: string;
   country_iso: string | null;
+  /** "India". Optional in the catalogue until the pipeline publishes it. */
+  country_name: string | null;
   tier: Tier;
   hero: Photo | null;
 }
@@ -73,6 +75,7 @@ export interface CityFile {
   slug: string;
   title: string;
   country_iso: string | null;
+  country_name: string | null;
   tier: Tier;
   summary: CreditedText | null;
   hero: Photo | null;

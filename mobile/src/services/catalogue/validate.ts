@@ -94,7 +94,7 @@ function readIndexCity(raw: unknown): IndexCity | null {
   if (!isObject(raw) || typeof raw.slug !== 'string' || !SLUG.test(raw.slug) || !isText(raw.title) || !isTier(raw.tier)) {
     return null;
   }
-  return { slug: raw.slug, title: raw.title, country_iso: textOrNull(raw.country_iso), tier: raw.tier, hero: readPhoto(raw.hero) };
+  return { slug: raw.slug, title: raw.title, country_iso: textOrNull(raw.country_iso), country_name: textOrNull(raw.country_name), tier: raw.tier, hero: readPhoto(raw.hero) };
 }
 
 export type ParsedIndex = { kind: 'cities'; cities: IndexCity[] } | { kind: 'shards'; files: string[] };
@@ -187,6 +187,7 @@ export function parseCity(raw: unknown, slug: string): CityFile {
     slug,
     title: file.title,
     country_iso: textOrNull(file.country_iso),
+    country_name: textOrNull(file.country_name),
     tier: file.tier,
     summary: readCreditedText(file.summary),
     hero: readPhoto(file.hero),
