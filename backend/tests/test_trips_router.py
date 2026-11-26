@@ -618,3 +618,36 @@ def test_without_a_key_every_save_is_a_new_trip(key):
     env = Env(key)
     assert env.save().status_code == env.save().status_code == 201
     assert len(env.trips.trips) == 2 and env.trips.keys == {}
+
+
+class CapRaceTripStore(FakeTripStore):
+    """At 199 trips: the other tap commits trip 200 while this one is saving."""
+
+    def __init__(self, winner_trip):
+        super().__init__()
+        self.winner = winner_trip
+
+    def save(self, user, trip, *, save_key=None):
+        if self.winner is not None:
+            self.keys[(user.id, save_key[0])] = SaveKey(self.winner, save_key[1])
+        raise TripLimitReached("the other tap took the last slot")
+
+
+def test_a_double_tap_at_199_trips_replays_instead_of_409(key):
+    env = Env(key)
+    winner = uuid.uuid4()
+    env.trips = CapRaceTripStore(winner)
+    env.app.dependency_overrides[get_trip_store] = lambda: env.trips
+    response = keyed(env)
+    assert response.status_code == 201
+    assert response.json()["data"]["trip_id"] == str(winner)
+    assert response.headers["idempotent-replayed"] == "true"
+
+
+def test_at_the_cap_without_a_stored_key_is_still_409(key):
+    env = Env(key)
+    env.trips = CapRaceTripStore(None)
+    env.app.dependency_overrides[get_trip_store] = lambda: env.trips
+    response = keyed(env)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "trip_limit_reached"

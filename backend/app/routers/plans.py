@@ -17,7 +17,7 @@ from app.planner.service import PlannerService
 from app.routers.deps import get_catalogue, get_limits, get_trip_store
 from app.trips.schemas import SavePlanRequest, TripCreated, TripCreatedResponse
 from app.trips.service import SaveKeyConflict, build_trip, replayed_trip, request_hash
-from app.trips.store import SaveKeyTaken, SqlTripStore
+from app.trips.store import SaveKeyTaken, SqlTripStore, TripLimitReached
 
 router = APIRouter()
 
@@ -76,6 +76,13 @@ def save_plan(
         if done is None:
             raise SaveKeyConflict("save key taken, but its trip is gone") from None
         return _replayed(response, done)
+    except TripLimitReached:
+        # At 199 trips, the other tap may have taken the last slot with this very key.
+        if idempotency_key and (
+            done := replayed_trip(store.find_save(user, idempotency_key), body_hash)
+        ):
+            return _replayed(response, done)
+        raise
     return TripCreatedResponse(data=TripCreated(trip_id=trip_id))
 
 
