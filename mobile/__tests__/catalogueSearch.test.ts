@@ -5,6 +5,7 @@ const city = (title: string, tier: IndexCity['tier'] = 'plannable'): IndexCity =
   slug: title.toLowerCase().replace(/\W+/g, '-'),
   title,
   country_iso: 'IN',
+  country_name: 'India',
   tier,
   hero: null,
 });
@@ -39,11 +40,15 @@ describe('featuredFirst', () => {
 });
 
 describe('countryName', () => {
-  test('names a country from its ISO code', () => {
-    expect(countryName('IN')).toBe('India');
+  test('uses the country name the catalogue published', () => {
+    expect(countryName({ country_name: 'India', country_iso: 'IN' })).toBe('India');
+  });
+
+  test('falls back to the ISO code when the catalogue has no name yet', () => {
+    expect(countryName({ country_name: null, country_iso: 'IN' })).toBe('IN');
   });
 
   test('says nothing for a city with no country', () => {
-    expect(countryName(null)).toBeNull();
+    expect(countryName({ country_name: null, country_iso: null })).toBeNull();
   });
 });

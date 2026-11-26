@@ -38,23 +38,7 @@ export function featuredFirst(cities: readonly IndexCity[], limit: number): Inde
   return [...cities].sort((a, b) => rank(a) - rank(b) || byTitle(a, b)).slice(0, limit);
 }
 
-let regionNames: Intl.DisplayNames | null | undefined;
-
-/** "IN" → "India". Falls back to the code where the engine has no region names. */
-export function countryName(iso: string | null): string | null {
-  if (!iso) {
-    return null;
-  }
-  if (regionNames === undefined) {
-    try {
-      regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
-    } catch {
-      regionNames = null;
-    }
-  }
-  try {
-    return regionNames?.of(iso) ?? iso;
-  } catch {
-    return iso; // not a code the engine knows
-  }
+/** The country name the catalogue published, else its ISO code. Not Intl.DisplayNames: Hermes on Android lacks it. */
+export function countryName(city: Pick<IndexCity, 'country_name' | 'country_iso'>): string | null {
+  return city.country_name ?? city.country_iso;
 }

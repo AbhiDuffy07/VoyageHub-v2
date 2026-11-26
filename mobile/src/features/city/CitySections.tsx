@@ -38,7 +38,7 @@ const Missing = ({ children }: { children: string }) => <Text color="onSurfaceVa
 /** Hero, place in the world, summary: everything above the list of places. */
 export function CityIntro({ city }: { city: CityFile }) {
   const { spacing } = useTheme();
-  const country = countryName(city.country_iso);
+  const country = countryName(city);
   const heroSubject = city.hero?.caption ? `Photo of ${city.hero.caption}` : `Photo of ${city.title}`;
   return (
     <View style={{ gap: spacing[2] }}>
