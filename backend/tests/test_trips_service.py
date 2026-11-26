@@ -268,3 +268,43 @@ def test_a_snapshot_exactly_at_the_limit_is_saved(loaded, monkeypatch):
     largest = _largest_snapshot(build(loaded))
     monkeypatch.setattr(service, "SNAPSHOT_MAX_BYTES", largest)
     assert len(build(loaded).activities) == 3
+
+
+# --- Idempotency-Key: request hash and the replay decision -------------------------------------
+
+
+def test_request_hash_is_a_stable_sha256_that_changes_with_the_body():
+    from app.trips.service import request_hash
+
+    first = request_hash(body())
+    assert first == request_hash(body())
+    assert len(first) == 64 and all(c in "0123456789abcdef" for c in first)
+    assert request_hash(body(travellers=3)) != first
+
+
+def test_no_stored_key_means_a_new_save():
+    from app.trips.service import replayed_trip
+
+    assert replayed_trip(None, "a" * 64) is None
+
+
+def test_a_stored_key_with_the_same_body_replays_its_trip():
+    from app.trips.service import SaveKey, replayed_trip
+
+    assert replayed_trip(SaveKey(trip_id=TRIP, request_hash="a" * 64), "a" * 64) == TRIP
+
+
+def test_a_stored_key_with_a_different_body_is_422_idempotency_key_reused():
+    from app.trips.service import IdempotencyKeyReused, SaveKey, replayed_trip
+
+    with pytest.raises(IdempotencyKeyReused) as error:
+        replayed_trip(SaveKey(trip_id=TRIP, request_hash="a" * 64), "b" * 64)
+    assert (error.value.status, error.value.code) == (422, "idempotency_key_reused")
+
+
+def test_save_keys_live_for_24_hours():
+    from datetime import timedelta
+
+    from app.trips.service import SAVE_KEY_TTL
+
+    assert timedelta(hours=24) == SAVE_KEY_TTL

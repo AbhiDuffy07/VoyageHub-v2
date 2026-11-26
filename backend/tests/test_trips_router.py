@@ -21,7 +21,14 @@ from app.routers.favourites import get_favourite_store
 from app.routers.plans import get_catalogue, get_limits
 from app.routers.trips import get_trip_store
 from app.settings import Settings
-from app.trips.store import SUMMARY_COLUMNS, SavedTrip, SqlTripStore
+from app.trips.service import SaveKey
+from app.trips.store import (
+    SUMMARY_COLUMNS,
+    SavedTrip,
+    SaveKeyTaken,
+    SqlTripStore,
+    TripLimitReached,
+)
 from tests.catalogue_fixtures import (
     BASE_URL,
     FakeCatalogue,
@@ -43,11 +50,24 @@ class FakeTripStore:
 
     def __init__(self):
         self.trips: dict[uuid.UUID, tuple[uuid.UUID, object, datetime]] = {}
+        self.keys: dict[tuple[uuid.UUID, uuid.UUID], SaveKey] = {}
         self.clock = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
+        self.saves = 0
+        self.full = False  # True: answer like a user at the trip cap
 
-    def save(self, user, trip):
+    def find_save(self, user, key):
+        return self.keys.get((user.id, key))
+
+    def save(self, user, trip, *, save_key=None):
+        self.saves += 1
+        if self.full:
+            raise TripLimitReached("at the cap")
+        if save_key is not None and (user.id, save_key[0]) in self.keys:
+            raise SaveKeyTaken("taken")  # the unique (user_id, key) row, as in migration 11
         self.clock += timedelta(seconds=1)
         self.trips[trip.trip["id"]] = (user.id, trip, self.clock)
+        if save_key is not None:
+            self.keys[(user.id, save_key[0])] = SaveKey(trip.trip["id"], save_key[1])
 
     def _mine(self, user):
         return [(t, at) for owner, t, at in self.trips.values() if owner == user.id]
@@ -487,3 +507,114 @@ def test_saving_past_the_trip_cap_is_409_and_nothing_is_saved(key):
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "trip_limit_reached"
     assert not any("insert" in sql.lower() for sql in db.statements())
+
+
+# --- POST /v1/plans with an Idempotency-Key --------------------------------------------------
+
+SAVE_KEY = "50000000-0000-4000-8000-00000000000a"
+
+
+def keyed(env, key=SAVE_KEY, sub=SUB, **changes):
+    headers = {
+        "Authorization": f"Bearer {make_token(env.key, sub=sub)}",
+        "Idempotency-Key": key,
+    }
+    return env.client.post("/v1/plans", headers=headers, json={**SAVE, **changes})
+
+
+def test_a_double_tap_saves_one_trip_and_both_get_its_id(key):
+    env = Env(key)
+    first, second = keyed(env), keyed(env)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["data"]["trip_id"] == second.json()["data"]["trip_id"]
+    assert len(env.trips.trips) == 1 and env.trips.saves == 1
+    assert "idempotent-replayed" not in first.headers
+    assert second.headers["idempotent-replayed"] == "true"
+
+
+def test_a_replay_does_not_read_the_catalogue(key):
+    # A retry after the catalogue changed must still get the trip it saved, not a 422.
+    class NoCatalogue:
+        def get_city(self, slug):
+            raise AssertionError("a replay read the catalogue")
+
+    env = Env(key)
+    keyed(env)
+    env.app.dependency_overrides[get_catalogue] = NoCatalogue
+    assert keyed(env).status_code == 201
+
+
+def test_a_replay_skips_the_trip_cap(key):
+    env = Env(key)
+    keyed(env)
+    env.trips.full = True
+    assert keyed(env).status_code == 201
+    assert keyed(env, key="50000000-0000-4000-8000-0000000000ff").status_code == 409
+
+
+def test_the_same_key_with_a_different_body_is_422_and_saves_nothing(key):
+    env = Env(key)
+    keyed(env)
+    response = keyed(env, travellers=5)
+    assert response.status_code == 422
+    assert response.json()["error"] == {
+        "code": "idempotency_key_reused",
+        "message": "This save was already sent with different details.",
+    }
+    assert len(env.trips.trips) == 1
+
+
+def test_keys_are_per_user(key):
+    env = Env(key)
+    mine, theirs = keyed(env), keyed(env, sub=OTHER)
+    assert mine.status_code == theirs.status_code == 201
+    assert mine.json()["data"]["trip_id"] != theirs.json()["data"]["trip_id"]
+
+
+class RacingTripStore(FakeTripStore):
+    """Both taps miss the lookup; the other one commits while this one is saving."""
+
+    def __init__(self, winner_trip, winner_hash=None):
+        super().__init__()
+        self.winner = (winner_trip, winner_hash)
+
+    def save(self, user, trip, *, save_key=None):
+        trip_id, body_hash = self.winner
+        if trip_id is not None:
+            self.keys[(user.id, save_key[0])] = SaveKey(trip_id, body_hash or save_key[1])
+        raise SaveKeyTaken("the other tap committed first")
+
+
+def test_two_taps_at_once_both_get_the_winners_trip(key):
+    env = Env(key)
+    winner = uuid.uuid4()
+    env.trips = RacingTripStore(winner)
+    env.app.dependency_overrides[get_trip_store] = lambda: env.trips
+    response = keyed(env)
+    assert response.status_code == 201
+    assert response.json()["data"]["trip_id"] == str(winner)
+    assert response.headers["idempotent-replayed"] == "true"
+
+
+def test_a_race_whose_winner_is_gone_is_409_try_again(key):
+    env = Env(key)
+    env.trips = RacingTripStore(None)  # the winner's trip was deleted before we read it
+    env.app.dependency_overrides[get_trip_store] = lambda: env.trips
+    response = keyed(env)
+    assert response.status_code == 409
+    assert response.json()["error"] == {"code": "conflict", "message": "Please try again."}
+
+
+@pytest.mark.parametrize("bad", ["not-a-uuid", "", "1" * 200])
+def test_an_idempotency_key_that_is_not_a_uuid_is_422(key, bad):
+    env = Env(key)
+    response = keyed(env, key=bad)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+    assert env.trips.saves == 0
+
+
+def test_without_a_key_every_save_is_a_new_trip(key):
+    env = Env(key)
+    assert env.save().status_code == env.save().status_code == 201
+    assert len(env.trips.trips) == 2 and env.trips.keys == {}

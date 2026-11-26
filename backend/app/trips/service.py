@@ -5,6 +5,7 @@ build_draft over the published catalogue, never from the app. AI text is kept on
 plan came from an AI provider, and stays marked as AI text.
 """
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable
@@ -37,6 +38,45 @@ class PlanTooLarge(ApiError):
     status = 422
     code = "plan_too_large"
     message = "This plan is too big to save. Make a new draft."
+
+
+# How long an Idempotency-Key on POST /v1/plans answers with the trip it saved (migration 11).
+SAVE_KEY_TTL = timedelta(hours=24)
+
+
+class IdempotencyKeyReused(ApiError):
+    status = 422
+    code = "idempotency_key_reused"
+    message = "This save was already sent with different details."
+
+
+class SaveKeyConflict(ApiError):
+    # Another request with this key won, then its trip was deleted before we could read it.
+    status = 409
+    code = "conflict"
+    message = "Please try again."
+
+
+@dataclass(frozen=True)
+class SaveKey:
+    """A stored Idempotency-Key: the trip it saved and the hash of the body that saved it."""
+
+    trip_id: UUID
+    request_hash: str
+
+
+def request_hash(body: SavePlanRequest) -> str:
+    return hashlib.sha256(body.model_dump_json().encode()).hexdigest()
+
+
+def replayed_trip(found: SaveKey | None, body_hash: str) -> UUID | None:
+    """The trip to answer with again, or None when this key saved nothing yet. The same key
+    with a different body is refused: a retry must be the same request."""
+    if found is None:
+        return None
+    if found.request_hash != body_hash:
+        raise IdempotencyKeyReused("save key reused with a different body")
+    return found.trip_id
 
 
 def snapshot_bytes(details: dict[str, Any]) -> int:

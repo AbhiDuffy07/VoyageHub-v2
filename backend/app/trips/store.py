@@ -16,7 +16,7 @@ from psycopg import Connection
 
 from app.auth import AuthenticatedUser
 from app.errors import ApiError
-from app.trips.service import NewTrip
+from app.trips.service import SAVE_KEY_TTL, NewTrip, SaveKey
 
 # One account can't fill the shared free database (security review 2026-11-25). Far above
 # any real traveller; the daily plan limit (C5) comes on top.
@@ -29,7 +29,28 @@ class TripLimitReached(ApiError):
     message = "You have a lot of saved trips. Delete some to save a new one."
 
 
+class SaveKeyTaken(Exception):
+    """Another save with this Idempotency-Key committed first; this save was rolled back.
+    Internal: the router answers with the winner's trip."""
+
+
 _COUNT_MINE = "select count(*) from public.trips where created_by = %s"
+
+# Idempotency-Key (migration 11). The TTL is always a parameter.
+_FIND_SAVE_KEY = """
+select trip_id, request_hash from public.plan_save_keys
+where user_id = %s and key = %s and created_at > now() - %s
+"""
+_DELETE_EXPIRED_SAVE_KEYS = """
+delete from public.plan_save_keys where user_id = %s and created_at <= now() - %s
+"""
+# After the trip: the insert policy needs the trip to exist. If a save with the same key is
+# still open, this waits for it; once it commits, nothing is inserted and we roll back.
+_INSERT_SAVE_KEY = """
+insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+values (%s, %s, %s, %s)
+on conflict (user_id, key) do nothing
+"""
 
 # Insert column orders. build_trip's rows must have exactly these keys (checked on save).
 TRIP_INSERT_COLUMNS = (
@@ -163,12 +184,29 @@ class SqlTripStore:
     def __init__(self, db: UserConnections) -> None:
         self._db = db
 
-    def save(self, user: AuthenticatedUser, trip: NewTrip) -> None:
-        """All rows or none: any failure rolls back the whole save."""
+    def find_save(self, user: AuthenticatedUser, key: UUID) -> SaveKey | None:
+        """The trip this user's Idempotency-Key saved in the last 24 hours, if any."""
+        with self._db.as_user(user) as conn:
+            row = conn.execute(_FIND_SAVE_KEY, (user.id, key, SAVE_KEY_TTL)).fetchone()
+        return SaveKey(trip_id=row[0], request_hash=row[1]) if row else None
+
+    def save(
+        self,
+        user: AuthenticatedUser,
+        trip: NewTrip,
+        *,
+        save_key: tuple[UUID, str] | None = None,
+    ) -> None:
+        """All rows or none: any failure rolls back the whole save. With `save_key` (key, body
+        hash), the key is recorded in the same transaction; SaveKeyTaken if another save with
+        that key committed first."""
         trip_values = _values(trip.trip, TRIP_INSERT_COLUMNS)
         days = [_values(d, DAY_INSERT_COLUMNS) for d in trip.days]
         activities = [_values(a, ACTIVITY_INSERT_COLUMNS) for a in trip.activities]
         with self._db.as_user(user) as conn:
+            if save_key is not None:
+                # Keys don't pile up: this user's expired ones go whenever a new one is stored.
+                conn.execute(_DELETE_EXPIRED_SAVE_KEYS, (user.id, SAVE_KEY_TTL))
             # Two saves at the same moment can pass this together: at most a trip or two over.
             (count,) = conn.execute(_COUNT_MINE, (user.id,)).fetchone()
             if count >= MAX_TRIPS_PER_USER:
@@ -176,6 +214,13 @@ class SqlTripStore:
             conn.execute(_INSERT_TRIP, trip_values)
             _insert_many(conn, _INSERT_DAY, days)
             _insert_many(conn, _INSERT_ACTIVITY, activities)
+            if save_key is not None:
+                key, body_hash = save_key
+                inserted = conn.execute(
+                    _INSERT_SAVE_KEY, (user.id, key, body_hash, trip.trip["id"])
+                )
+                if inserted.rowcount == 0:
+                    raise SaveKeyTaken("another save with this key committed first")
 
     def list_page(
         self, user: AuthenticatedUser, *, limit: int, after: tuple[datetime, UUID] | None
