@@ -1,6 +1,6 @@
 # VoyageHub v2: architecture (Part 2 + 3)
 
-- **Date:** 2026-11-10 · **Status:** design approved by the owner on 2026-11-09 and revised on 2026-11-10 (global catalogue pipeline in its own public repo, static catalogue files on Cloudflare Pages, rule-based approval; see catalogue-pipeline.md). Migrations 1–9 are applied to the dev project; migration 10 (user data by slug) is written but not applied, and migration 11 (catalogue revoke) is planned (database.md section 9).
+- **Date:** 2026-11-10 · **Status:** design approved by the owner on 2026-11-09 and revised on 2026-11-10 (global catalogue pipeline in its own public repo, static catalogue files on Cloudflare Pages, rule-based approval; see catalogue-pipeline.md). Migrations 1–10 are applied to the dev project (10, user data by slug, on 2026-11-26); migration 11 (plan save keys) is written but not applied, and migration 12 (catalogue revoke) is planned (database.md section 9).
 - **Builds on:** [`PRODUCT.md`](../../PRODUCT.md), [`docs/DESIGN.md`](../DESIGN.md), the [screen plan](../design/screen-plan.md), the [feature inventory](../design/feature-inventory.md) and the [data-source research](../research/data-sources.md) (Parts 1–1c, all decisions approved).
 
 | Doc | What it answers |

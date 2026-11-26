@@ -4,6 +4,8 @@ Raw exception text and request input are never sent to clients; they are logged 
 """
 
 import logging
+import re
+from collections.abc import Sequence
 
 import psycopg
 from fastapi import FastAPI, Request
@@ -85,9 +87,26 @@ async def database_error(request: Request, exc: Exception) -> JSONResponse:
     return error_response(500, "internal_error", "Something went wrong on our side.")
 
 
+_PLAIN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_LOC_MAX_PARTS = 8
+
+
+def safe_loc(loc: Sequence[str | int]) -> str:
+    """A field path that is safe to log. A refused unknown field puts the client's own key in
+    the path, so any part that isn't a plain name or a list index is logged as `?`."""
+    parts = [
+        str(part) if isinstance(part, int) or _PLAIN_NAME.fullmatch(part) else "?"
+        for part in loc[:_LOC_MAX_PARTS]
+    ]
+    if len(loc) > _LOC_MAX_PARTS:
+        parts.append("…")
+    return ".".join(parts)
+
+
 async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-    # Field and kind of problem only: the submitted values (passwords, tokens) are never logged.
-    problems = [(error.get("loc"), error.get("type")) for error in exc.errors()]
+    # Field path and kind of problem only: the submitted values (passwords, tokens) are never
+    # logged, and neither is a field name the client made up.
+    problems = [(safe_loc(error.get("loc", ())), error.get("type")) for error in exc.errors()]
     logger.info("request validation failed: %s", problems)
     return error_response(422, "validation_error", "The request is not valid.")
 

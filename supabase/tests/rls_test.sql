@@ -193,6 +193,48 @@ select test.expect_error($s$insert into public.activities (trip_id, day_id, posi
                          '23514', 'an activity''s details are capped at 16 KB');
 select test.expect_error($s$update public.activities set details = '{}' where trip_id = '30000000-0000-0000-0000-00000000000a'$s$,
                          '42501', 'a client cannot rewrite a saved block snapshot');
+-- Save keys (migration 11): one per user and key, only for the caller's own trip, never changed.
+insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-00000000000a', repeat('a', 64),
+        '30000000-0000-0000-0000-00000000000a');
+select test.expect((select count(*) from public.plan_save_keys) = 1, 'A records a save key for A''s own trip');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+                           values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-00000000000a', repeat('b', 64),
+                                   '30000000-0000-0000-0000-00000000000a')$s$,
+                         '23505', 'a save key is stored once per user');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+                           values ('00000000-0000-0000-0000-00000000000b', '50000000-0000-0000-0000-0000000000a2', repeat('a', 64),
+                                   '30000000-0000-0000-0000-00000000000a')$s$,
+                         '42501', 'cannot record a save key in someone else''s name');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+                           values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-0000000000a3', 'not-a-hash',
+                                   '30000000-0000-0000-0000-00000000000a')$s$,
+                         '23514', 'a save key''s request hash must be a sha256 hex string');
+select test.expect_error($s$update public.plan_save_keys set trip_id = trip_id$s$,
+                         '42501', 'a save key cannot be changed (no update grant)');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+                           values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-0000000000a4', repeat('d', 64),
+                                   '30000000-0000-0000-0000-00000000000a')$s$,
+                         '23505', 'a trip has at most one save key');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id, created_at)
+                           values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-0000000000a5', repeat('e', 64),
+                                   '30000000-0000-0000-0000-00000000000a', now() + interval '10 years')$s$,
+                         '42501', 'a client cannot choose a save key''s created_at (column insert grant)');
+-- The backend's own statement: a key already stored is a quiet no-op, not an error.
+insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-00000000000a', repeat('a', 64),
+        '30000000-0000-0000-0000-00000000000a')
+on conflict (user_id, key) do nothing;
+select test.expect((select count(*) from public.plan_save_keys) = 1,
+                   'storing a key that already exists with on conflict do nothing adds nothing');
+insert into public.trips (id, city_slug, title, days, travellers, budget_minor, budget_currency)
+values ('30000000-0000-0000-0000-0000000000a9', 'jaipur', 'Deleted soon', 1, 1, 100000, 'INR');
+insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+values ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-0000000000a9', repeat('c', 64),
+        '30000000-0000-0000-0000-0000000000a9');
+delete from public.trips where id = '30000000-0000-0000-0000-0000000000a9';
+select test.expect(not exists (select 1 from public.plan_save_keys where key = '50000000-0000-0000-0000-0000000000a9'),
+                   'deleting a trip deletes its save key');
 insert into public.expenses (trip_id, title, amount_minor, currency_code, category)
 values ('30000000-0000-0000-0000-00000000000a', 'Lassi', 6000, 'INR', 'food');
 insert into public.packing_items (trip_id, label, source) values ('30000000-0000-0000-0000-00000000000a', 'Sunscreen', 'ai');
@@ -227,6 +269,11 @@ select test.expect((select count(*) from public.activities) = 0, 'B cannot see A
 select test.expect((select count(*) from public.expenses) = 0, 'B cannot see A''s expenses');
 select test.expect((select count(*) from public.profiles) = 1, 'B sees only B''s own profile');
 select test.expect((select count(*) from public.favourites) = 0, 'B cannot see A''s favourites');
+select test.expect((select count(*) from public.plan_save_keys) = 0, 'B cannot see A''s save keys');
+select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+                           values ('00000000-0000-0000-0000-00000000000b', '50000000-0000-0000-0000-0000000000b2', repeat('a', 64),
+                                   '30000000-0000-0000-0000-00000000000a')$s$,
+                         '42501', 'B cannot record a save key pointing at A''s trip');
 select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
                            values ('30000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 2, 'custom', 'Sneaky')$s$,
                          '42501', 'B cannot add an activity to A''s trip');
@@ -237,6 +284,9 @@ delete from public.trips where id = '30000000-0000-0000-0000-00000000000a';
 insert into public.trips (id, city_slug, title, days, travellers, budget_minor, budget_currency)
 values ('30000000-0000-0000-0000-00000000000b', 'jaipur', 'B trip', 1, 1, 100000, 'INR');
 insert into public.favourites (city_slug) values ('jaipur');
+insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
+values ('00000000-0000-0000-0000-00000000000b', '50000000-0000-0000-0000-00000000000b', repeat('a', 64),
+        '30000000-0000-0000-0000-00000000000b');
 insert into public.trip_days (id, trip_id, day_number) values ('40000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-00000000000b', 1);
 select test.expect_error($s$insert into public.activities (trip_id, day_id, position, kind, title)
                            values ('30000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-00000000000a', 2, 'custom', 'Wrong day')$s$,
@@ -293,8 +343,9 @@ select set_config('request.jwt.claims', '', true);
 
 -- ---------- 7. account deletion leaves nothing behind ----------
 select test.expect(exists (select 1 from public.favourites where user_id = '00000000-0000-0000-0000-00000000000a')
-               and exists (select 1 from public.trip_members where user_id = '00000000-0000-0000-0000-00000000000a'),
-                   'before deletion A has a favourite and a trip membership');
+               and exists (select 1 from public.trip_members where user_id = '00000000-0000-0000-0000-00000000000a')
+               and exists (select 1 from public.plan_save_keys where user_id = '00000000-0000-0000-0000-00000000000a'),
+                   'before deletion A has a favourite, a trip membership and a save key');
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
 select test.expect(not exists (select 1 from public.trips where id = '30000000-0000-0000-0000-00000000000a'),
                    'deleting the account deletes the trip it owned');
@@ -308,6 +359,10 @@ select test.expect(not exists (select 1 from public.profiles where user_id = '00
                    'profile and favourites are gone');
 select test.expect(not exists (select 1 from public.trip_members where user_id = '00000000-0000-0000-0000-00000000000a'),
                    'its trip memberships are gone');
+select test.expect(not exists (select 1 from public.plan_save_keys where user_id = '00000000-0000-0000-0000-00000000000a'),
+                   'its save keys are gone');
+select test.expect(exists (select 1 from public.plan_save_keys where user_id = '00000000-0000-0000-0000-00000000000b'),
+                   'other users'' save keys are untouched');
 select test.expect(exists (select 1 from public.favourites where user_id = '00000000-0000-0000-0000-00000000000b'),
                    'other users'' favourites are untouched');
 select test.expect(exists (select 1 from public.trips where id = '30000000-0000-0000-0000-00000000000b'),

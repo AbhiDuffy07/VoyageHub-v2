@@ -47,7 +47,7 @@ Owner: Abhay (learning while building). Explain changes in simple words, and giv
 - Store money as an integer in minor units (paise/cents) **plus** an ISO currency code. Store the amount and currency the user actually typed.
 - Currency conversion happens on the backend with dated rates, never with hard-coded rates in the app.
 - Use one definition of "per day" and "per person" everywhere.
-- Every table has RLS. Every **user-owned** table has `user_id` uuid NOT NULL with a foreign key to `auth.users`; shared trip rows (activities, expenses, packing items…) use `created_by` + trip membership. Until migration 10 is applied, catalogue tables are public read-only. After it, the catalogue is published as static files on Cloudflare Pages and the catalogue tables are private to the pipeline (owner-approved 2026-11-10; see `docs/architecture/database.md` section 9).
+- Every table has RLS. Every **user-owned** table has `user_id` uuid NOT NULL with a foreign key to `auth.users`; shared trip rows (activities, expenses, packing items…) use `created_by` + trip membership. Until migration 12 (the catalogue lock-down, B15) is applied, catalogue tables are public read-only. After it, the catalogue is published as static files on Cloudflare Pages and the catalogue tables are private to the pipeline (owner-approved 2026-11-10; see `docs/architecture/database.md` section 9).
 - No fake data shown as real: no invented reviews, prices or map pins. If data is missing, say so in the UI.
 
 ## Backend rules

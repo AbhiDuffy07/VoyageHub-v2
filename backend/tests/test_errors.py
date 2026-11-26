@@ -89,3 +89,31 @@ def test_validation_failures_are_logged_without_the_submitted_values(caplog):
         asyncio.run(errors.validation_error(_request(), exc))
     assert "hunter2-secret" not in caplog.text
     assert "password" in caplog.text  # which field failed is still useful
+
+
+def test_safe_loc_keeps_plain_names_and_indexes():
+    assert errors.safe_loc(("body", "plan", "days", 0, "blocks")) == "body.plan.days.0.blocks"
+
+
+def test_safe_loc_masks_text_that_is_not_a_plain_name():
+    assert errors.safe_loc(("body", "x\nINFO fake line")) == "body.?"
+    assert errors.safe_loc(("body", "a" * 65)) == "body.?"
+    assert errors.safe_loc(("body", "1abc")) == "body.?"
+    assert errors.safe_loc(("body", "a" * 64)) == "body." + "a" * 64
+
+
+def test_safe_loc_caps_the_depth():
+    assert errors.safe_loc(tuple("abcdefghij")) == "a.b.c.d.e.f.g.h.…"
+
+
+def test_validation_error_never_logs_an_unknown_field_name_as_sent(caplog):
+    # extra="forbid" puts the client's own key in loc: it can be any text, even a fake log line.
+    exc = RequestValidationError(
+        [{"type": "extra_forbidden", "loc": ("body", "evil\r\nINFO forged"), "msg": "bad"}]
+    )
+    with caplog.at_level("INFO", logger="app.errors"):
+        asyncio.run(errors.validation_error(_request(), exc))
+    assert "evil" not in caplog.text
+    assert "forged" not in caplog.text
+    assert "body.?" in caplog.text
+    assert "extra_forbidden" in caplog.text
