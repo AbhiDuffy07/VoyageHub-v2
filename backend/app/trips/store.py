@@ -133,9 +133,10 @@ _GET_DAYS = """
 select id, day_number, date, title from public.trip_days where trip_id = %s order by day_number
 """
 ACTIVITY_COLUMNS = ("day_id", "position", "ai_text", "details")
+# Plan blocks only: a user-added activity has no snapshot. Those get their own endpoints.
 _GET_ACTIVITIES = """
 select day_id, position, ai_text, details from public.activities
-where trip_id = %s order by day_id, position
+where trip_id = %s and source = 'plan' order by day_id, position
 """
 _DELETE = "delete from public.trips where id = %s"
 

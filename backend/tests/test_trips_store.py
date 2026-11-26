@@ -194,6 +194,14 @@ def test_get_reads_the_trip_its_days_and_activities_in_one_transaction():
     assert_parameterized(db, str(TRIP))
 
 
+def test_get_reads_only_the_activities_a_plan_made():
+    # A user-added activity has no snapshot; reading it as a plan block would be a 500.
+    db = FakeDatabase(FakeCursor([trip_row()]), FakeCursor([]), FakeCursor([]))
+    SqlTripStore(db).get(USER, TRIP)
+    _, sql, _ = db.log[2]
+    assert "from public.activities" in sql and "source = 'plan'" in sql
+
+
 def test_get_of_a_trip_rls_hides_is_none_and_reads_nothing_else():
     db = FakeDatabase(FakeCursor([]))
     assert SqlTripStore(db).get(USER, TRIP) is None
