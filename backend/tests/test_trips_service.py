@@ -1,0 +1,226 @@
+"""build_trip: a saved trip is rebuilt from the catalogue; the app only sends its choices."""
+
+import uuid
+from datetime import UTC, date, datetime
+
+import httpx
+import pytest
+from pydantic import ValidationError
+
+from app.adapters.catalogue import CatalogueClient
+from app.planner.assemble import build_draft
+from app.planner.schemas import AiPlan
+from app.trips.schemas import BlockSnapshot, SavePlanRequest
+from app.trips.service import PlanRejected, build_trip
+from tests.catalogue_fixtures import BASE_URL, FakeCatalogue, standard_files
+
+M5 = "jaipur-a05-morning-01"
+A7 = "jaipur-a07-afternoon-01"
+FULL = "jaipur-a03-full_day-01"
+USER = uuid.UUID("123e4567-e89b-12d3-a456-426614174000")
+TRIP = uuid.UUID("30000000-0000-0000-0000-00000000000a")
+NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
+
+SAVE = {
+    "city": "jaipur",
+    "days": 2,
+    "pace": "standard",
+    "interests": ["history"],
+    "plan": {
+        "days": [
+            {"title": "Old city", "blocks": [{"id": M5, "note": "Start early."}, {"id": A7}]},
+            {"blocks": [{"id": FULL}]},
+        ]
+    },
+    "generated_by": {"provider": "groq", "prompt_version": "plan-v1"},
+    "travellers": 2,
+    "budget_minor": 1500000,
+    "budget_currency": "INR",
+}
+
+
+@pytest.fixture(scope="module")
+def loaded():
+    fake = FakeCatalogue(standard_files())
+    client = CatalogueClient(BASE_URL, transport=httpx.MockTransport(fake))
+    yield client.get_city("jaipur")
+    client.close()
+
+
+def body(**overrides) -> SavePlanRequest:
+    return SavePlanRequest.model_validate({**SAVE, **overrides})
+
+
+def build(loaded, request=None):
+    return build_trip(request or body(), loaded, user_id=USER, trip_id=TRIP, now=NOW)
+
+
+def test_a_valid_plan_becomes_a_trip_its_days_and_one_activity_per_block(loaded):
+    trip = build(loaded)
+    assert trip.trip["id"] == TRIP
+    assert trip.trip["created_by"] == USER
+    assert trip.trip["city_slug"] == "jaipur"
+    assert trip.trip["catalogue_version"] == loaded.version
+    assert trip.trip["plan_generator"] == "ai-draft"
+    assert trip.trip["plan_model"] == "groq"
+    assert trip.trip["plan_prompt_version"] == "plan-v1"
+    assert trip.trip["generated_at"] == NOW
+    assert trip.trip["title"] == "Jaipur: 2 days"
+    assert [d["day_number"] for d in trip.days] == [1, 2]
+    assert [a["block_key"] for a in trip.activities] == [M5, A7, FULL]
+    assert {a["trip_id"] for a in trip.activities} == {TRIP}
+    assert {a["created_by"] for a in trip.activities} == {USER}
+    day_ids = [d["id"] for d in trip.days]
+    assert [a["day_id"] for a in trip.activities] == [day_ids[0], day_ids[0], day_ids[1]]
+    assert [a["position"] for a in trip.activities] == [1, 2, 1]
+
+
+def test_only_ai_text_is_kept_as_ai_text(loaded):
+    trip = build(loaded)
+    assert trip.days[0]["title"] == "Old city"  # written by the AI
+    assert trip.days[1]["title"] is None  # catalogue title: rebuilt when read
+    assert [a["ai_text"] for a in trip.activities] == ["Start early.", None, None]
+
+
+def test_the_snapshot_is_exactly_what_build_draft_shows_from_the_catalogue(loaded):
+    trip = build(loaded)
+    plan = AiPlan.model_validate(SAVE["plan"])
+    draft = build_draft(loaded, plan, provider="groq", prompt_version="plan-v1")
+    shown = [b for d in draft.days for b in d.blocks]
+    for activity, block in zip(trip.activities, shown, strict=True):
+        snapshot = BlockSnapshot.model_validate(activity["details"])
+        assert snapshot.catalogue_version == loaded.version
+        expected = block.model_dump(exclude={"note", "note_from_ai"})
+        assert snapshot.model_dump(exclude={"catalogue_version"}) == expected
+        assert (
+            activity["place_key"]
+            == loaded.city.blocks[[b.id for b in loaded.city.blocks].index(block.id)].stops[0].key
+        )
+        assert activity["title"] == block.title
+
+
+@pytest.mark.parametrize(
+    "where, extra",
+    [
+        ("block", {"price": 1}),
+        ("block", {"minutes": 1}),
+        ("block", {"title": "Free palace tour"}),
+        ("day", {"cost": 0}),
+        ("plan", {"credits": []}),
+        ("top", {"user_id": str(uuid.uuid4())}),
+    ],
+)
+def test_facts_sent_by_the_app_are_refused_because_the_body_has_no_place_for_them(where, extra):
+    raw = {**SAVE, "plan": {"days": [dict(d) for d in SAVE["plan"]["days"]]}}
+    if where == "block":
+        raw["plan"]["days"][0] = {
+            **raw["plan"]["days"][0],
+            "blocks": [{"id": M5, **extra}, {"id": A7}],
+        }
+    elif where == "day":
+        raw["plan"]["days"][1] = {**raw["plan"]["days"][1], **extra}
+    elif where == "plan":
+        raw["plan"] = {**raw["plan"], **extra}
+    else:
+        raw.update(extra)
+    with pytest.raises(ValidationError):
+        SavePlanRequest.model_validate(raw)
+
+
+@pytest.mark.parametrize(
+    "plan",
+    [
+        {"days": [{"blocks": [{"id": "jaipur-secret-fort"}]}, {"blocks": [{"id": FULL}]}]},
+        {"days": [{"blocks": [{"id": "agra-a01-morning-01"}]}, {"blocks": [{"id": FULL}]}]},
+        {"days": [{"blocks": [{"id": M5}]}]},  # one day for a two-day trip
+        {"days": [{"blocks": [{"id": M5}, {"id": FULL}]}, {"blocks": []}]},  # bad day shape
+        {"days": [{"blocks": [{"id": M5}]}, {"blocks": [{"id": M5}]}]},  # used twice
+        {"days": [{"title": "Only 500 rupees", "blocks": [{"id": M5}]}, {"blocks": [{"id": A7}]}]},
+    ],
+)
+def test_a_plan_that_no_longer_matches_the_catalogue_is_rejected(loaded, plan):
+    with pytest.raises(PlanRejected) as error:
+        build(loaded, body(plan=plan))
+    assert error.value.status == 422
+    assert error.value.code == "plan_rejected"
+    assert "secret" not in str(error.value)  # counts only, never AI text or ids
+
+
+def test_a_rules_plan_drops_any_titles_or_notes_sent(loaded):
+    trip = build(loaded, body(generated_by={"provider": "rules", "prompt_version": "x"}))
+    assert trip.trip["plan_generator"] == "rules"
+    assert trip.trip["plan_model"] is None
+    assert trip.trip["plan_prompt_version"] is None
+    assert all(d["title"] is None for d in trip.days)
+    assert all(a["ai_text"] is None for a in trip.activities)
+
+
+def test_a_title_the_user_typed_is_kept_and_trimmed(loaded):
+    assert build(loaded, body(title="  Pink City  ")).trip["title"] == "Pink City"
+
+
+def test_one_day_is_singular_in_the_default_title(loaded):
+    plan = {"days": [{"blocks": [{"id": M5}, {"id": A7}]}]}
+    assert build(loaded, body(days=1, plan=plan)).trip["title"] == "Jaipur: 1 day"
+
+
+def test_a_start_date_dates_the_trip_and_every_day(loaded):
+    trip = build(loaded, body(start_date="2026-12-10"))
+    assert trip.trip["start_date"] == date(2026, 12, 10)
+    assert trip.trip["end_date"] == date(2026, 12, 11)
+    assert [d["date"] for d in trip.days] == [date(2026, 12, 10), date(2026, 12, 11)]
+
+
+def test_an_undated_trip_has_no_dates(loaded):
+    trip = build(loaded)
+    assert trip.trip["start_date"] is None and trip.trip["end_date"] is None
+    assert all(d["date"] is None for d in trip.days)
+
+
+def test_money_and_travellers_are_stored_as_typed(loaded):
+    trip = build(loaded, body(budget_minor=999, budget_currency="USD", travellers=50))
+    assert (trip.trip["budget_minor"], trip.trip["budget_currency"]) == (999, "USD")
+    assert trip.trip["travellers"] == 50
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"title": ""},
+        {"title": "   "},
+        {"title": "x" * 81},
+        {"travellers": 0},
+        {"travellers": 51},
+        {"budget_minor": 0},
+        {"budget_minor": -5},
+        {"budget_minor": 10**13},
+        {"budget_currency": "inr"},
+        {"budget_currency": "RUPEES"},
+        {"start_date": "1999-12-31"},
+        {"start_date": "2101-01-01"},
+        {"origin_code": "jai"},
+        {"generated_by": {"provider": "chatgpt"}},
+        {"generated_by": {"provider": "groq", "prompt_version": "v 1; drop"}},
+        {"plan": {"days": []}},
+    ],
+)
+def test_bad_save_bodies_are_refused(change):
+    with pytest.raises(ValidationError):
+        body(**change)
+
+
+def test_a_block_without_a_title_uses_its_first_stop_name(loaded):
+    from dataclasses import replace
+
+    city = loaded.city.model_copy(
+        update={
+            "blocks": [
+                b.model_copy(update={"title": None}) if b.id == M5 else b
+                for b in loaded.city.blocks
+            ]
+        }
+    )
+    trip = build(
+        replace(loaded, city=city), body(days=1, plan={"days": [{"blocks": [{"id": M5}]}]})
+    )
+    assert trip.activities[0]["title"] == city.blocks[4].stops[0].name

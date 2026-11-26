@@ -38,7 +38,7 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | B12 | `readiness` + automatic publish and unpublish ⚙️ | 3 | |
 | B13 | `publish-static`: JSON Schema, files with per-section licences, Pages upload, manifest ⚙️ | 5 | 🔑 Cloudflare account (sign-up did not ask for a card, verified by the owner on 2026-11-11; the account exists and nothing else is set up yet) |
 | B14 | Workflows, schedules, concurrency, secrets, failure emails, Supabase keep-alive, the 60-day rule fix ⚙️ | 3 | secrets added by you |
-| B15 | Migration 10 + RLS test updates + importer login script (main) | 4 | ⚠️ you apply migration 10 and run the login script · **blocked until B4c is done:** `destinations.timezone` is NOT NULL and B4 leaves 14,687 destination rows without a time zone |
+| B15 | Migration 11 (catalogue revoke; was "migration 10" until 2026-11-24) + RLS test updates + importer login script (main) | 4 | ⚠️ you apply migration 11 and run the login script · **blocked until B4c is done:** `destinations.timezone` is NOT NULL and B4 leaves 14,687 destination rows without a time zone |
 | B16 | Proving batch end to end: Jaipur, Agra, Varanasi, Udaipur, Kochi (swap one if thin), calibration rounds | 4 | your spot-check time |
 | B17 | India wave and fixes from real data ⚙️ | 3 | |
 
@@ -61,7 +61,7 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | C1 | AI benchmark with real keys: JSON validity, latency, tokens per call; pick the Cloudflare model | 3 | 🔑 keys from B9 |
 | C2 | Assembler: filters and slot filling, with the Jaipur golden test. **Input is the published `cities/<slug>.json`** (pipeline revision, 2026-11-10), not database rows | 5 | |
 | C3 | Assembler: travel legs, meals, rest, checks, free time | 4 | |
-| C4 | Budget lines + FX use; `POST /v1/plans` saving in one transaction | 4 | |
+| C4 | Budget lines + FX use; `POST /v1/plans` saving in one transaction. **Saving part done 2026-11-24** (branch `feat/trips-favourites-account`): `POST /v1/plans` saves a draft's choices, rebuilt from the catalogue; `GET/DELETE /v1/trips`, `/v1/favourites`; migration 10 (user data by slug, not applied). Budget lines and FX still to do. | 4 | ⚠️ you apply migration 10 |
 | C0 | **Done 2026-11-23 (owner request, ahead of order):** `POST /v1/plans/draft`: AI picks catalogue block ids (Groq → Gemini → OpenRouter), a rules fallback when no AI answers, `check_plan` + `build_draft`, in-memory per-minute and per-hour limits. Not saved. See backend.md section 4a. | — | |
 | C5 | Limits (`plan_requests`, per-minute); `regenerate`. **Rate limiting is built here, together with `POST /v1/plans` (C4):** per-user 60 requests/minute (in-memory window), 5 plans/day, one generation in flight. Until then no endpoint is rate limited (the PR #10 security review flagged this). | 4 | |
 
@@ -73,7 +73,7 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | D2 | `fx` daily job + `POST /v1/fx/convert` (half-even, ISO exponents) | 3 | |
 | D3 | Link pattern table (hand-tested list) + suggestions endpoints | 4 | phone test of links |
 | D4 | Packing suggestions | 3 | |
-| D5 | Account deletion; security review of every endpoint (`ecc-security-review`) | 4 | |
+| D5 | Account deletion; security review of every endpoint (`ecc-security-review`). **Account deletion done 2026-11-24:** `DELETE /v1/me` (session re-check with Supabase, then the Auth Admin delete). The all-endpoint review is still to do. | 4 | ⚠️ you add `SUPABASE_SERVICE_ROLE_KEY` |
 
 ## Phase E · Mobile foundations (7 sessions, ~22 h)
 

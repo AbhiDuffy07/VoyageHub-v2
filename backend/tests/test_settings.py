@@ -118,3 +118,12 @@ def test_an_empty_value_counts_as_not_set(monkeypatch, name):
     # What you get by copying .env.example as it is: `NAME=` with nothing after it.
     monkeypatch.setenv(name, "")
     assert getattr(Settings(_env_file=None), name.lower()) is None
+
+
+def test_the_service_role_key_is_a_secret_and_empty_means_unset(monkeypatch):
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "sb_secret_do_not_print")
+    settings = Settings(_env_file=None)
+    assert settings.supabase_service_role_key.get_secret_value() == "sb_secret_do_not_print"
+    assert "sb_secret_do_not_print" not in repr(settings)
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "  ")
+    assert Settings(_env_file=None).supabase_service_role_key is None

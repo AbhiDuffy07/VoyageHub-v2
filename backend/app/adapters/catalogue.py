@@ -210,12 +210,17 @@ class CatalogueClient:
     def close(self) -> None:
         self._http.close()
 
-    def get_city(self, slug: str) -> LoadedCity:
+    def find_city(self, slug: str) -> IndexCity:
+        """The index entry for any published city (any tier); the city file is not fetched."""
         if len(slug) > SLUG_MAX_CHARS or not _SLUG_RE.fullmatch(slug):
             raise CatalogueNotFound("slug failed the pattern")  # checked before any URL is built
         entry = self._index().get(slug)
         if entry is None:
             raise CatalogueNotFound(f"{slug} is not in the index")
+        return entry
+
+    def get_city(self, slug: str) -> LoadedCity:
+        entry = self.find_city(slug)
         if entry.tier != "plannable":
             raise DestinationNotAvailable(f"{slug} is {entry.tier} in the index")
         city, version = self._fetch(self._safe_path(entry.file), City)

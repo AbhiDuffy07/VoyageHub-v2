@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     supabase_url: str | None = None  # https://<project-ref>.supabase.co
     # Optional override. Normally left empty: the key list is at a fixed path under SUPABASE_URL.
     supabase_jwks_url: str | None = None
+    # Server-only key for the Auth admin API (account deletion). A legacy service_role JWT or a
+    # new sb_secret_ key. Never in the app, never logged.
+    supabase_service_role_key: SecretStr | None = None
 
     # Published catalogue (public files, not a secret).
     catalogue_base_url: str = "https://voyagehub-catalogue.pages.dev"
@@ -40,7 +43,13 @@ class Settings(BaseSettings):
     rate_limit_per_min: int = Field(default=60, ge=1)
     plan_ai_per_hour: int = Field(default=10, ge=1)
 
-    @field_validator("groq_api_key", "gemini_api_key", "openrouter_api_key", mode="before")
+    @field_validator(
+        "groq_api_key",
+        "gemini_api_key",
+        "openrouter_api_key",
+        "supabase_service_role_key",
+        mode="before",
+    )
     @classmethod
     def _empty_key_is_unset(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
