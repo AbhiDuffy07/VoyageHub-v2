@@ -1,6 +1,9 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import App from '../src/App';
 import { colors } from '../src/theme/tokens.generated';
+import { resetAppCatalogue } from '../testing/appCatalogue';
+import { mockCatalogue } from '../testing/catalogueFetch';
+import index from './fixtures/index.json';
 
 // The module behind react-native's useColorScheme export; `mock` prefix lets the factory read the variable.
 let mockColorScheme: 'light' | 'dark' = 'light';
@@ -27,7 +30,10 @@ const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${
 describe('App shell', () => {
   beforeEach(() => {
     mockColorScheme = 'light';
+    mockCatalogue({ 'v1/index.json': { status: 200, body: index } }); // Home loads the city list
   });
+
+  afterEach(resetAppCatalogue);
 
   test('shows the five tabs, with Home open by default', async () => {
     await render(<App />);

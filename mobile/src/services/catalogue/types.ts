@@ -1,0 +1,86 @@
+// The published catalogue files (schema version 1), as the app uses them. The contract is the
+// pipeline repo's schemas/city.schema.json and schemas/index.schema.json; fields the app does not
+// read yet (time zone, days, block costs) are left out on purpose.
+
+export type Tier = 'plannable' | 'browse_only' | 'not_ready';
+
+export interface Credit {
+  author: string | null;
+  licence: string;
+  attribution: string;
+  /** Always https (checked when the file is read). */
+  source_url: string;
+}
+
+export interface Photo {
+  /** Always https (checked when the file is read). */
+  thumb_url: string;
+  width: number | null;
+  height: number | null;
+  credit: Credit;
+  /** A city hero borrowed from one of its places names that place. */
+  caption: string | null;
+}
+
+export interface CreditedText {
+  text: string;
+  credit: Credit;
+}
+
+export interface IndexCity {
+  slug: string;
+  title: string;
+  country_iso: string | null;
+  /** "India". Optional in the catalogue until the pipeline publishes it. */
+  country_name: string | null;
+  tier: Tier;
+  hero: Photo | null;
+}
+
+export interface Place {
+  key: string;
+  name: string;
+  photo: Photo | null;
+}
+
+export interface Block {
+  id: string;
+  slot: string;
+  title: string | null;
+  intro: string | null;
+  stops: { name: string }[];
+}
+
+export interface PriceBand {
+  kind: string;
+  group: string;
+  currency: string;
+  low_minor: number;
+  high_minor: number;
+  n_prices: number | null;
+}
+
+export interface RideApp {
+  name: string;
+  /** Always https (checked when the file is read). */
+  url: string;
+}
+
+export interface GettingAround {
+  excerpt: CreditedText | null;
+  ride_apps: { apps: RideApp[]; note: string } | null;
+}
+
+export interface CityFile {
+  slug: string;
+  title: string;
+  country_iso: string | null;
+  country_name: string | null;
+  tier: Tier;
+  summary: CreditedText | null;
+  hero: Photo | null;
+  getting_around: GettingAround;
+  places: Place[];
+  blocks: Block[];
+  price_bands: PriceBand[];
+}

@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "cities": [
+    {
+      "country_iso": "IN",
+      "country_name": "India",
+      "file": "v1/cities/agra.json",
+      "hero": {
+        "caption": null,
+        "credit": {
+          "attribution": "Antrix3, CC BY-SA 4.0, via Wikimedia Commons",
+          "author": "Antrix3",
+          "licence": "CC BY-SA 4.0",
+          "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Aks_The_Reflection_Taj_Mahal.jpg"
+        },
+        "height": 3264,
+        "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Aks_The_Reflection_Taj_Mahal.jpg/1280px-Aks_The_Reflection_Taj_Mahal.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "thumb_width": 1280,
+        "width": 4928
+      },
+      "slug": "agra",
+      "tier": "plannable",
+      "title": "Agra"
+    },
+    {
+      "country_iso": "IN",
+      "file": "v1/cities/jaipur.json",
+      "hero": {
+        "caption": "Jagat Shiromani Temple",
+        "credit": {
+          "attribution": "Chetan, CC BY-SA 3.0, via Wikimedia Commons",
+          "author": "Chetan",
+          "licence": "CC BY-SA 3.0",
+          "licence_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Sri_Jagat_Siromani_ji_temple.JPG"
+        },
+        "height": 3072,
+        "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Sri_Jagat_Siromani_ji_temple.JPG/1280px-Sri_Jagat_Siromani_ji_temple.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "thumb_width": 1280,
+        "width": 4608
+      },
+      "slug": "jaipur",
+      "tier": "plannable",
+      "title": "Jaipur"
+    },
+    {
+      "country_iso": "IN",
+      "file": "v1/cities/kochi.json",
+      "hero": {
+        "caption": "Cherai Beach",
+        "credit": {
+          "attribution": "Princebpaul0484, CC BY-SA 3.0, via Wikimedia Commons",
+          "author": "Princebpaul0484",
+          "licence": "CC BY-SA 3.0",
+          "licence_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Cherai_Beach.jpg"
+        },
+        "height": 3456,
+        "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Cherai_Beach.jpg/1280px-Cherai_Beach.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "thumb_width": 1280,
+        "width": 5184
+      },
+      "slug": "kochi",
+      "tier": "plannable",
+      "title": "Kochi"
+    }
+  ]
+}

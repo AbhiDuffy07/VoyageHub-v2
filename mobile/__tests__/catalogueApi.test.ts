@@ -1,0 +1,159 @@
+﻿import { configureStore } from '@reduxjs/toolkit';
+import { catalogueApi } from '../src/services/catalogueApi';
+import jaipur from './fixtures/city-jaipur.json';
+import index from './fixtures/index.json';
+import { mockCatalogue, requestedUrls } from '../testing/catalogueFetch';
+
+function makeStore() {
+  return configureStore({
+    reducer: { [catalogueApi.reducerPath]: catalogueApi.reducer },
+    middleware: getDefault => getDefault().concat(catalogueApi.middleware),
+    // RTK batches on requestAnimationFrame by default, which would fire after the test ends.
+    enhancers: getDefault => getDefault({ autoBatch: { type: 'tick' } }),
+  });
+}
+
+const [agra, , kochi] = index.cities;
+
+describe('getCities', () => {
+  test('loads a flat index', async () => {
+    const fetchMock = mockCatalogue({ 'v1/index.json': { status: 200, body: index } });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.data?.map(c => c.slug)).toEqual(['agra', 'jaipur', 'kochi']);
+    expect(requestedUrls(fetchMock)).toEqual(['http://catalogue.test/v1/index.json']);
+  });
+
+  test('never sends a sign-in token to the public catalogue', async () => {
+    const fetchMock = mockCatalogue({ 'v1/index.json': { status: 200, body: index } });
+
+    await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(request.headers.get('authorization')).toBeNull();
+  });
+
+  test('loads every shard of a sharded index and merges them', async () => {
+    mockCatalogue({
+      'v1/index.json': {
+        status: 200,
+        body: {
+          schema_version: 1,
+          shards: [
+            { country_iso: 'IN', file: '/v1/index/in.json', cities: 1 },
+            { country_iso: null, file: 'v1/index/unknown.json', cities: 1 },
+          ],
+        },
+      },
+      'v1/index/in.json': { status: 200, body: { schema_version: 1, cities: [agra] } },
+      'v1/index/unknown.json': { status: 200, body: { schema_version: 1, cities: [kochi] } },
+    });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.data?.map(c => c.slug)).toEqual(['agra', 'kochi']);
+  });
+
+  test('lists a city only once when two shards both have it', async () => {
+    mockCatalogue({
+      'v1/index.json': {
+        status: 200,
+        body: {
+          schema_version: 1,
+          shards: [
+            { country_iso: 'IN', file: 'v1/index/in.json', cities: 2 },
+            { country_iso: null, file: 'v1/index/unknown.json', cities: 1 },
+          ],
+        },
+      },
+      'v1/index/in.json': { status: 200, body: { schema_version: 1, cities: [agra, kochi] } },
+      'v1/index/unknown.json': { status: 200, body: { schema_version: 1, cities: [kochi] } },
+    });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.data?.map(c => c.slug)).toEqual(['agra', 'kochi']);
+  });
+
+  test('fails instead of hiding a shard that points to more shards', async () => {
+    mockCatalogue({
+      'v1/index.json': {
+        status: 200,
+        body: { schema_version: 1, shards: [{ country_iso: 'IN', file: 'v1/index/in.json', cities: 1 }] },
+      },
+      'v1/index/in.json': {
+        status: 200,
+        body: { schema_version: 1, shards: [{ country_iso: 'IN', file: 'v1/index/deeper.json', cities: 1 }] },
+      },
+    });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.error).toEqual(expect.objectContaining({ status: 'CUSTOM_ERROR' }));
+  });
+
+  test('fails as a whole when one shard cannot be loaded, so no country silently goes missing', async () => {
+    mockCatalogue({
+      'v1/index.json': {
+        status: 200,
+        body: { schema_version: 1, shards: [{ country_iso: 'IN', file: '/v1/index/in.json', cities: 1 }] },
+      },
+      'v1/index/in.json': { status: 500 },
+    });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.error).toEqual(expect.objectContaining({ status: 500 }));
+  });
+
+  test('reports a file that does not match the published format as an error', async () => {
+    mockCatalogue({ 'v1/index.json': { status: 200, body: { schema_version: 99 } } });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.error).toEqual(expect.objectContaining({ status: 'CUSTOM_ERROR' }));
+  });
+});
+
+describe('getCity', () => {
+  test('loads one city file by its slug', async () => {
+    const fetchMock = mockCatalogue({ 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCity.initiate('jaipur'));
+
+    expect(result.data?.title).toBe('Jaipur');
+    expect(requestedUrls(fetchMock)).toEqual(['http://catalogue.test/v1/cities/jaipur.json']);
+  });
+
+  test('keeps the 404 of a city that is not published', async () => {
+    mockCatalogue({});
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCity.initiate('atlantis'));
+
+    expect(result.error).toEqual(expect.objectContaining({ status: 404 }));
+  });
+
+  test('treats the HTML page Cloudflare Pages serves for a missing file as "not published"', async () => {
+    // Pages answers 200 with the site's landing page for any missing path (no 404.html in the site).
+    globalThis.fetch = jest.fn(
+      async () => new Response('<!doctype html><title>VoyageHub catalogue</title>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
+    ) as unknown as typeof fetch;
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCity.initiate('atlantis'));
+
+    expect(result.error).toEqual(expect.objectContaining({ status: 404 }));
+  });
+
+  test('never builds a URL from a slug that is not a catalogue slug', async () => {
+    const fetchMock = mockCatalogue({});
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCity.initiate('../index'));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.error).toEqual(expect.objectContaining({ status: 404 }));
+  });
+});
