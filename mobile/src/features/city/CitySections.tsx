@@ -14,11 +14,11 @@ import { countryName } from '../catalogue/search';
 export const HERO_RATIO = 3 / 2;
 
 const KIND_LABELS: Record<string, string> = { see: 'Sights', do: 'Activities', eat: 'Meals', drink: 'Drinks', sleep: 'Stays' };
-const GROUP_LABELS: Record<string, string> = { resident: 'Residents', foreigner: 'Foreign visitors', all: 'Everyone' };
-const SLOT_LABELS: Record<string, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', full_day: 'Full day' };
+export const GROUP_LABELS: Record<string, string> = { resident: 'Residents', foreigner: 'Foreign visitors', all: 'Everyone' };
+export const SLOT_LABELS: Record<string, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', full_day: 'Full day' };
 
 // Unknown values from a newer pipeline still read as words ("full_day" → "Full day").
-const label = (labels: Record<string, string>, value: string) =>
+export const label = (labels: Record<string, string>, value: string) =>
   labels[value] ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

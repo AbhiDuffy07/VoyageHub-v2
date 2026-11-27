@@ -61,7 +61,7 @@ describe('App shell', () => {
 
     await user.press(tab('Plan a trip'));
 
-    expect(await screen.findByText(/destination, dates, travellers, budget/)).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Generate plan' })).toBeOnTheScreen();
   });
 
   test('starts the sign-in listener, so Profile offers "Sign in" once Supabase reports no session', async () => {
