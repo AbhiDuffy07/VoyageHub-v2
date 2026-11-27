@@ -88,6 +88,23 @@ describe('FavouriteButton', () => {
     expect(backend.requests().some(r => r.method === 'DELETE')).toBe(true);
   });
 
+  test('a second tap while the first is still on its way sends nothing', async () => {
+    let answer: (value: ReturnType<typeof ok>) => void = () => {};
+    const backend = mockBackend({
+      'GET /v1/favourites': ok({ favourites: [] }),
+      'PUT /v1/favourites/agra': () => new Promise(resolve => (answer = resolve)),
+    });
+    await renderHeart(true);
+    const user = userEvent.setup();
+
+    await user.press(await screen.findByRole('button', SAVE));
+    await user.press(screen.getByRole('button', REMOVE));
+    answer(ok({ city_slug: 'agra', favourite: true }));
+
+    await waitFor(() => expect(backend.requests().filter(r => r.method === 'PUT')).toHaveLength(1));
+    expect(backend.requests().some(r => r.method === 'DELETE')).toBe(false);
+  });
+
   test('when saving fails, the heart goes back and the user is told why', async () => {
     jest.replaceProperty(Platform, 'OS', 'android'); // Jest runs as iOS by default
     const toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});

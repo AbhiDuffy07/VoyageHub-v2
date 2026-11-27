@@ -23,6 +23,10 @@ const DELETED: { icon: LucideIcon; text: string }[] = [
   { icon: UserRound, text: 'Your profile and sign-in' },
 ];
 
+// A lost answer (no connection, timeout) may hide a deletion that went through: a retry would then just get 401.
+const MAY_HAVE_WORKED = new Set(['account_delete_unconfirmed', 'network_error', 'timeout']);
+const mayHaveWorked = (code: string | null) => code !== null && MAY_HAVE_WORKED.has(code);
+
 /** S05 Delete account (a Google Play requirement). Plain words, never playful: what goes, then a typed confirmation. */
 export function DeleteAccountScreen() {
   const { colors, spacing } = useTheme();
@@ -38,7 +42,11 @@ export function DeleteAccountScreen() {
     setError(null);
     const result = await deleteAccount();
     if (result.error) {
-      setUnconfirmed(errorCode(result.error) === 'account_delete_unconfirmed');
+      if (mayHaveWorked(errorCode(result.error))) {
+        setUnconfirmed(true);
+        setError(errorMessage({ ...result.error, code: 'account_delete_unconfirmed' }));
+        return;
+      }
       setError(errorMessage(result.error));
       return;
     }

@@ -18,13 +18,16 @@ export function FavouriteButton({ slug, title, onPhoto = false }: FavouriteButto
   const navigation = useNavigation();
   const signedIn = useAppSelector(state => state.auth.status === 'signedIn');
   const { data: favourites } = useGetFavouritesQuery(undefined, { skip: !signedIn });
-  const [setFavourite] = useSetFavouriteMutation();
+  const [setFavourite, { isLoading: sending }] = useSetFavouriteMutation();
   const saved = signedIn && (favourites?.some(item => item.city_slug === slug) ?? false);
 
   async function handlePress() {
     if (!signedIn) {
       navigation.navigate('Login');
       return;
+    }
+    if (sending) {
+      return; // two requests in flight could land in either order and leave the heart wrong
     }
     const result = await setFavourite({ slug, favourite: !saved });
     if (result.error) {

@@ -92,6 +92,21 @@ describe('DeleteAccountScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Login');
   });
 
+  test('when the answer is lost on the way back, it may have worked: asks the user to sign in to check', async () => {
+    mockBackend({
+      'DELETE /v1/me': () => {
+        throw new TypeError('Network request failed');
+      },
+    });
+    await renderScreen();
+
+    await confirmAndDelete();
+
+    expect(await screen.findByText("We couldn't confirm the deletion. Sign in again to check.")).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Sign in to check' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', BUTTON)).toBeNull();
+  });
+
   test('when the deletion failed, says nothing was deleted and keeps the user signed in', async () => {
     mockBackend({ 'DELETE /v1/me': fail(502, 'account_delete_failed') });
     await renderScreen();
