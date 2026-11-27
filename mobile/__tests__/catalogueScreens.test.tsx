@@ -120,6 +120,14 @@ describe('City', () => {
     expect(screen.getByText('Availability varies by city.')).toBeOnTheScreen();
   });
 
+  test('has a heart in its header that, signed out, opens sign-in', async () => {
+    const user = await openCity({ 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
+
+    await user.press(await screen.findByRole('button', { name: 'Save Jaipur to favourites' }));
+
+    expect(await screen.findByTestId('screen-login')).toBeOnTheScreen();
+  });
+
   test('a credit opens its source page', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const user = await openCity({ 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
