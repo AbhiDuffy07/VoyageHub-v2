@@ -2,12 +2,12 @@ import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { useTheme, type ColorName } from '../theme/useTheme';
 import { Text } from './Text';
 
-type Variant = 'primary' | 'tonal' | 'text';
+type Variant = 'primary' | 'tonal' | 'text' | 'danger';
 
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  /** primary: the one main action per screen. tonal: secondary. text: minor, on cards. */
+  /** primary: the one main action per screen. tonal: secondary. text: minor, on cards. danger: destroys data. */
   variant?: Variant;
   loading?: boolean;
   disabled?: boolean;
@@ -22,6 +22,7 @@ const COLOURS: Record<Variant, { background: ColorName | null; content: ColorNam
   primary: { background: 'primary', content: 'onPrimary' },
   tonal: { background: 'primaryContainer', content: 'onPrimaryContainer' },
   text: { background: null, content: 'primary' },
+  danger: { background: 'error', content: 'onError' },
 };
 
 export function Button({ label, onPress, variant = 'primary', loading = false, disabled = false }: ButtonProps) {

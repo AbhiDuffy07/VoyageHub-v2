@@ -105,6 +105,16 @@ describe('signOut', () => {
     expect(googleSignOut).toHaveBeenCalledTimes(1);
   });
 
+  test('ends the session everywhere by default, or only on this device when asked', async () => {
+    auth.signOut.mockResolvedValue({ error: null });
+    jest.spyOn(GoogleSignin, 'signOut').mockResolvedValue(null);
+
+    await signOut();
+    await signOut('local');
+
+    expect(auth.signOut.mock.calls).toEqual([[{ scope: 'global' }], [{ scope: 'local' }]]);
+  });
+
   test('still reports success when only the Google cache could not be cleared', async () => {
     auth.signOut.mockResolvedValue({ error: null });
     jest.spyOn(GoogleSignin, 'signOut').mockRejectedValue(new Error('native'));

@@ -63,8 +63,9 @@ export async function verifyEmailCode(email: string, code: string): Promise<Auth
   return run(() => supabase.auth.verifyOtp({ email: normaliseEmail(email), token, type: 'email' }));
 }
 
-export async function signOut(): Promise<AuthResult> {
-  const result = await run(() => supabase.auth.signOut());
+/** 'local' only clears this device: for after account deletion, when there is no server session left to end. */
+export async function signOut(scope: 'global' | 'local' = 'global'): Promise<AuthResult> {
+  const result = await run(() => supabase.auth.signOut({ scope }));
   if (result.ok) {
     try {
       // Forget the cached Google account, so the next "Continue with Google" shows the picker instead of reusing it.

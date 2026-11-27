@@ -46,4 +46,10 @@ describe('Button', () => {
 
     expect(screen.getByRole('button', { name: 'Go' })).toHaveStyle({ backgroundColor: colors.light.primaryContainer });
   });
+
+  test('danger uses the error colour token, for actions that destroy data', async () => {
+    await render(<Button label="Delete my account" variant="danger" onPress={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Delete my account' })).toHaveStyle({ backgroundColor: colors.light.error });
+  });
 });

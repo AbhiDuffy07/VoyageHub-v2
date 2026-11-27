@@ -31,6 +31,14 @@ describe('IconButton', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveStyle({ width: 48, height: 48, borderRadius: 999 });
   });
 
+  test('when selected, is announced as selected and its icon is filled in the primary colour', async () => {
+    await render(<IconButton icon={Heart} label="Saved to favourites" onPress={jest.fn()} selected />);
+
+    const button = screen.getByRole('button', { name: 'Saved to favourites' });
+    expect(button).toBeSelected();
+    expect(button.children[0]).toHaveProp('fill', colors.light.primary); // the icon's svg
+  });
+
   test('gets a scrim disc when it sits on a photo', async () => {
     await render(<IconButton icon={Heart} label="Save" onPress={jest.fn()} onPhoto />);
 

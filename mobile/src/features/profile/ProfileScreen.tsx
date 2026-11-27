@@ -33,6 +33,7 @@ export function ProfileScreen() {
             </Text>
           ) : null}
           <Button label="Sign out" variant="tonal" onPress={handleSignOut} />
+          <Button label="Delete account" variant="text" onPress={() => navigation.navigate('DeleteAccount')} />
         </>
       ) : null}
       {status === 'signedOut' ? (

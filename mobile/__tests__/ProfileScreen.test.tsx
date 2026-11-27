@@ -28,6 +28,21 @@ async function renderProfile(session: { userId: string; email: string } | null) 
 beforeEach(() => jest.resetAllMocks());
 
 describe('ProfileScreen account section', () => {
+  test('signed in: offers Delete account, which opens its own screen', async () => {
+    const user = userEvent.setup();
+    await renderProfile({ userId: 'u1', email: 'asha@example.com' });
+
+    await user.press(screen.getByRole('button', { name: 'Delete account' }));
+
+    expect(mockNavigate).toHaveBeenCalledWith('DeleteAccount');
+  });
+
+  test('signed out: does not offer Delete account', async () => {
+    await renderProfile(null);
+
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+  });
+
   test('signed out: offers Sign in, which opens the Login modal', async () => {
     const user = userEvent.setup();
     await renderProfile(null);

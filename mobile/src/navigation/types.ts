@@ -14,6 +14,7 @@ export type RootStackParamList = {
   Login: undefined; // opens as a modal; closes itself once signed in
   City: { slug: string; title?: string }; // title: shown in the header while the city file loads
   Trip: { tripId: string };
+  DeleteAccount: undefined;
 };
 
 declare global {
