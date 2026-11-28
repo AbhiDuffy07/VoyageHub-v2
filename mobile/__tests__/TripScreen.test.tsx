@@ -1,7 +1,7 @@
 import { cleanup, render, screen, userEvent } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { TripScreen } from '../src/features/trips/TripScreen';
-import { makeAppStore, mockApp } from '../testing/appHarness';
+import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
 import { fail, ok } from '../testing/backendFetch';
 import { tripFixture } from '../testing/planFixtures';
 import index from './fixtures/index.json';
@@ -23,6 +23,7 @@ beforeEach(() => navigation.navigate.mockReset());
 afterEach(async () => {
   await cleanup();
 });
+afterAll(teardownAppStores);
 
 describe('TripScreen', () => {
   test('shows a skeleton shaped like the trip while it loads', async () => {

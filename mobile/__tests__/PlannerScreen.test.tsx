@@ -2,7 +2,7 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { cleanup, render, screen, userEvent } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { PlannerScreen } from '../src/features/planner/PlannerScreen';
-import { makeAppStore, mockApp } from '../testing/appHarness';
+import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
 import index from './fixtures/index.json';
 
 jest.mock('@react-native-community/datetimepicker', () => ({ DateTimePickerAndroid: { open: jest.fn(), dismiss: jest.fn() } }));
@@ -39,6 +39,7 @@ beforeEach(() => {
 afterEach(async () => {
   await cleanup();
 });
+afterAll(teardownAppStores);
 
 describe('PlannerScreen', () => {
   test('offers only cities the app can plan', async () => {
