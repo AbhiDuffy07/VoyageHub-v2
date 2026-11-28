@@ -6,3 +6,8 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 // Reanimated and gesture-handler ship their own Jest mocks, so tests run without the native modules.
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 require('react-native-gesture-handler/jestSetup');
+// The location library is a native module; tests drive its callbacks through this mock.
+jest.mock('@react-native-community/geolocation', () => ({
+  getCurrentPosition: jest.fn(),
+  setRNConfiguration: jest.fn(),
+}));
