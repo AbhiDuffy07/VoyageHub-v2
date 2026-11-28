@@ -70,7 +70,17 @@ def test_a_shard_path_with_a_leading_slash_is_read_from_the_same_place():
 
 
 @pytest.mark.parametrize(
-    "bad", ["//evil.example/v1/x.json", "/../v1/x.json", "/v2/index/in.json", "v1/../x.json"]
+    "bad",
+    [
+        "//evil.example/v1/x.json",
+        "//v1/x.json",
+        "/../v1/x.json",
+        "/v2/index/in.json",
+        "v1/../x.json",
+        "/v1/x.json\n",
+        "/v1/a%2fb.json",
+        "\\v1/x.json",
+    ],
 )
 def test_a_shard_path_outside_v1_is_still_refused(bad):
     files = {
