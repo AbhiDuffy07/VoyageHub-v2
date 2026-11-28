@@ -2,7 +2,7 @@ import { cleanup, render, screen, userEvent, waitFor } from '@testing-library/re
 import { Provider } from 'react-redux';
 import { TripsScreen } from '../src/features/trips/TripsScreen';
 import type { TripSummary } from '../src/services/backendTypes';
-import { makeAppStore, mockApp } from '../testing/appHarness';
+import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
 import { fail, ok } from '../testing/backendFetch';
 import index from './fixtures/index.json';
 
@@ -49,6 +49,7 @@ beforeEach(() => mockNavigate.mockReset());
 afterEach(async () => {
   await cleanup();
 });
+afterAll(teardownAppStores);
 
 describe('TripsScreen', () => {
   test('signed out: asks to sign in and asks the server nothing', async () => {
@@ -116,6 +117,37 @@ describe('TripsScreen', () => {
     expect(await screen.findByText('Trip soon')).toBeOnTheScreen();
     expect(screen.queryByText('No upcoming trips yet.')).toBeNull();
     expect(mock.requests().map(r => new URL(r.url).search)).toEqual(['?limit=20', '?limit=20&cursor=next-1']);
+  });
+
+  test('loads every page even when the tab already has trips, so the order is right across pages', async () => {
+    const mock = await renderTrips({
+      [FIRST]: page([upcoming('later')], 'next-1'),
+      'GET /v1/trips?limit=20&cursor=next-1': page([upcoming('b')], null),
+    });
+
+    expect(await screen.findByText('Trip b')).toBeOnTheScreen();
+    expect(screen.getByText('Trip later')).toBeOnTheScreen();
+    expect(mock.requests()).toHaveLength(2);
+  });
+
+  test('a failed later page keeps the trips already loaded, offers "Try again", and is not asked for again by itself', async () => {
+    let calls = 0;
+    const mock = await renderTrips({
+      [FIRST]: page([upcoming('a')], 'next-1'),
+      'GET /v1/trips?limit=20&cursor=next-1': () => (++calls === 1 ? fail(503, 'service_unavailable') : page([upcoming('b')], null)),
+    });
+
+    expect(await screen.findByText('This is not available right now. Try again later.')).toBeOnTheScreen();
+    expect(screen.getByText('Trip a')).toBeOnTheScreen();
+    expect(screen.queryByText('No upcoming trips yet.')).toBeNull();
+    await new Promise<void>(resolve => setTimeout(() => resolve(), 300)); // a retry loop would send more requests by now
+    expect(calls).toBe(1);
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Trip b')).toBeOnTheScreen();
+    expect(screen.getByText('Trip a')).toBeOnTheScreen();
+    expect(mock.requests().filter(r => r.url.includes('cursor=next-1'))).toHaveLength(2);
   });
 
   test('once every page is loaded and the tab is still empty, it says so', async () => {

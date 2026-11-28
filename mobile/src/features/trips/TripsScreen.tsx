@@ -68,20 +68,17 @@ export function TripsScreen() {
   const loaded = useMemo(() => data?.pages.flatMap(page => page.trips) ?? [], [data]);
   const visible = useMemo(() => bucketTrips(loaded, today)[tab], [loaded, today, tab]);
 
-  // The tabs are filters over the pages loaded so far: if the chosen one is empty and more exist, keep loading.
-  // Not while there is an error, or a failing page would be asked for again and again.
-  const needsMore = visible.length === 0 && hasNextPage && !isFetching && !error;
+  // Load every page: the tabs filter and sort what is loaded, so a partial list could show the wrong order or
+  // hide a tab's trips. A user has at most 200 trips (api-contract.md), so that is at most 10 pages.
+  // Not while there is an error: a failing page would be asked for again and again, so the user retries by tapping.
+  const needsMore = hasNextPage && !isFetching && !error;
   useEffect(() => {
     if (needsMore) {
       fetchNextPage();
     }
   }, [needsMore, fetchNextPage]);
 
-  const loadMore = () => {
-    if (hasNextPage && !isFetching) {
-      fetchNextPage();
-    }
-  };
+  const retry = () => (hasNextPage ? fetchNextPage() : refetch());
 
   const renderItem = ({ item }: { item: TripSummary }) => (
     <TripCard trip={item} hero={heroes.get(item.city_slug) ?? null} onPress={() => navigation.navigate('Trip', { tripId: item.id })} />
@@ -91,28 +88,35 @@ export function TripsScreen() {
     if (authStatus === 'signedOut') {
       return <EmptyState icon={Luggage} message="Sign in to see your trips." actionLabel="Sign in" onAction={() => navigation.navigate('Login')} />;
     }
-    if (error) {
-      return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
+    if (error && !data) {
+      return <ErrorState message={errorMessage(error)} onRetry={refetch} />; // nothing loaded: an error, never "no trips"
     }
     if (authStatus === 'loading' || isLoading) {
       return <TripsSkeleton count={SKELETON_COUNT} />;
     }
     return (
       <FlatList
+        key={tab} // each tab starts at the top
         data={visible}
         keyExtractor={item => item.id}
         renderItem={renderItem}
-        onEndReached={loadMore}
         ItemSeparatorComponent={RowGap}
         ListEmptyComponent={
-          // While more pages are on their way, the tab is not empty yet: say nothing until they have landed.
-          hasNextPage || isFetching ? (
+          // While more pages are on their way the tab is not empty yet, and after a failure we do not know: say nothing.
+          error ? undefined : hasNextPage || isFetching ? (
             <TripsSkeleton count={1} />
           ) : (
             <EmptyState icon={Luggage} message={EMPTY_MESSAGES[tab]} actionLabel="Plan a trip" onAction={() => navigation.navigate('Planner')} />
           )
         }
-        ListFooterComponent={isFetchingNextPage && visible.length > 0 ? <TripsSkeleton count={1} /> : undefined}
+        // A later page that failed keeps the trips already loaded and asks to try again below them.
+        ListFooterComponent={
+          error ? (
+            <ErrorState message={errorMessage(error)} onRetry={retry} />
+          ) : isFetchingNextPage && visible.length > 0 ? (
+            <TripsSkeleton count={1} />
+          ) : undefined
+        }
         contentContainerStyle={{ paddingBottom: spacing[6] }}
       />
     );
