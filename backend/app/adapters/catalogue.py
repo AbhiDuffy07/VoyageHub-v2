@@ -26,8 +26,9 @@ logger = logging.getLogger(__name__)
 SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 SLUG_MAX_CHARS = 64
 _SLUG_RE = re.compile(SLUG_PATTERN)
-# Paths named inside the index must stay inside v1/ on the same site.
-_FILE_RE = re.compile(r"^v1/[a-z0-9_\-]+(/[a-z0-9_\-]+)*\.json$")
+# Paths named inside the index must stay inside v1/ on the same site. One leading "/" is the
+# site-root form the pipeline publishes for shard paths; it is dropped, so it means the same file.
+_FILE_RE = re.compile(r"^/?(v1/[a-z0-9_\-]+(/[a-z0-9_\-]+)*\.json)$")
 INDEX_PATH = "v1/index.json"
 TIMEOUT_SECONDS = 6.0
 REVALIDATE_SECONDS = 60.0
@@ -245,9 +246,10 @@ class CatalogueClient:
 
     @staticmethod
     def _safe_path(path: str) -> str:
-        if not _FILE_RE.fullmatch(path):
+        match = _FILE_RE.fullmatch(path)
+        if not match:
             raise CatalogueUnavailable("index names a file outside v1/")
-        return path
+        return match.group(1)
 
     def _fetch(self, path: str, model: type[M]) -> tuple[M, str]:
         cached = self._files.get(path)

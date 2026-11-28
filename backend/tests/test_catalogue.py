@@ -53,6 +53,36 @@ def test_loads_a_city_from_a_sharded_index():
     assert loaded.city.title == "Jaipur"
 
 
+def test_a_shard_path_with_a_leading_slash_is_read_from_the_same_place():
+    # The live pipeline publishes shard paths as "/v1/index/in.json" (site-root form).
+    files = {
+        "v1/index.json": {
+            "schema_version": 1,
+            "shards": [{"country_iso": "IN", "file": "/v1/index/in.json", "cities": 1}],
+        },
+        "v1/index/in.json": flat_index(),
+        "v1/cities/jaipur.json": city(),
+    }
+    fake = FakeCatalogue(files)
+    loaded = make_client(fake).get_city("jaipur")
+    assert loaded.city.title == "Jaipur"
+    assert fake.requests == ["v1/index.json", "v1/index/in.json", "v1/cities/jaipur.json"]
+
+
+@pytest.mark.parametrize(
+    "bad", ["//evil.example/v1/x.json", "/../v1/x.json", "/v2/index/in.json", "v1/../x.json"]
+)
+def test_a_shard_path_outside_v1_is_still_refused(bad):
+    files = {
+        "v1/index.json": {
+            "schema_version": 1,
+            "shards": [{"country_iso": "IN", "file": bad, "cities": 1}],
+        }
+    }
+    with pytest.raises(CatalogueUnavailable):
+        make_client(FakeCatalogue(files)).get_city("jaipur")
+
+
 def test_reuses_the_cached_copy_within_a_minute_and_sends_the_etag_after():
     fake = FakeCatalogue(standard_files())
     clock = Clock()
