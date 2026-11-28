@@ -1,12 +1,12 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconHome2, IconPlaneDeparture, IconRoute, IconUserCircle, IconWorld, strokeFor, type AppIcon } from '../components/icons';
 import { Text } from '../components/Text';
 import { elevation } from '../theme/elevation';
 import { useTheme } from '../theme/useTheme';
-import { BAR_HEIGHT, tabBarBottom } from './tabBarLayout';
+import { activePillLayout, BAR_HEIGHT, IDLE_WIDTH, RING_SIZE, tabBarBottom } from './tabBarLayout';
 
 const PLACES: Record<string, AppIcon> = { Home: IconHome2, Explore: IconWorld, Trips: IconPlaneDeparture, Profile: IconUserCircle };
 const PLAN = 'Plan';
@@ -15,15 +15,16 @@ const PLAN_LABEL = 'Plan with AI';
 // DESIGN.md Navigation bar: a floating 68dp pill, 20dp from the screen edges and 28dp from the bottom; the AI button is 64dp,
 // raised 20dp, on a 6dp ring in the page colour.
 const TAB_HEIGHT = 48;
-// An idle tab is 44dp wide so a wide active pill still fits its half of the bar; hitSlop restores the 48dp target.
-const IDLE_WIDTH = 44;
-const IDLE_HIT_SLOP = { top: 0, bottom: 0, left: 2, right: 2 };
+// An idle tab is 40dp wide (IDLE_WIDTH) so a labelled pill fits beside it; hitSlop restores the 48dp target.
+const IDLE_HIT_SLOP = { top: 0, bottom: 0, left: 4, right: 4 };
+// Tab labels grow with the user's font size only a little, so they always fit beside the raised button.
+const LABEL_MAX_SCALE = 1.1;
+const LABEL_MIN_FIT_SCALE = 0.8;
 const ICON_SIZE = 22;
 const FAB_SIZE = 64;
 const FAB_RAISE = 20;
 const FAB_RING = 6;
 const FAB_ICON_SIZE = 28;
-const RING_SIZE = FAB_SIZE + FAB_RING * 2;
 const DARK_BORDER = 1;
 const PRESSED_SCALE = 0.94;
 
@@ -45,6 +46,8 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
+  const { width: windowWidth } = useWindowDimensions();
+  const pill = activePillLayout(windowWidth);
 
   function press(name: string, key: string, params: object | undefined, focused: boolean) {
     const event = navigation.emit({ type: 'tabPress', target: key, canPreventDefault: true });
@@ -72,12 +75,22 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
         style={[
           styles.place,
           { height: TAB_HEIGHT, borderRadius: rounded.pill },
-          focused ? { backgroundColor: colors.navActive, paddingLeft: spacing[3], paddingRight: spacing[3], gap: spacing[1] } : styles.placeIdle,
+          focused
+            ? { backgroundColor: colors.navActive, maxWidth: pill.maxWidth, paddingLeft: spacing[3], paddingRight: pill.showLabel ? spacing[2] : spacing[3], gap: spacing[1] }
+            : styles.placeIdle,
         ]}
       >
         <Icon size={ICON_SIZE} strokeWidth={strokeFor(ICON_SIZE)} color={tint} />
-        {focused ? (
-          <Text variant="labelLarge" color="onNavActive">
+        {focused && pill.showLabel ? (
+          <Text
+            variant="labelLarge"
+            color="onNavActive"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={LABEL_MIN_FIT_SCALE}
+            maxFontSizeMultiplier={LABEL_MAX_SCALE}
+            style={styles.label}
+          >
             {route.name}
           </Text>
         ) : null}
@@ -112,7 +125,7 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
         ]}
       >
         <View style={styles.group}>{left}</View>
-        <View style={{ width: FAB_SIZE }} />
+        <View style={{ width: RING_SIZE }} />
         <View style={styles.group}>{right}</View>
       </View>
       <View pointerEvents="box-none" style={[styles.fabSlot, { top: -FAB_RAISE - FAB_RING }]}>
@@ -132,7 +145,7 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
           </View>
         </Pressable>
       </View>
-      <Text pointerEvents="none" variant="labelSmall" color="onNav" style={[styles.caption, { bottom: spacing[1] }]}>
+      <Text pointerEvents="none" variant="labelSmall" color="onNav" maxFontSizeMultiplier={LABEL_MAX_SCALE} style={[styles.caption, { bottom: spacing[1] }]}>
         {PLAN_LABEL}
       </Text>
     </View>
@@ -145,6 +158,7 @@ const styles = StyleSheet.create({
   group: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
   place: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   placeIdle: { width: IDLE_WIDTH },
+  label: { flexShrink: 1 },
   fabSlot: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   ring: { width: RING_SIZE, height: RING_SIZE, alignItems: 'center', justifyContent: 'center' },
   fab: { width: FAB_SIZE, height: FAB_SIZE, alignItems: 'center', justifyContent: 'center' },

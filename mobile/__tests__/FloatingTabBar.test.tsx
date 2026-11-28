@@ -110,3 +110,15 @@ describe('FloatingTabBar keyboard and unknown tabs', () => {
     expect(screen.queryByRole('button', { name: 'Extra' })).not.toBeOnTheScreen();
   });
 });
+
+describe('FloatingTabBar active pill', () => {
+  test('is constrained so it ends before the raised button, and its label fits on one line', async () => {
+    const { barProps } = props(1);
+    await render(<FloatingTabBar {...barProps} />);
+
+    const pill = screen.getByRole('button', { name: 'Explore' });
+    expect(pill).toHaveStyle({ maxWidth: expect.any(Number) });
+    const label = screen.getByText('Explore');
+    expect(label.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true, maxFontSizeMultiplier: 1.1 });
+  });
+});
