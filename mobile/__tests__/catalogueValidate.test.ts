@@ -84,6 +84,25 @@ describe('parseCity', () => {
     expect(city.getting_around.ride_apps?.apps.map(a => a.name)).toContain('Uber');
   });
 
+  test('reads each place kind and its real coordinates', () => {
+    const place = parseCity(jaipur, 'jaipur').places[0];
+
+    expect(place).toMatchObject({ key: 'see:amber-fort', kind: 'see', lat: 26.985486, long: 75.851345 });
+  });
+
+  test('a place without usable coordinates keeps no coordinates (a card, never a made-up pin)', () => {
+    const raw = clone(jaipur);
+    raw.places[0].lat = null;
+    raw.places[0].long = 75.85;
+    raw.places[1].lat = 91; // not on Earth
+    delete raw.places[1].kind;
+
+    const [first, second] = parseCity(raw, 'jaipur').places;
+
+    expect(first).toMatchObject({ lat: null, long: null });
+    expect(second).toMatchObject({ lat: null, long: null, kind: null });
+  });
+
   test('refuses a file for a different city than the one asked for', () => {
     expect(() => parseCity(jaipur, 'agra')).toThrow('slug');
   });
