@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { CircleAlert, Heart, Luggage, UserRound, type LucideIcon } from 'lucide-react-native';
+import { IconAlertCircle, IconHeart, IconLuggage, IconUserCircle, type AppIcon } from '../../components/icons';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -17,10 +17,10 @@ import { signOut } from '../auth/authApi';
 const CONFIRM_WORD = 'DELETE';
 const ICON_SIZE = 20;
 
-const DELETED: { icon: LucideIcon; text: string }[] = [
-  { icon: Luggage, text: 'Your trips, with their days and plans' },
-  { icon: Heart, text: 'Your favourite cities' },
-  { icon: UserRound, text: 'Your profile and sign-in' },
+const DELETED: { icon: AppIcon; text: string }[] = [
+  { icon: IconLuggage, text: 'Your trips, with their days and plans' },
+  { icon: IconHeart, text: 'Your favourite cities' },
+  { icon: IconUserCircle, text: 'Your profile and sign-in' },
 ];
 
 // A lost answer (no connection, timeout) may hide a deletion that went through: a retry would then just get 401.
@@ -83,7 +83,7 @@ export function DeleteAccountScreen() {
 
         {error ? (
           <View accessible accessibilityRole="alert" style={[styles.row, { gap: spacing[2] }]}>
-            <CircleAlert size={ICON_SIZE} color={colors.error} />
+            <IconAlertCircle size={ICON_SIZE} color={colors.error} />
             <Text color="error" style={styles.fill}>
               {error}
             </Text>

@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react-native';
+import { IconMinus, IconPlus } from './icons';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { IconButton } from './IconButton';
@@ -39,11 +39,11 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
       style={[styles.row, { gap: spacing[2] }]}
     >
       <Text style={styles.label}>{label}</Text>
-      <IconButton icon={Minus} label={`Fewer ${noun}`} onPress={() => onChange(value - 1)} disabled={value <= min} />
+      <IconButton icon={IconMinus} label={`Fewer ${noun}`} onPress={() => onChange(value - 1)} disabled={value <= min} />
       <Text variant="titleMedium" style={styles.value}>
         {value}
       </Text>
-      <IconButton icon={Plus} label={`More ${noun}`} onPress={() => onChange(value + 1)} disabled={value >= max} />
+      <IconButton icon={IconPlus} label={`More ${noun}`} onPress={() => onChange(value + 1)} disabled={value >= max} />
     </View>
   );
 }

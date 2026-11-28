@@ -110,6 +110,54 @@ describe('parseCity', () => {
     expect(parseCity(raw, 'jaipur').places[0].photo).toBeNull();
   });
 
+  describe('credit.licence_url', () => {
+    const credit = (raw: any) => parseCity(raw, 'jaipur').places[0].photo!.credit;
+
+    test('is read as published', () => {
+      expect(parseCity(clone(jaipur), 'jaipur').hero!.credit).toMatchObject({
+        author: 'Chetan',
+        licence: 'CC BY-SA 3.0',
+        licence_url: 'https://creativecommons.org/licenses/by-sa/3.0',
+        source_url: expect.stringMatching(/^https:\/\//),
+      });
+      // Wikivoyage text credits carry the same field.
+      expect(parseCity(clone(jaipur), 'jaipur').getting_around.excerpt!.credit.licence_url).toBe('https://creativecommons.org/licenses/by-sa/4.0/');
+    });
+
+    test('is null for public domain, and when an older file has no such field', () => {
+      const raw = clone(jaipur);
+      raw.places[0].photo.credit.licence = 'Public domain';
+      raw.places[0].photo.credit.licence_url = null;
+      expect(credit(raw).licence_url).toBeNull();
+
+      delete raw.places[0].photo.credit.licence_url;
+      expect(credit(raw).licence_url).toBeNull();
+    });
+
+    test('upgrades the http Creative Commons links the catalogue still has to https', () => {
+      const raw = clone(jaipur);
+      raw.places[0].photo.credit.licence_url = 'http://creativecommons.org/licenses/by-sa/3.0/';
+
+      expect(credit(raw).licence_url).toBe('https://creativecommons.org/licenses/by-sa/3.0/');
+    });
+
+    test('drops any other link that is not https, or hides another host behind "user@"', () => {
+      for (const bad of ['http://licences.example/x', ['javascript', 'alert(1)'].join(':'), 'https://creativecommons.org@evil.example/x', 'ftp://creativecommons.org/x']) {
+        const raw = clone(jaipur);
+        raw.places[0].photo.credit.licence_url = bad;
+
+        expect(credit(raw).licence_url).toBeNull();
+      }
+    });
+
+    test('a bad licence link does not drop the photo; the licence name is still shown, as text', () => {
+      const raw = clone(jaipur);
+      raw.places[0].photo.credit.licence_url = 42;
+
+      expect(parseCity(raw, 'jaipur').places[0].photo).not.toBeNull();
+    });
+  });
+
   test('loads photos only from Wikimedia, so a bad file cannot track users through images', () => {
     const raw = clone(jaipur);
     raw.hero.thumb_url = 'https://tracker.example/pixel.png';

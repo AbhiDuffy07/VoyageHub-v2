@@ -38,7 +38,7 @@ describe('DayTabs', () => {
 
     const selected = screen.getByRole('tab', { name: 'Day 2, Fri 13 Mar' });
     expect(selected).toBeSelected();
-    expect(selected).toHaveStyle({ backgroundColor: colors.light.headerBand });
+    expect(selected).toHaveStyle({ backgroundColor: colors.light.navActive });
     expect(screen.getByRole('tab', { name: 'Day 1, Thu 12 Mar' })).not.toBeSelected();
   });
 

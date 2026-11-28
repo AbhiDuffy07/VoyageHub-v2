@@ -38,7 +38,7 @@ describe('App shell', () => {
   test('shows the five tabs, with Home open by default', async () => {
     await render(<App />);
 
-    for (const name of ['Home', 'Explore', 'Plan a trip', 'Trips', 'Profile']) {
+    for (const name of ['Home', 'Explore', 'Plan with AI', 'Trips', 'Profile']) {
       expect(tab(name)).toBeOnTheScreen();
     }
     expect(tab('Home')).toBeSelected();
@@ -59,7 +59,7 @@ describe('App shell', () => {
     const user = userEvent.setup();
     await render(<App />);
 
-    await user.press(tab('Plan a trip'));
+    await user.press(tab('Plan with AI'));
 
     expect(await screen.findByRole('button', { name: 'Generate plan' })).toBeOnTheScreen();
   });

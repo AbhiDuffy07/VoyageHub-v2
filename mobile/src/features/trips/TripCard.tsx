@@ -35,7 +35,7 @@ export function TripCard({ trip, hero, onPress }: TripCardProps) {
       <View>
         <CatalogueImage photo={hero} aspectRatio={PHOTO_RATIO} />
         <View style={[styles.scrim, { backgroundColor: colors.scrim, padding: spacing[3] }]}>
-          <Text variant="titleLarge" color="onHeaderBand">
+          <Text variant="titleLarge" color="onGlassInk">
             {trip.title}
           </Text>
         </View>

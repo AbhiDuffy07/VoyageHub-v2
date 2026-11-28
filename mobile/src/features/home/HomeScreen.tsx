@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { MapPinOff, Search } from 'lucide-react-native';
+import { IconMapPinOff, IconSearch } from '../../components/icons';
 import { useCallback, useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { EmptyState } from '../../components/EmptyState';
@@ -38,7 +38,7 @@ export function HomeScreen() {
         { backgroundColor: colors.surfaceContainerHigh, borderRadius: rounded.pill, paddingHorizontal: spacing[4], gap: spacing[2] },
       ]}
     >
-      <Search size={SEARCH_ICON_SIZE} color={colors.onSurfaceVariant} />
+      <IconSearch size={SEARCH_ICON_SIZE} color={colors.onSurfaceVariant} />
       <Text variant="bodyLarge" color="onSurfaceVariant">
         Where would you like to go?
       </Text>
@@ -51,7 +51,7 @@ export function HomeScreen() {
   } else if (isError || !cities) {
     body = <ErrorState message="Couldn't load the cities. Check your connection and try again." onRetry={refetch} />;
   } else if (shortList.length === 0) {
-    body = <EmptyState icon={MapPinOff} message="No cities yet." />;
+    body = <EmptyState icon={IconMapPinOff} message="No cities yet." />;
   } else {
     body = (
       <FlatList
@@ -70,7 +70,7 @@ export function HomeScreen() {
   }
 
   return (
-    <Screen title="Home" testID="screen-home">
+    <Screen title="Home" clearNav testID="screen-home">
       {searchEntry}
       <View style={styles.fill}>{body}</View>
     </Screen>

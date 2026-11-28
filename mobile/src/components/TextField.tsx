@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react-native';
+import { IconAlertCircle } from './icons';
 import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/useTheme';
@@ -43,7 +43,7 @@ export function TextField({ label, error, ref, ...inputProps }: TextFieldProps) 
       />
       {error ? (
         <View accessible accessibilityRole="alert" style={[styles.error, { gap: spacing[1] }]}>
-          <CircleAlert size={ICON_SIZE} color={colors.error} />
+          <IconAlertCircle size={ICON_SIZE} color={colors.error} />
           <Text variant="bodySmall" color="error">
             {error}
           </Text>

@@ -16,7 +16,7 @@ describe('Ticket', () => {
 
     expect(screen.getByText('Jaipur: 4 days')).toBeOnTheScreen();
     expect(screen.getByText('From Mumbai')).toBeOnTheScreen();
-    expect(screen.getByTestId('ticket-band')).toHaveStyle({ backgroundColor: colors.light.headerBand });
+    expect(screen.getByTestId('ticket-band')).toHaveStyle({ backgroundColor: colors.light.glassInk });
   });
 
   test('every fare box has a label and a value, and money goes through MoneyText', async () => {
@@ -34,10 +34,10 @@ describe('Ticket', () => {
     expect(screen.getByLabelText(/^Budget: 25,000 Indian rupees/)).toBeOnTheScreen();
   });
 
-  test('has the 10dp ticket radius and a perforation with two notches', async () => {
+  test('has the 14dp radius and a perforation with two notches', async () => {
     await render(<Ticket title="Jaipur: 4 days" facts={facts}><Text>Stub</Text></Ticket>);
 
-    expect(screen.getByTestId('ticket')).toHaveStyle({ borderRadius: rounded.ticket });
+    expect(screen.getByTestId('ticket')).toHaveStyle({ borderRadius: rounded.md });
     expect(screen.getByTestId('perforation-notch-left')).toBeOnTheScreen();
     expect(screen.getByTestId('perforation-notch-right')).toBeOnTheScreen();
     expect(screen.getByText('Stub')).toBeOnTheScreen();

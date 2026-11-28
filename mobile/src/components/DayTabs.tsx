@@ -25,7 +25,7 @@ export function dayColourName(day: number): ColorName {
   return `dayLine${((day - 1) % COLOUR_COUNT) + 1}` as ColorName;
 }
 
-/** One tab per trip day: the day colour, a caps "DAY", a big numeral and the weekday date. Navy when selected. */
+/** One tab per trip day: the day colour, a "DAY" label, a big numeral and the weekday date. Navy when selected. */
 export function DayTabs({ days, selected, onSelect }: DayTabsProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
   return (
@@ -37,8 +37,8 @@ export function DayTabs({ days, selected, onSelect }: DayTabsProps) {
     >
       {days.map(({ day, date }) => {
         const active = day === selected;
-        const text: ColorName = active ? 'onHeaderBand' : 'onSurface';
-        const subtext: ColorName = active ? 'onHeaderBandVariant' : 'onSurfaceVariant';
+        const text: ColorName = active ? 'onNavActive' : 'onSurface';
+        const subtext: ColorName = active ? 'onNavActive' : 'onSurfaceVariant';
         const weekdayDate = date ? formatWeekdayDate(date) : null;
         return (
           <Pressable
@@ -50,7 +50,7 @@ export function DayTabs({ days, selected, onSelect }: DayTabsProps) {
             style={[
               styles.tab,
               {
-                backgroundColor: active ? colors.headerBand : colors.surfaceContainerLowest,
+                backgroundColor: active ? colors.navActive : colors.surfaceContainerLowest,
                 borderRadius: rounded.md,
                 paddingVertical: spacing[2],
                 paddingHorizontal: spacing[3],
@@ -64,7 +64,7 @@ export function DayTabs({ days, selected, onSelect }: DayTabsProps) {
                 testID={`day-dot-${day}`}
                 style={{ width: DOT_SIZE, height: DOT_SIZE, borderRadius: rounded.pill, backgroundColor: colors[dayColourName(day)] }}
               />
-              <Text variant="labelSmallCaps" color={subtext}>
+              <Text variant="labelSmall" color={subtext}>
                 DAY
               </Text>
             </View>

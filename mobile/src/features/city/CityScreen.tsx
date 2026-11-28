@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Info } from 'lucide-react-native';
+import { IconInfoCircle } from '../../components/icons';
 import { useCallback, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { EmptyState } from '../../components/EmptyState';
@@ -41,7 +41,7 @@ export function CityScreen({ route }: NativeStackScreenProps<RootStackParamList,
   if (isLoading || (isFetching && !city)) {
     body = <CitySkeleton />;
   } else if (isNotFound(error) || city?.tier === 'not_ready') {
-    body = <EmptyState icon={Info} message="Not enough checked info yet for this city." />;
+    body = <EmptyState icon={IconInfoCircle} message="Not enough checked info yet for this city." />;
   } else if (error || !city) {
     body = <ErrorState message="Couldn't load this city. Check your connection and try again." onRetry={refetch} />;
   } else {

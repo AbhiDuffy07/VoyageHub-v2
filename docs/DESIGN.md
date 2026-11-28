@@ -1,39 +1,55 @@
 ---
 name: VoyageHub
-description: Calm, photo-first travel planning for budget travellers, with every rupee printed where you can check it.
+description: Bright, photo-led trip planning for budget travellers. Real places, real photos, honest numbers.
 colors:
-  # Light theme. Material 3 roles first, then app roles.
-  primary: "#4B33C7"
+  # Light theme. Material 3 roles first, then app roles. Every key has a "-dark" twin below.
+  primary: "#111827"
   on-primary: "#FFFFFF"
-  primary-container: "#E6E1FF"
-  on-primary-container: "#2A1690"
-  surface: "#F3F3EF"
+  primary-container: "#EEF0F3"
+  on-primary-container: "#111827"
+  accent: "#D7F25A"
+  on-accent: "#111827"
+  accent-container: "#F1FAC8"
+  on-accent-container: "#3A4705"
+  surface: "#F3F4F6"
   surface-container-lowest: "#FFFFFF"
-  surface-container: "#ECECE7"
-  surface-container-high: "#E4E4DE"
-  on-surface: "#161A26"
-  on-surface-variant: "#545968"
-  outline: "#7D8291"
-  outline-variant: "#D6D7D0"
-  error: "#B8182F"
+  surface-container: "#ECEEF1"
+  surface-container-high: "#E4E7EB"
+  on-surface: "#111827"
+  on-surface-variant: "#4B5563"
+  outline: "#6B7280"
+  outline-variant: "#E2E5E9"
+  error: "#B42318"
   on-error: "#FFFFFF"
-  error-container: "#FFE1E4"
-  on-error-container: "#7A0A1C"
-  money-figure: "#3D27B0"
-  header-band: "#1A2140"
-  on-header-band: "#FFFFFF"
-  on-header-band-variant: "#B9BFD9"
-  success: "#1B7347"
-  warning: "#8F5B00"
-  over-budget: "#B8182F"
-  hero-scrim: "rgba(10,12,24,0.70)"
-  scrim: "rgba(10,12,24,0.58)"
-  photo-placeholder: "#C9CAC4"
-  on-photo-placeholder: "#4A4D55"
-  map: "#E2E3DD"
+  error-container: "#FEE4E2"
+  on-error-container: "#7A271A"
+  money-figure: "#111827"
+  success: "#067647"
+  warning: "#B54708"
+  over-budget: "#B42318"
+  nav-bar: "#FFFFFF"
+  on-nav: "#4B5563"
+  nav-active: "#111827"
+  on-nav-active: "#D7F25A"
+  ai-fab: "#111827"
+  on-ai-fab: "#D7F25A"
+  ai-tag: "#D7F25A"
+  on-ai-tag: "#111827"
+  glass: "rgba(255,255,255,0.80)"
+  on-glass: "#111827"
+  glass-ink: "rgba(17,24,39,0.70)"
+  on-glass-ink: "#FFFFFF"
+  hero-scrim: "rgba(17,24,39,0.72)"
+  scrim: "rgba(17,24,39,0.48)"
+  photo-placeholder: "#E4E7EB"
+  on-photo-placeholder: "#4B5563"
+  map: "#ECEEE8"
+  map-water: "#CFE0EE"
+  map-park: "#DCE8D2"
+  map-route: "#111827"
   map-route-casing: "#FFFFFF"
   map-pin: "#FFFFFF"
-  on-map-pin: "#161A26"
+  on-map-pin: "#111827"
   chart-stay: "#2F62D6"
   chart-food: "#E06A2C"
   chart-activities: "#1897B5"
@@ -42,42 +58,58 @@ colors:
   day-line-1: "#2454B3"
   day-line-2: "#EF5D0D"
   day-line-3: "#0FA757"
-  day-line-4: "#972767"
+  day-line-4: "#C2306A"
   day-line-5: "#A98904"
   day-line-6: "#068FA7"
   day-line-7: "#596103"
   # Dark theme: same roles, "-dark" suffix. Light and dark only change colour tokens.
-  primary-dark: "#B9ACFF"
-  on-primary-dark: "#23137A"
-  primary-container-dark: "#362690"
-  on-primary-container-dark: "#E6E1FF"
-  surface-dark: "#0E1120"
-  surface-container-lowest-dark: "#171B2B"
-  surface-container-dark: "#1E2233"
-  surface-container-high-dark: "#262B3D"
-  on-surface-dark: "#ECEDF3"
-  on-surface-variant-dark: "#A7ABBC"
-  outline-dark: "#7A7F91"
-  outline-variant-dark: "#2F3447"
-  error-dark: "#FF8B9A"
-  on-error-dark: "#4A0410"
-  error-container-dark: "#5C1020"
-  on-error-container-dark: "#FFD9DE"
-  money-figure-dark: "#C9BEFF"
-  header-band-dark: "#25305C"
-  on-header-band-dark: "#FFFFFF"
-  on-header-band-variant-dark: "#C3C9E3"
-  success-dark: "#6CD39C"
-  warning-dark: "#F2B54A"
-  over-budget-dark: "#FF8B9A"
-  hero-scrim-dark: "rgba(6,8,16,0.72)"
-  scrim-dark: "rgba(6,8,16,0.62)"
-  photo-placeholder-dark: "#3A3D47"
-  on-photo-placeholder-dark: "#B4B7C2"
-  map-dark: "#22263A"
-  map-route-casing-dark: "#171B2B"
-  map-pin-dark: "#171B2B"
-  on-map-pin-dark: "#ECEDF3"
+  primary-dark: "#D7F25A"
+  on-primary-dark: "#111827"
+  primary-container-dark: "#252C37"
+  on-primary-container-dark: "#F3F4F6"
+  accent-dark: "#D7F25A"
+  on-accent-dark: "#111827"
+  accent-container-dark: "#2C360A"
+  on-accent-container-dark: "#E3F59A"
+  surface-dark: "#0B0E14"
+  surface-container-lowest-dark: "#151A23"
+  surface-container-dark: "#1C222C"
+  surface-container-high-dark: "#252C37"
+  on-surface-dark: "#F3F4F6"
+  on-surface-variant-dark: "#A6ADBB"
+  outline-dark: "#7C8494"
+  outline-variant-dark: "#2A313C"
+  error-dark: "#FDA29B"
+  on-error-dark: "#55160C"
+  error-container-dark: "#55160C"
+  on-error-container-dark: "#FEE4E2"
+  money-figure-dark: "#F3F4F6"
+  success-dark: "#47CD89"
+  warning-dark: "#FDB022"
+  over-budget-dark: "#FDA29B"
+  nav-bar-dark: "rgba(28,34,44,0.94)"
+  on-nav-dark: "#A6ADBB"
+  nav-active-dark: "#D7F25A"
+  on-nav-active-dark: "#111827"
+  ai-fab-dark: "#D7F25A"
+  on-ai-fab-dark: "#111827"
+  ai-tag-dark: "#D7F25A"
+  on-ai-tag-dark: "#111827"
+  glass-dark: "rgba(21,26,35,0.72)"
+  on-glass-dark: "#F3F4F6"
+  glass-ink-dark: "rgba(11,15,23,0.66)"
+  on-glass-ink-dark: "#FFFFFF"
+  hero-scrim-dark: "rgba(5,7,12,0.78)"
+  scrim-dark: "rgba(5,7,12,0.55)"
+  photo-placeholder-dark: "#252C37"
+  on-photo-placeholder-dark: "#A6ADBB"
+  map-dark: "#161B24"
+  map-water-dark: "#14283A"
+  map-park-dark: "#17261B"
+  map-route-dark: "#D7F25A"
+  map-route-casing-dark: "#0B0F17"
+  map-pin-dark: "#151A23"
+  on-map-pin-dark: "#F3F4F6"
   chart-stay-dark: "#3F78E0"
   chart-food-dark: "#D4652B"
   chart-activities-dark: "#1E9CBA"
@@ -86,98 +118,98 @@ colors:
   day-line-1-dark: "#3E6DC8"
   day-line-2-dark: "#EF5D0D"
   day-line-3-dark: "#0FA757"
-  day-line-4-dark: "#AF467E"
+  day-line-4-dark: "#C2306A"
   day-line-5-dark: "#AD9002"
   day-line-6-dark: "#0CA3BE"
   day-line-7-dark: "#66700B"
 typography:
+  display-large:
+    fontFamily: "Manrope, Roboto, sans-serif"
+    fontSize: "40sp"
+    fontWeight: 800
+    lineHeight: "44sp"
+    letterSpacing: "-0.03em"
   display-medium:
-    fontFamily: "Archivo, Roboto, sans-serif"
-    fontSize: "44sp"
-    fontWeight: 750
-    lineHeight: "48sp"
-    letterSpacing: "-0.02em"
+    fontFamily: "Manrope, Roboto, sans-serif"
+    fontSize: "34sp"
+    fontWeight: 800
+    lineHeight: "40sp"
+    letterSpacing: "-0.025em"
     fontFeature: "'tnum'"
   display-small:
-    fontFamily: "Archivo, Roboto, sans-serif"
-    fontSize: "34sp"
-    fontWeight: 650
-    lineHeight: "40sp"
-    letterSpacing: "-0.01em"
+    fontFamily: "Manrope, Roboto, sans-serif"
+    fontSize: "28sp"
+    fontWeight: 800
+    lineHeight: "34sp"
+    letterSpacing: "-0.02em"
   headline-small:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "22sp"
-    fontWeight: 700
+    fontWeight: 800
     lineHeight: "28sp"
-    letterSpacing: "-0.005em"
+    letterSpacing: "-0.015em"
   title-large:
-    fontFamily: "Archivo, Roboto, sans-serif"
-    fontSize: "20sp"
-    fontWeight: 600
-    lineHeight: "26sp"
-    letterSpacing: "0em"
+    fontFamily: "Manrope, Roboto, sans-serif"
+    fontSize: "19sp"
+    fontWeight: 750
+    lineHeight: "24sp"
+    letterSpacing: "-0.01em"
   title-medium:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "16sp"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: "22sp"
-    letterSpacing: "0em"
+    letterSpacing: "-0.005em"
   title-small:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "14sp"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: "20sp"
     letterSpacing: "0em"
   body-large:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "16sp"
-    fontWeight: 400
+    fontWeight: 500
     lineHeight: "24sp"
     letterSpacing: "0em"
   body-medium:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "14sp"
-    fontWeight: 400
+    fontWeight: 500
     lineHeight: "20sp"
     letterSpacing: "0em"
   body-small:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "12sp"
-    fontWeight: 400
+    fontWeight: 500
     lineHeight: "16sp"
     letterSpacing: "0.005em"
   label-large:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "14sp"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: "20sp"
-    letterSpacing: "0.01em"
+    letterSpacing: "0.005em"
   label-medium:
-    fontFamily: "Archivo, Roboto, sans-serif"
+    fontFamily: "Manrope, Roboto, sans-serif"
     fontSize: "12sp"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: "16sp"
-    letterSpacing: "0.02em"
-  label-small-caps:
-    fontFamily: "Archivo, Roboto, sans-serif"
-    fontSize: "12sp"
-    fontWeight: 650
-    lineHeight: "16sp"
-    letterSpacing: "0.07em"
-    fontVariation: "'wdth' 90"
-  story-heading:
-    fontFamily: "Source Serif 4, Noto Serif, serif"
-    fontSize: "22sp"
-    fontWeight: 600
-    lineHeight: "28sp"
-    letterSpacing: "-0.005em"
+    letterSpacing: "0.01em"
+  label-small:
+    fontFamily: "Manrope, Roboto, sans-serif"
+    fontSize: "11sp"
+    fontWeight: 700
+    lineHeight: "14sp"
+    letterSpacing: "0.015em"
+    fontFeature: "'tnum'"
 rounded:
-  xs: "2dp"
-  sm: "6dp"
-  md: "12dp"
-  ticket: "10dp"
-  card: "20dp"
-  sheet: "28dp"
+  xs: "4dp"
+  sm: "8dp"
+  md: "14dp"
+  card: "24dp"
+  photo: "28dp"
+  sheet: "32dp"
   pill: "999dp"
 spacing:
   "1": "4dp"
@@ -188,320 +220,571 @@ spacing:
   "6": "24dp"
   "8": "32dp"
   "10": "40dp"
-  gutter: "16dp"
+  gutter: "20dp"
   card-padding: "16dp"
   row-gap: "12dp"
-  fab-clearance: "72dp"
+  sheet-overlap: "32dp"
+  nav-clearance: "112dp"
+elevation:
+  # Not read by generate-tokens.js yet; the "apply v2" branch maps these to RN shadow/elevation.
+  level-1: "0 1px 2px rgba(17,24,39,0.05), 0 6px 18px rgba(17,24,39,0.07)"
+  level-2: "0 4px 10px rgba(17,24,39,0.08), 0 16px 36px rgba(17,24,39,0.14)"
+  level-3: "0 -6px 24px rgba(17,24,39,0.10)"
+  level-1-dark: "none"
+  level-2-dark: "0 16px 36px rgba(0,0,0,0.45)"
+  level-3-dark: "0 -6px 24px rgba(0,0,0,0.40)"
+  glass-blur: "20dp"
+motion:
+  # Not read by generate-tokens.js yet; documented for the Reanimated implementation.
+  ease-out: "cubic-bezier(0.23, 1, 0.32, 1)"
+  ease-in-out: "cubic-bezier(0.77, 0, 0.175, 1)"
+  ease-drawer: "cubic-bezier(0.32, 0.72, 0, 1)"
+  press: "140ms"
+  quick: "200ms"
+  sheet: "320ms"
+  route-draw: "900ms"
+  splash-total: "1000ms"
+  press-scale: "0.97"
+  fab-press-scale: "0.94"
+  spring-press: "damping 15, stiffness 320, mass 1"
+  stack-swipe: "spring damping 18, stiffness 180; dismiss at 35% width or velocity > 800dp/s"
+  reduced: "fade only, 150ms"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.label-large}"
     rounded: "{rounded.pill}"
-    height: "48dp"
+    height: "56dp"
     padding: "0 24dp"
+  button-accent:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    typography: "{typography.label-large}"
+    rounded: "{rounded.pill}"
+    height: "48dp"
+    padding: "0 20dp"
   button-tonal:
     backgroundColor: "{colors.primary-container}"
     textColor: "{colors.on-primary-container}"
     typography: "{typography.label-large}"
     rounded: "{rounded.pill}"
-    height: "40dp"
-    padding: "0 16dp"
+    height: "44dp"
+    padding: "0 18dp"
   chip:
-    backgroundColor: "{colors.surface-container-high}"
+    backgroundColor: "{colors.surface-container-lowest}"
     textColor: "{colors.on-surface}"
     typography: "{typography.label-large}"
     rounded: "{rounded.pill}"
-    height: "36dp"
-    padding: "0 14dp"
+    height: "40dp"
+    padding: "0 14dp 0 6dp"
   chip-selected:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.nav-active}"
+    textColor: "{colors.on-nav-active}"
     typography: "{typography.label-large}"
     rounded: "{rounded.pill}"
-    height: "36dp"
-    padding: "0 14dp"
+    height: "40dp"
+    padding: "0 14dp 0 6dp"
+  search-field:
+    backgroundColor: "{colors.surface-container-lowest}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-large}"
+    rounded: "{rounded.pill}"
+    height: "56dp"
+    padding: "0 6dp 0 18dp"
   card:
     backgroundColor: "{colors.surface-container-lowest}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.card}"
     padding: "{spacing.card-padding}"
-  ticket-header:
-    backgroundColor: "{colors.header-band}"
-    textColor: "{colors.on-header-band}"
-    typography: "{typography.headline-small}"
-    rounded: "{rounded.ticket}"
-    padding: "12dp 16dp"
-  fab:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+  photo-card:
+    backgroundColor: "{colors.photo-placeholder}"
+    textColor: "{colors.on-glass}"
+    rounded: "{rounded.photo}"
+    padding: "8dp"
+  glass-bar:
+    backgroundColor: "{colors.glass}"
+    textColor: "{colors.on-glass}"
+    typography: "{typography.title-medium}"
+    rounded: "{rounded.card}"
+    padding: "12dp 14dp"
+  card-stack:
+    backgroundColor: "{colors.photo-placeholder}"
+    rounded: "{rounded.sheet}"
+    padding: "10dp"
+  credit-button:
+    backgroundColor: "{colors.glass}"
+    textColor: "{colors.on-glass}"
+    rounded: "{rounded.pill}"
+    size: "28dp visible, 44dp hit area"
+  nav-bar:
+    backgroundColor: "{colors.nav-bar}"
+    textColor: "{colors.on-nav}"
+    rounded: "{rounded.pill}"
+    height: "68dp"
+    padding: "0 10dp"
+  tab-pill-active:
+    backgroundColor: "{colors.nav-active}"
+    textColor: "{colors.on-nav-active}"
     typography: "{typography.label-large}"
     rounded: "{rounded.pill}"
-    height: "56dp"
-    padding: "0 20dp"
-  search-field:
-    backgroundColor: "{colors.surface-container-high}"
-    textColor: "{colors.on-surface-variant}"
-    typography: "{typography.body-large}"
-    rounded: "{rounded.pill}"
     height: "48dp"
-    padding: "0 16dp"
+    padding: "0 16dp 0 12dp"
+  fab-ai:
+    backgroundColor: "{colors.ai-fab}"
+    textColor: "{colors.on-ai-fab}"
+    typography: "{typography.label-small}"
+    rounded: "{rounded.pill}"
+    size: "64dp, raised 20dp above the nav bar"
+  ai-tag:
+    backgroundColor: "{colors.ai-tag}"
+    textColor: "{colors.on-ai-tag}"
+    typography: "{typography.label-medium}"
+    rounded: "{rounded.pill}"
+    height: "24dp"
+    padding: "0 10dp 0 6dp"
   day-tab-selected:
-    backgroundColor: "{colors.header-band}"
-    textColor: "{colors.on-header-band}"
-    typography: "{typography.headline-small}"
+    backgroundColor: "{colors.nav-active}"
+    textColor: "{colors.on-nav-active}"
+    typography: "{typography.title-small}"
     rounded: "{rounded.md}"
-    padding: "8dp 12dp"
-  timeline-next-stop:
-    backgroundColor: "{colors.primary-container}"
-    textColor: "{colors.on-surface}"
-    rounded: "{rounded.md}"
-    padding: "8dp 10dp"
+    padding: "8dp 14dp"
 ---
 
-# Design System: VoyageHub
+# Design System: VoyageHub (v2)
 
-> **v2 approved (2026-11-28), pending migration:** [`DESIGN-v2.md`](DESIGN-v2.md) replaces this file once the "apply v2" branch swaps it in and regenerates the tokens. Until then, the app still uses this v1 file.
+This file is the design system for every VoyageHub screen: Android first, then iOS and the website. It replaced the v1 "Boarding Pass" system, which is archived as [`DESIGN-v1.md`](DESIGN-v1.md).
 
-This file is the design system for every VoyageHub screen (Android first, then iOS and the website). The front matter holds the tokens, and the tokens are normative: if this text and the front matter ever disagree, the front matter wins. Product context (who it is for, voice, what it is not) lives in [`PRODUCT.md`](../PRODUCT.md). The theme study this came from, with its full contrast table and how the colours were validated, is in [`design/theme-options/README.md`](design/theme-options/README.md).
-
-**Units.** Type is in **sp**, so it follows the user's font-size setting. Everything else is in **dp**. In code, every value comes from theme tokens; screens never hard-code a colour, size, spacing or radius.
-
-**Themes.** There is one light theme and one dark theme. Each colour role has a light key and a `-dark` twin. Switching theme only swaps colour tokens: type, spacing, shapes and components stay the same.
+- **Tokens:** the front matter holds the tokens, and they are normative. If this text and the front matter disagree, the front matter wins.
+- **Product rules:** product truth (audience, voice, honesty rules) lives in [`PRODUCT.md`](../PRODUCT.md).
+- **Units:** type is in **sp**, so it follows the user's font-size setting. Everything else is in **dp**. Screens never hard-code a colour, size, spacing or radius.
+- **Themes:** one light and one dark theme, following the system setting. Each colour role has a light key and a `-dark` twin. Switching theme only swaps colour tokens (and the two shadow sets); type, spacing, shapes and components stay the same.
+- **Generator:** `mobile/scripts/generate-tokens.js` reads `colors`, `typography`, `rounded` and `spacing` from this front matter; it parses this file today with no errors. `elevation` and `motion` are documented here for the implementation and are not generated yet.
 
 ## Overview
 
-**Creative North Star: "The Boarding Pass"**
+**Creative North Star: "Window Seat"**
 
-VoyageHub keeps a trip the way a careful traveller keeps a wallet of tickets. Most of the app is photo-first and soft: full-bleed destination photos, tall photo cards with the place name on a scrim, borderless 20 dp cards, pill-shaped chips and buttons, and plenty of air (16 dp card padding, 12 dp between rows). The ticket appears only where money or travel facts live: the trip header, the flight card and the budget summary. Those three get a navy header band, ruled fare boxes, a perforated tear line and, when needed, a stamped over-budget line. Because it is rare, it means something: when you see a ticket, you are looking at numbers you can check.
+The feeling of looking out of the window as the plane comes in: the place fills the view, and everything else gets out of the way. The interface is bright, clean and quiet, so the photos do the talking.
 
-The mood is a calm, knowing friend, not a luxury brochure. Colour is used sparingly. One violet marks actions and the next stop. A navy band marks ticket facts. Money is printed in its own deep violet ink, with tabular figures so columns line up. Photos carry the warmth; the interface stays quiet around them.
+- **Photos are big and real.** Full-bleed heroes, tall photo cards and a swipeable card stack, all from Wikimedia Commons through the catalogue.
+- **Glass carries the words.** Text over a photo sits on frosted glass. The one exception is the dark-mode immersive header, where text sits on the dark gradient described under Colors.
+- **Layers float.** Cards rest on a soft grey page with low, soft shadows. Sheets slide up over heroes. The navigation is a floating pill.
+- **One accent:** lime, used as a fill with ink on top. Ink does the heavy lifting.
 
-**Key Characteristics:**
-- Photo-first and light; ticket detail in exactly three places.
-- One violet for actions. Navy for ticket facts. Money in its own ink.
-- Big, bold key numbers (the spent total is 44 sp) that can be read outdoors.
-- Each day has its own route colour, and the day number is always shown next to it.
-- Caps only inside fare boxes and day tabs; sentence case everywhere else.
-- It links out to booking sites and never looks like a shop: no ratings, discount badges or "Book now".
+Dark mode keeps the same layouts and turns immersive (SCAPES-like):
+- **Page:** a deep near-black page (`#0B0E14`) where photos glow and lime becomes the primary action colour.
+- **Full-bleed hero:** on Home and City, the hero photo runs full-bleed to the top edge, behind the status bar and header, and fades into the page through a dark gradient.
+- **Gradient strength:**
+  - at least 0.55 ink wherever large text sits on it;
+  - at least 0.75 behind small text near the top;
+  - so white text still passes over a white photo.
+
+**Key characteristics**
+- Photo-first: attractions lead on Home, cities follow.
+- Lime + ink accent. No purple or violet anywhere, and no sparkle icons.
+- Frosted glass for every label, chip and button that sits on a photo.
+- A raised **Plan with AI** button in the centre of the nav: the planner's front door.
+- Real data only: real places, real photos with credits, real counts. No ratings, reviews, prices, deal badges or "Book now".
 
 ## Colors
 
-A cool paper-grey base with one violet accent, a navy ticket band, and two fixed category sets: five chart colours and seven day-line colours.
+**Strategy: restrained, with one committed accent.** Cool neutral greys come from the ink, lime is the single accent, and photos supply all the other colour.
 
-### Primary
-- **Carbon Violet** (`primary` / `primary-dark`): primary buttons, the selected chip, the FAB, links and text buttons on cards, the active tab, the focus ring, and the next-stop marker. Nothing decorative.
-- **Violet Wash** (`primary-container`, with `on-primary-container`): tonal buttons ("Check flights") and the next-stop box on the timeline.
+### Ink and lime
+- **Ink** (`primary`, `nav-active`, `ai-fab`; `#111827`): primary buttons, the active tab pill, the selected chip and day tab, the AI button (light mode), and map routes.
+- **Lime** (`accent`, `ai-tag`; `#D7F25A`), used in three ways:
+  - icons and labels on ink (active tab, selected chip, AI button icon);
+  - accent buttons and tags, with ink text on top;
+  - the next stop and the "now" step while drafting.
+- **Dark mode swaps the roles.** `primary`, `nav-active` and `ai-fab` become lime with ink on top, so the main action stays the brightest thing on the screen.
 
-### Secondary
-- **Ticket Navy** (`header-band`, with `on-header-band` / `on-header-band-variant`): the band on top of the three tickets, and the selected day tab. It is never a page background or a button.
-- **Fare Ink** (`money-figure`): every money amount and fare-box value (amounts, the spent total, "Lowest fare"). Never used for words.
+**The Lime Rule.** Lime is a **fill** (with ink on it) or a **mark on ink or dark surfaces**. Lime is never text or an icon on a white or light surface; there it fails contrast (about 1.2:1). A lime dot on white always gets an ink ring (see the splash).
 
 ### Neutral
-- **Paper** (`surface`): the page.
-- **Coupon White** (`surface-container-lowest`): cards and tickets. In dark it is a raised navy-grey.
-- **Stone** (`surface-container`, `surface-container-high`): icon tiles, chips, the search field, the progress track.
-- **Ink** (`on-surface`) for text and **Slate** (`on-surface-variant`) for secondary text.
-- **Rule** (`outline`): control outlines and the perforation dashes. **Hairline** (`outline-variant`): fare-box rules and dividers.
+- **Page** (`surface`): cool light grey in light mode, near-black in dark mode.
+- **Card** (`surface-container-lowest`): white in light mode, a raised dark grey in dark mode.
+- **Fills** (`surface-container`, `surface-container-high`): chip icon discs, tags, the segmented-control track and inactive steps.
+- **Text:** `on-surface` (ink) for main text, `on-surface-variant` for secondary text.
+- **Lines:** `outline` for control edges, `outline-variant` for hairlines and dark-mode card borders.
+
+### Glass and photo
+- **Light glass** (`glass` with `on-glass`): labels on photo cards, the hero label, round buttons on photos (heart, back, share) and the ⓘ credit button. In dark mode it becomes dark glass with light text.
+- **Dark glass** (`glass-ink` with `on-glass-ink`): the onboarding panel, the City info bar, the Trip title bar and the "+N" photo tile.
+- **Contrast:** both glasses pass AA over the worst-case photo underneath (pure white, pure black), with a blur of `glass-blur` (20 dp).
+- **Scrims:** `hero-scrim` / `scrim` for dimming behind sheets and dialogs, and a soft top gradient behind status-bar icons on photos.
+- **Placeholder:** `photo-placeholder` with `on-photo-placeholder` while a photo loads or when there is none (with an icon and the place name).
 
 ### Status
-- **Over budget / error** (`over-budget`, `error`): over-budget amounts, the stamp, form errors. `over-budget` has the same value as `error` on purpose, so change both together. It always comes with an icon and words.
-- **Success** (`success`): "Available offline", saved, synced. **Warning** (`warning`): stale prices, a weak connection. Both always come with an icon and words.
+`error` / `over-budget`, `success` and `warning` always come with an icon and words. `over-budget` has the same value as `error` on purpose, so change both together.
 
-### Photo, map and scrims
-- **Hero scrim** (`hero-scrim`): behind the wordmark, greeting and featured place on the Home hero. White text on it passes AA even over a pure-white photo.
-- **Scrim** (`scrim`): behind text on photo cards and collection tiles, and behind dialogs and sheets.
-- **Photo placeholder** (`photo-placeholder` with `on-photo-placeholder`): shown while a photo loads or when there is none, with an icon and a label.
-- **Map** (`map`, `map-route-casing`, `map-pin`, `on-map-pin`): the map placeholder tone, the casing the route sits on, and the numbered pin.
+### Map
+- **Base:** `map` (a plain tint), with `map-water` and `map-park` for the real map later.
+- **Route:** `map-route` drawn on `map-route-casing` (ink in light mode, lime in dark mode).
+- **Pins:** `map-pin` with `on-map-pin` for numbered stops.
+- **Map preview (until a provider is chosen):** a believable base drawn from real-world coordinates:
+  - the river (`map-water`);
+  - main roads (`surface-container-lowest`);
+  - parks (`map-park`);
+  - a few district labels in `on-surface-variant`, left out wherever they would touch a pin, a bubble or the route.
 
-### Chart categories
-A fixed order: **Stay, Food, Activities, Transport, Flights**, matching `chart-stay` … `chart-flights`. Validated with the dataviz validator in both modes. Each category always shows its name next to its colour, which is why the light yellow can sit below 3:1 on a card.
+  Pins and routes come only from real place coordinates, and the preview is always labelled "Map preview". The mockups' river, road and park lines are hand-entered approximations; the real app gets them from the map provider.
+- **Clustering:** pins that would overlap merge into a **count bubble** (52 dp, `nav-active` with `on-nav-active`, with a white ring and the number of places). The selected pin never clusters.
+- **Numbered stops:** pins are nudged apart (at least 34 dp between centres) so the numbers never overlap. The route line still joins the real points.
 
-### Day lines
-`day-line-1` … `day-line-7` give each trip day its own colour on the map route, the timeline rail and the day tab's dot. Days 8–14 reuse colours 1–7, and so on.
-- **Validation:** checked with the dataviz validator in both modes, including the wrap where day 7 sits next to day 8 (colour 1). That covers colour-blind separation of at least 8, normal-vision separation of at least 15 between neighbours, and at least 3:1 on the card, with no exception because route lines carry no label.
-- **Day 2:** it stays clearly apart (at least 15) from every other day, not only its neighbours. In light mode every pair of days does.
-- **Day number:** always shown next to the colour, so colour is never the only signal.
-- **Excluded colours:** no violet (the primary owns it) and no red (error owns it).
+### Chart and day-line sets
+These are carried over from v1, where they were validated with the dataviz validator: `chart-*` in a fixed order (Stay, Food, Activities, Transport, Flights), and `day-line-1…7` for multi-day route overviews. A single-day view uses `map-route` instead.
 
-### Named Rules
-**The One Violet Rule.** Violet means "you can act here" or "this is next". If an element is violet and does neither, it is wrong.
+**`day-line-4` is now rose `#C2306A`** in both modes. It replaces v1's plum, so no purple remains.
+- **Validated** (2026-11-28) with the dataviz validator, in light (on white) and dark (on `#151A23`) and including the day 7 → day 1 wrap:
+  - lightness band, chroma floor and 3:1 contrast pass;
+  - colour-blind ΔE stays at or above 8 between neighbouring days;
+  - normal-vision ΔE stays at or above 15. In light mode every pair of days still clears 15.
+- **Why not teal:** it failed. It came within ΔE 10–12 of day 3's green and ΔE 5.9 of day 6's cyan, even with the order changed.
+- **Known trade-off:** rose is ΔE 10 from `error`. This is acceptable because a day colour always shows its day number, and an error always comes with an icon and words.
+- **Unchanged from v1:** the dark-mode all-pairs gaps between day 5 (yellow) and days 2 and 3. They aren't neighbours, and the day number separates them.
 
-**The Money Ink Rule.** `money-figure` is for amounts only, and every amount uses it, through MoneyText.
-
-**The Text Wears Text Colours Rule.** Labels, values and legends use `on-surface` or `on-surface-variant`, never a chart or day colour. The coloured mark beside them carries the identity.
-
-**The Fixed Order Rule.** Chart and day-line colours are assigned in their fixed order, never shuffled or generated. A sixth spending category goes into "Other". There is never an eighth day colour; days 8+ reuse colour 1, with the number shown.
+### Alternates (not chosen)
+The comparison mockup tried ocean blue `#1D5FD1` (white on top) and sunset coral `#FF6B4A` (ink on top) in place of lime, for the accent, the active tab and the AI button. Lime + ink is the pick.
 
 ## Typography
 
-**UI font:** Archivo (SIL OFL 1.1), a variable font with weight and width axes. Fallback: Roboto, then sans-serif.
-**Story font:** Source Serif 4 (SIL OFL 1.1). Fallback: Noto Serif, then serif.
-
-**Character:** Archivo is a sturdy grotesque with a slightly mechanical, printed-ticket feel. Its width axis lets fare-box labels sit narrower without a second family. Source Serif 4 appears only in editorial story headings, where it signals "a story to read", not "a control".
-
-Both fonts include ₹, €, ≈, the true minus (−) and the accented letters the sample cities need (Türkiye, Praça). Archivo has tabular figures (`tnum`), and the app uses them for every amount, time and day number.
+**One family: Manrope** (SIL OFL 1.1), a variable font with weights 200–800 and a fallback to Roboto.
+- **Why Manrope:** a clean geometric sans that matches the references' friendly, rounded character.
+- **Glyph check:** it passes for ₹, €, ≈, the true minus (−), Vietnamese ộ and other accents.
+- **Fonts that failed the glyph check:** Figtree, Onest, Urbanist, Sora and Hanken Grotesk (missing ₹ or accents).
+- **Plus Jakarta Sans** also passed, but was passed over as an overused default.
 
 ### Hierarchy
-- **Display medium** (750, 44/48 sp, −0.02 em, tabular): the one key number on a screen, such as the budget's spent total.
-- **Display small** (650, 34/40 sp): large hero place names.
-- **Headline small** (700, 22/28 sp): the trip title on the ticket header, and day numerals in day tabs (tabular).
-- **Title large / medium / small** (600; 20/26, 16/22, 14/20 sp): the lowest fare (large); section and screen titles (medium); list-row titles and fare-box values (small).
-- **Body large / medium / small** (400; 16/24, 14/20, 12/16 sp): reading text (large, at most about 70 characters per line); most UI text (medium); secondary lines and notes (small).
-- **Label large / medium** (600; 14/20, 12/16 sp): buttons, chips, tabs, tags.
-- **Label small caps** (650, 12/16 sp, +0.07 em, width 90, UPPERCASE): fare-box labels and the "DAY" in day tabs, nowhere else. It is 12 sp, not Material's 11, because condensed caps at 11 were too tight.
-- **Story heading** (Source Serif 4, 600, 22/28 sp): headings of story and guide cards only.
+| Role | Size / line (sp) | Weight | Used for |
+|---|---|---|---|
+| display-large | 40/44 | 800 | splash wordmark scale, rare big moments |
+| display-medium | 34/40, tabular | 800 | the one key number (stepper value, the budget total on the Budget tab) |
+| display-small | 28/34 | 800 | screen titles ("Where to today?", "Explore", city name on hero) |
+| headline-small | 22/28 | 800 | card titles on the stack, trip title, profile name |
+| title-large | 19/24 | 750 | section headers, hero place name |
+| title-medium | 16/22 | 700 | greeting, city cards, top-bar titles |
+| title-small | 14/20 | 700 | card names, list rows, day tabs |
+| body-large / medium / small | 16/24, 14/20, 12/16 | 500 | reading text, most UI text, secondary lines |
+| label-large / medium | 14/20, 12/16 | 700 | buttons, chips, tabs, tags |
+| label-small | 11/14, tabular | 700 | "Plan with AI" under the nav button |
 
-### Named Rules
-**The Caps Live in Boxes Rule.** Uppercase appears only in fare-box labels (DATES, FROM, LOWEST FARE, PER PERSON PER DAY) and the day-tab "DAY". Headings, buttons, tags, tabs, the over-budget stamp and month names elsewhere are sentence case. Eyebrow or kicker labels above headings are not used.
-
-**The One Serif Rule.** Source Serif 4 is only for story headings, never for UI, numbers or buttons.
-
-**The Tabular Money Rule.** Every amount, time and day number uses tabular figures, so they don't jump when values change.
+**Rules**
+- Sentence case everywhere. No caps labels and no eyebrow or kicker labels above headings.
+- Tabular figures for every amount, time, count and day number.
+  - `display-medium` and `label-small` carry `'tnum'` in their tokens.
+  - In every other style, the component that shows the number applies `fontVariant: ['tabular-nums']` itself: MoneyText, times, counts, day numbers, temperatures.
+- Reading text stays under about 70 characters per line.
 
 ## Layout
 
-- **Grid:** a 4 dp base. Spacing tokens are 4, 8, 12, 16, 20, 24, 32 and 40 dp.
-- **Gutters and cards:** screen gutters are 16 dp, card padding is 16 dp, the gap between list rows is 12 dp, and sections are separated by 24–32 dp.
-- **Edge to edge:** screens draw behind the status and navigation bars and respect safe-area insets; there is never a fixed top padding. Photo heroes run under the status bar, with a scrim behind the status icons.
-- **Touch targets:** at least 48 × 48 dp. A chip can be 36 dp tall and a tonal button 40 dp tall if their hit area is extended to 48 dp.
-- **FAB clearance:** every scrolling screen that has a FAB ends with bottom space of at least the FAB height + 16 dp (56 + 16 = `fab-clearance`, 72 dp). That space sits above the navigation bar and safe-area inset. At the end of the scroll, the FAB never covers the last row.
-- **Dates:** day first, then a short month. The year shows only when it isn't the current year:
-  - same year: "12–15 Mar"
-  - another year: "12–15 Mar 2027"
-  - a range across years: "28 Dec 2026 – 3 Jan 2027"
-
-  This keeps fare-box dates on one line. Weekday dates read "Sat 13 Mar". Month names are never in caps.
-- **Large text:** layouts must hold at 200% font scale. Rows wrap or stack, fare boxes wrap their values, and nothing important is truncated.
-- **Larger screens (later):** content stays in one column of at most about 600 dp, centred, until a tablet layout is designed.
+- **Grid:** a 4 dp base. Gutters are **20 dp** (wider than v1, matching the references).
+- **Spacing:** card padding 16 dp, rows 12 dp apart, sections 24–32 dp apart, with more space above a heading than below it.
+- **Edge to edge:**
+  - Photo heroes run under the status bar, with a soft top gradient behind the status icons.
+  - Never use a fixed top padding.
+  - **Every scrolling screen** ends with at least `nav-clearance` (112 dp) of space, so the last item (for example, Delete account) clears the floating nav. Screens without the nav end with at least 48 dp above the gesture bar, or above a sticky action.
+- **Sheets over heroes:** the City sheet overlaps its hero by `sheet-overlap` (32 dp), with 32 dp top corners and a grabber.
+- **Touch targets:** at least 48 × 48 dp. Visible sizes can be smaller (chips at 40 dp, the ⓘ button at 28 dp) when the hit area is extended to 48 dp (44 dp minimum for ⓘ, by an invisible inset).
+- **Dates:** day first, short month, and the year only when it isn't the current year: "12–15 Mar", "12–15 Mar 2027", "Fri 12 Mar".
+- **Large text:** layouts must hold at 200% font scale. Glass labels grow upwards, and names wrap to two lines before they truncate.
 
 ## Elevation & Depth
 
-It's a hybrid. In light, depth comes from soft, low shadows and no borders. In dark, it comes from tonal steps, with a shadow only at level 2.
+Depth comes from soft shadows in light mode, and from tone plus hairline borders in dark mode.
 
-### Shadow Vocabulary
-- **Level 0:** the page and anything sitting directly on it (tabs, day strip). No shadow.
-- **Level 1** (light: `0 1px 2px rgba(10,12,24,.06), 0 6px 16px rgba(10,12,24,.07)`; dark: none): cards, photo cards, day tabs, the map, suggestion buttons.
-- **Level 2** (light: `0 2px 4px rgba(10,12,24,.08), 0 10px 24px rgba(10,12,24,.14)`; dark: `0 10px 24px rgba(0,0,0,.4)`): things that sit over a photo or float, such as the ticket header over the cover photo, the floating search field, the FAB, sheets and menus.
+| Level | Light | Dark | Used for |
+|---|---|---|---|
+| 1 | `level-1` (soft, low) | none + 1 dp `outline-variant` border | cards, chips, search, photo cards |
+| 2 | `level-2` (lifted) | `level-2-dark` | hero card, front card of the stack, map place card, nav bar, buttons on photos |
+| 3 | `level-3` (upward) | `level-3-dark` | sheets |
 
-On Android, map these to the nearest elevation values. On iOS, use the same two levels.
-
-### Named Rules
-**The Borderless Card Rule.** Cards have no outline in either mode: shadow in light, tone in dark. Hairlines appear only inside tickets (fare-box rules) and between list rows that need them.
+- **The AI button** sits on a 6 dp ring in the page colour, which cuts a notch into the nav bar. Dark mode adds a faint lime glow.
+- **Glass** uses blur (`glass-blur`) plus a little saturation; it is never a flat translucent grey.
 
 ## Shapes
 
-- **Soft outside, crisp inside.** Most things are rounded and friendly; tickets are a little crisper.
-  - **Pills** (`pill`): chips, buttons, the search field, the FAB, tags, the segmented control.
-  - **Cards** (`card`, 20 dp): cards, photo cards, the map, the expense list.
-  - **Tickets** (`ticket`, 10 dp): the trip header, the flight card, the budget summary.
-  - **Medium** (`md`, 12 dp): day tabs, icon tiles, the next-stop box.
-  - **Sheet** (`sheet`, 28 dp): the top corners of bottom sheets.
-- **Perforation** (tickets only): a tear line with two half-circle notches (7 dp radius) cut into the ticket's sides in the page colour, and a 1.5 dp dashed `outline` line between them. It separates the facts from the money stub.
-- **Station rings:** timeline stops and map pins are circles. A day-colour ring (4 dp) holds a dark number on a white or card fill, so the number reads on every day colour.
+- **Pills** (`pill`): buttons, chips, the search field, tags, the segmented control, the nav bar and its active tab.
+- **Cards** (`card`, 24 dp): content cards, list rows, the map card.
+- **Photo cards** (`photo`, 28 dp): tall cards, city cards, trip cards. The Home hero and the stack cards use 32 dp.
+- **Sheets** (`sheet`, 32 dp): the top corners of bottom sheets.
+- **Medium** (`md`, 14 dp): day tabs and small thumbnails (16–20 dp on thumbnails of 56–112 dp).
+
+## Motion
+
+Motion is quick and physical, and nothing important exists only in motion.
+
+**Durations and easing:**
+- **press** 140 ms;
+- **quick** 200 ms (chips, tabs, small changes);
+- **sheet** 320 ms with `ease-drawer`;
+- entering and exiting use `ease-out`, and moving on screen uses `ease-in-out`;
+- never use ease-in for UI.
+
+**Press feedback:**
+- Pressables scale to `press-scale` (0.97).
+- The AI button scales to `fab-press-scale` (0.94), then springs back (`spring-press`: damping 15, stiffness 320).
+
+**Card stack (Explore):**
+- The front card follows the finger, and rotation follows horizontal offset (up to 8°).
+- It is dismissed past 35% of the width, or above 800 dp/s.
+- Right saves (with a heart); left skips. The next card springs forward from its peeking position (`stack-swipe`).
+- The heart and ✕ buttons do the same without a gesture.
+
+**The route-drawing family** is one motion idea, used in two places:
+- **Splash:**
+  - A short route arcs in from just above the wordmark (it never crosses the tagline) and draws from the start dot into the wordmark's "V" (`route-draw`, 900 ms, `ease-in-out`), then the end dot lands and the tagline fades in.
+  - It totals about 1 s (`splash-total`) and plays only while the app is loading.
+  - When data is ready, it never blocks: it finishes instantly and the app continues.
+- **Generating:** the day's route draws between real stops as each step completes. The "now" step pulses with a soft lime halo. In light mode, the lime dot carries an ink ring and an ink centre, so the state is readable without the lime (see the Lime Rule).
+
+**Reduced motion:**
+- Fades only (150 ms), with no transforms, drawing or springs.
+- The splash shows its final frame with a fade.
+- The stack moves by its buttons, with a cross-fade.
+
+**System splash (Android 12+):** Android first shows its own splash, which is the app icon on a plain background. Use the ink background (`#111827`) there, with a placeholder icon until the separate app-icon task. The VoyageHub splash above follows it without a colour jump.
+
+## Icons
+
+**Tabler Icons (MIT), outline, one family only.** Stroke 1.8 at 22–24 dp, and 2 at 15–20 dp. Filled variants are used only for state: a saved heart, a check.
+
+**Navigation** (five places; the AI button is the centre one):
+| Tab | Icon | Notes |
+|---|---|---|
+| Home | `home-2` | |
+| Explore | `world` | |
+| **Plan with AI** | `route` | raised 64 dp button. Light: ink fill with a lime icon. Dark: lime fill with an ink icon. Label "Plan with AI" below; accessibility label the same. |
+| Trips | `plane-departure` | |
+| Profile | `user-circle` | |
+
+The active tab is a pill with icon and label: an ink pill with a lime icon and label in light mode, and a lime pill with ink in dark mode. Inactive tabs show the icon only and carry accessibility labels.
+
+**Categories** (interim list; a chip shows only when real places exist):
+| Category | Icon |
+|---|---|
+| Landmarks | `building-monument` |
+| Beaches & islands | `beach` |
+| Mountains & hikes | `mountain` |
+| Nature & parks (interim name until Track 3 finalises categories) | `trees` |
+| Temples & sacred sites | `building-pavilion` (chosen over a church icon to stay faith-neutral) |
+| Forts & palaces | `building-castle` |
+| Museums & art | `palette` (Tabler has no museum icon) |
+| Markets & food | `tools-kitchen-2` (hidden for now: 0 real places) |
+| Adventure & water sports | `kayak` |
+| All | `compass` |
+
+**Actions:** `search`, `adjustments-horizontal` (filters), `heart` / `heart-filled`, `info-circle` (photo credit), `map-pin`, `location` (my or example location), `share`, `dots-vertical`, `arrow-left`, `arrow-up-right` (open), `arrow-right`, `chevron-right`, `x`, `plus`, `minus`, `calendar`, `users`, `wallet`, `walk`, `clock`, `layout-cards` / `map-2` (Explore modes), `currency-rupee`, `sun`, `cloud`, `cloud-rain`, `cloud-fog`, `snowflake` (weather), `photo`, `shield-lock`, `help-circle`, `logout`, `trash`.
+
+**Never:** emoji as icons, or sparkle icons.
 
 ## Components
 
 ### Buttons
-- **Primary** (pill, 48 dp, `primary`): one per screen at most, for the main action.
-- **Tonal** (pill, 40 dp visible, 48 dp hit area, `primary-container`): secondary actions. "Check flights ↗" is a tonal link-out: it opens the partner site and is never styled or worded as a purchase.
-- **Text button:** `primary` text on a card, for minor actions such as "See all".
-- **Icon button:** 48 dp circle. On photos it gets a scrim disc.
-- **FAB:** an extended pill, 56 dp tall, `primary`, at level 2. It is used on screens where adding is the main job (Budget: "Add expense"), and needs FAB clearance (see Layout).
+- **Primary** (56 dp, `primary`): one per screen, for the main action. Optional leading icon in `accent` (light mode).
+- **Accent** (48 dp, `accent`): "Next", "Get started", the swipe "save" button and the hero "open" circle.
+- **Tonal** (44 dp, `primary-container`): secondary actions ("View place", "Use my location", "Stop drafting").
+- **Icon buttons:** 44 dp circles. On a photo they are light glass; on the page they are cards.
 
 ### Chips
-- **Default:** `surface-container-high` fill, no outline, pill, 36 dp visible with a 48 dp hit area.
-- **Selected:** `primary` fill with `on-primary` text, marked as selected to screen readers. One category chip is always selected on Home, and the rows below it match that chip.
-
-### Cards / Containers
-- **Shape and fill:** 20 dp corners on `surface-container-lowest`, level 1, no border, 16 dp padding.
-- **Photo cards:** tall (about 156 × 228 dp), full-bleed photo, place name and country in white on a bottom `scrim` gradient, and a heart button.
-- **Never in cards:** no ratings, prices or discount badges.
+- **Shape:** 40 dp pills with a 28 dp icon disc and a label. Counts are optional ("Nature & parks 72"), and they are always real.
+- **Selected:** `nav-active` with `on-nav-active`, announced as selected. One chip is always selected.
 
 ### Search
-A pill-shaped field, 48 dp tall, with a search icon and placeholder text. On Home it floats over the bottom edge of the hero at level 2.
+A 56 dp white pill at level 1 with a search icon. A 44 dp ink filter button sits inside it at the end.
 
-### Navigation
-- **Bottom bar:** five destinations. The active one gets a pill-shaped indicator, and labels are always shown.
-- **Top tabs (Plan · Budget · Packing):** 48 dp tall, sentence case, with a 3 dp `primary` underline on the active tab. They stick to the top while scrolling.
+### Photo cards
+- **Tall card** (168 × 236): photo, heart (top right), ⓘ (top left), and a glass label with the name (up to two lines) and "City, Country".
+- **City card** (268 × 188): the hero photo, a glass label with the city, country and **real place count**, and an ink "open" circle.
+- **Grid card** (City › Attractions): photo with heart and ⓘ; the name and category sit **below** the photo.
 
-### Day tabs
-Each tab shows the day-colour dot, a caps "DAY", a big tabular numeral (headline small) and the weekday date. The selected tab uses `header-band` with `on-header-band` text. Unselected tabs are cards at level 1.
+### Home header
+An initials avatar, "Hello, {name}", and the location line ("example location" when there is no permission). There is no notification bell: v1 has no notifications (see [`design/screen-plan.md`](design/screen-plan.md); they arrive in v1.1).
 
-### Ticket (signature component)
-Used **only** on the trip header, the flight card and the budget summary. Nowhere else, however tempting.
-- **Header band:** `header-band` with `on-header-band` text and an `on-header-band-variant` icon or subline ("From Mumbai", "Trip budget · INR").
-- **Fare boxes:** equal columns separated by `outline-variant` hairlines, each with a label-small-caps label and a title-small value in `money-figure`. Values stay on one line; this is why same-year dates drop the year.
-- **Perforation:** before the money stub (see Shapes).
-- **Shape:** 10 dp radius. Level 2 when over a photo (the trip header overlaps the cover photo by about 44 dp), otherwise level 1.
+### Home hero (rotating)
+- **Light mode:** a 392 dp photo card of one iconic real sight, with a glass label (name, "City, Country", lime open button), a heart and ⓘ. Page dots sit below.
+- **Dark mode:** the same sight becomes a full-bleed backdrop behind the header, search and chips (see Overview), with the glass label and dots near its bottom edge.
+- **Rotation:** it rotates through several featured places every 6 s, pauses on touch, and doesn't rotate under reduced motion.
 
-### Over-budget stamp
-An outlined stamp: a 1.5 dp `over-budget` border, a 2 dp radius, an alert icon and sentence-case words, such as "Over budget by ₹6,400". It is never caps, never a filled red block, and never colour alone. Category rows use the same colour, icon and words: "Over by ₹6,900".
+### Near you
+Wide photo cards (268 × 188) with the name, "{distance} km away · {category}" and a heart.
+- **Distance:** straight-line, from the user's location, or from the example city's centre (the centre of its catalogue places) when location is off.
+- **Example location:** a note card above the cards says it's an example and offers "Use my location".
 
-### Timeline (trip plan)
-- **Rail:** a 4 dp rail in the day's `day-line-N` colour. Before a stop with no location, it becomes dashed.
-- **Stops:** each stop is a station ring with its number. A stop without a location shows a "no location" icon instead of a number, and a note above the timeline says how many stops have no location yet.
-- **Labels:** "AI suggestion" and "Added by you" tags say where each stop came from.
+### Explore: card stack
+- **Front card** (340 × 462, 32 dp corners, level 2) with two real places peeking behind it, rotated ±6–8°.
+- **Glass panel:** category tag, name, place, and a "See more" primary pill.
+- **Below the stack:** a skip (✕) card button, a counter ("1 of 72", the real count), the hint "Swipe right to save, left to skip", and a lime save button.
 
-### Next stop
-- **Look:** a filled `primary` marker (32 dp) with the number in `on-primary` and a day-colour ring; a `primary-container` box behind the stop's text, whose secondary lines use `on-primary-container`, never grey; and a "Next stop" tag in `primary`.
-- **When:** only during the trip, and only on today's plan. Before or after the trip, no stop is highlighted.
+### Explore: map mode
+- **Pins:** photo pins (52 dp rounded squares with a white border and pointer) placed by real coordinates.
+- **Selected pin:** 68 dp with a lime ring and a name label. The lime ring always sits inside a 3 dp ink outer ring (`on-accent`), so it passes 3:1 on the light map.
+- **Bottom place card:** photo with ⓘ, category, name, "View place" and heart; the next card peeks from the right.
+- **Count bubbles:** overlapping pins merge into count bubbles (see Map). District labels never sit under a marker.
 
-### Map
-- **Route:** drawn in the shown day's `day-line-N` colour (5 dp) on a `map-route-casing` (12 dp), so it reads on any map.
-- **Pins:** numbered station rings matching the timeline.
-- **Honest data:** only stops with a real location get a pin. Pins and routes are never invented.
+### City
+- **Hero:** a tall portrait photo (about 600 dp) with the landmark centred. Back, share and heart buttons sit on glass, plus the ⓘ.
+- **Gallery column:** three 62 dp thumbnails, then a tile on dark glass showing the place count ("129 places"), which opens the full gallery.
+- **One place count:** the city's count is the number of places the app can show (with a real photo). The same number appears in the info bar, the gallery tile, the "All" chip, the city cards on Home and the "Generating" step. Never mix it with the catalogue's raw total.
+- **Info bar:** dark glass with **real facts only**: country, the place count, and the top categories by real count.
+- **Dark mode:** the photo fades into the page through a dark gradient, and the sheet takes the page colour, with no visible edge.
+- **Sheet:**
+  - tabs Overview · Attractions · Map;
+  - **Overview:** a friendly 2–3 line summary, written only from facts in the credited source text, then "Read more" (opens the full source text, with "km2" shown as "km²") and "Based on Wikipedia · CC BY-SA 4.0", then category rows;
+  - Attractions has filter chips with counts and a two-column grid.
+- **Sticky action:** "Plan a trip here" as the primary button.
+- **Never on City:** hotels, reviews, ratings, prices, "Book now", or ready-made half-day plans.
 
-### MoneyText (the only money formatter)
-Every amount on every screen is rendered by one shared MoneyText component. No screen formats money itself.
-- **Input:** an integer amount in minor units (paise, cents) plus an ISO 4217 currency code. Never a float, never a bare number.
-- **Grouping:** INR uses Indian grouping (₹1,23,456). Other currencies follow the device locale (€1,234.50). The currency symbol always shows.
-- **Converted amounts:** shown with "≈" and the user's own currency ("≈ ₹3,450") under the amount as typed. The rate and its date are shown nearby: "Converted at €1 = ₹90.80, rate from 12 Mar".
-- **Negative amounts:** use the true minus sign U+2212 ("−₹6,400"), not a hyphen.
-- **Style:** `money-figure` colour, tabular figures, sized by the type role it sits in.
-- **Accessibility:** screen readers hear the full amount and currency ("6,400 rupees over budget"), not the symbols.
+### Photo credit (ⓘ)
+- **Rule:** every photo of 96 dp or larger shows a 28 dp ⓘ on light glass, with a 44 dp hit area.
+- **Smaller images:** thumbnails, map pins and peeking cards open the photo viewer, where the ⓘ is shown.
+- **Credit sheet:** it shows the photo, the place name, "Photo by {author}", the licence (linked), the source (Wikimedia Commons), a "View on Wikimedia Commons" primary button, and Close.
+- **Never** put credit text over a photo.
+- **Profile** links to the full list ("Photo credits and licences").
 
-### Photos
-- **Scrims:** any text on a photo sits on a scrim (`hero-scrim` on the Home hero, `scrim` elsewhere) and is white. On the Home hero it also gets a soft text shadow (`0 1px 3px rgba(0,0,0,.45)`).
-- **Credits:** every photo has a credit (author and licence, with a link to its source) reachable from the screen it appears on, for example from an info button or the place's details.
-- **Content:** pick bright photos where the place is the subject. No adverts, alcohol branding or recognisable faces as the focus. Crop rather than show them.
-- **Missing photo:** show `photo-placeholder` with an icon and the place name. Never a stock photo of somewhere else.
-- **Repeats:** no destination appears twice on one screen (hero, rows, collections and stories included).
+### Navigation bar
+- **Shape:** a floating 68 dp pill, inset 20 dp from the screen edges and 28 dp from the bottom, at level 2 (with a border in dark mode).
+- **Layout:** the AI button stays dead centre; the two tabs on each side spread evenly, whichever is the wide active pill.
+- **Detail screens** (City, Trip, the planner flow) hide the nav.
 
-### States
-- **Pressed:** a state layer of the content colour at 10% (light) or 12% (dark) over the component.
-- **Focus:** a 2 dp `primary` focus ring, 2 dp outside the component, always visible on keyboard or switch focus.
-- **Disabled:** content at 38% and container at 12% of `on-surface`. It still has a label explaining why, where that helps.
-- **Loading:** skeletons shaped like the final layout, in `surface-container`. A pulse is allowed, but it is disabled when the user has reduced motion on. No spinners for whole screens.
-- **Empty:** a short line about what goes here and one action. Calm, not cute.
-- **Error:** plain words about what happened and what to do, in `error` with an icon. Never playful.
-- **Offline and stale:** "Available offline" in `success` with a check icon. Prices and fares always show when they were fetched ("Fetched 2 Mar"). If a value is missing, say so ("No fare found"); never show a made-up value.
+### Planner (step flow)
+- **Header:** close, "Plan with AI" with "Step N of 5", and a five-segment progress bar.
+- **Body:** a destination summary card, then one question per screen, in plain words.
+- **Days step:** a big stepper, quick-pick chips, an optional "I know my dates" switch, and the upcoming steps listed below.
+- **Action:** a primary "Continue" button.
 
-### Accessibility
-- **Standard:** WCAG 2.2 AA in both themes. Every text and icon pair in this file has been checked: text at 4.5:1, large text and non-text marks at 3:1. The table is in the theme-options README, and its checker refuses to build if any pair fails.
-- **Touch targets:** at least 48 × 48 dp, with at least 8 dp between them.
-- **Text size:** in sp, so it follows the user's font size. Layouts hold at 200%.
-- **Colour is never the only signal:** over budget has an icon and words; categories have names; day colours have day numbers; the selected chip and tab are announced as selected; status has an icon and words.
-- **Screen readers:** every icon button has a label. Charts have a text summary ("Spent 105% of the trip budget"). Decorative photos are hidden from screen readers; meaningful ones have a description.
-- **Reduced motion:** honoured. Nothing essential is shown only through animation.
+### Generating
+- **Map card:** a "Map preview" card with the route drawing between real stops.
+- **Copy:** a title naming the trip, and a four-step checklist:
+  - **done:** an ink disc with a lime check;
+  - **now:** a lime disc with an ink centre and a halo;
+  - **todo:** an outline.
+
+  The words carry the state too, so colour is never the only signal.
+- **Leaving:** "You can leave this screen", and a tonal "Stop drafting" button.
+- Budget figures shown here are the user's own, with Indian grouping (₹60,000).
+
+### Trip
+- **Header:** the cover photo, with a dark glass title bar (title, dates, travellers).
+- **Day tabs:** up to 4 days share the width equally. Longer trips (up to 14 days) scroll sideways, and the selected day stays in view. The selected tab is ink with lime text.
+- **Weather chip:** each tab carries a weather chip: a Tabler weather icon, plus the high and low temperature (`label-medium`; the low at 60% opacity).
+  - **Source:** weather comes from Open-Meteo through the backend (no API key).
+  - **Within 16 days of a date:** the chip shows the forecast.
+  - **Further out:** it shows **typical** weather for that calendar day (the mean high and low and the most common condition over the last 10 years, from Open-Meteo's historical archive). A caption under the tabs says so: "Typical weather for these dates (last 10 years, Open-Meteo)".
+  - **No data:** the chip is left out rather than guessed.
+- **Day map:** a route map card ("Map preview", numbered pins, "Open map").
+- **Day summary:** a title, plus stops and the walking distance calculated from coordinates (× 1.3 street factor, 4.8 km/h).
+- **Timeline:** time, a numbered ring, and a stop card with a thumbnail, category and source tag.
+  - Source tags: **"AI suggestion"** (`ai-tag`: lime with ink) or "From your saved places".
+  - Walk connectors sit between stops, then "Add a stop".
+- **Budget card** (last item on the page):
+  - the wallet icon with "Budget" and a "Details" link;
+  - the **plan estimate** in `headline-small`, tabular, against **your budget** ("of ₹60,000");
+  - a progress bar (`primary` fill on `surface-container-high`);
+  - one line: what's left, who and how long it covers, and "estimate from your plan, so check prices before you book".
+  - **Over budget:** the bar and the amount switch to `over-budget`, with an icon and words.
+  - **Money:** every amount goes through MoneyText.
+
+### My Trips
+- **Tabs:** a segmented control (Upcoming · Past · Saved) with real counts.
+- **Trip cards:** large photo-first cards (272 dp), each with a countdown tag ("In 104 days": accent; "No dates yet": glass) and a glass label (title, dates · travellers, open button).
+
+### Profile
+- **Header:** an initials avatar (ink with a lime letter; never a photo placeholder), the name, and the sign-in method.
+- **Stats:** three real counts.
+- **Settings groups:**
+  - home currency and theme (System);
+  - photo credits, privacy and help;
+  - sign out and **Delete account** (error colour, no chevron).
+- **Not in v1:** no Notifications row (v1 has no notifications) and no Language row (v1 is English only).
+- **End of the page:** it ends with `nav-clearance`, so Delete account is never under the nav.
+
+### Onboarding
+- **Panel:** a fixed-height dark-glass panel (344 dp) over a full-bleed real photo.
+- **Panel order:** the page dots first (in the same place on every slide), then the place name, title, body and the action pinned to the bottom.
+- **Top of the screen:** "Skip" on glass at top right, and the ⓘ at top left.
+
+### States (carried over from v1)
+- **Pressed:** a 10% / 12% state layer, plus the press scale.
+- **Focus:** a 2 dp ring in `on-surface` (light) or `accent` (dark), 2 dp outside the component.
+- **Disabled:** content at 38%, with a reason where it helps.
+- **Loading:** skeletons shaped like the final layout. No pulse under reduced motion, and no whole-screen spinners.
+- **Empty:** one calm line and one action.
+- **Error:** plain words in `error` with an icon; never playful.
+- **Missing photo:** `photo-placeholder` with the place name, never a photo of somewhere else.
+
+### MoneyText (unchanged from v1)
+- **Input:** every amount goes through one formatter, as integer minor units plus an ISO 4217 code.
+- **Grouping:** Indian grouping for INR (₹1,23,456); other currencies follow the device locale.
+- **Converted amounts:** shown as "≈ ₹3,450", with the rate and date nearby.
+- **Negatives:** use the true minus (−).
+- **Style:** tabular figures in `money-figure`. Screen readers hear the full amount and currency.
+
+## Data honesty on screen
+
+- Real catalogue data only. A missing value says so.
+- No ratings, reviews, prices, deal badges or brand logos.
+- Counts (places, photos, cards in a category) are real numbers from the data.
+- "Near you" without location permission shows an example city, labelled "example location", with a "Use my location" button.
+- Maps show only real coordinates. A place without coordinates is a card without a pin.
+- **Categories (interim):** places are sorted by keywords in their real names; anything unmatched becomes Landmarks only if its catalogue kind is "see". This is a stopgap (see Follow-ups).
+- No place appears twice on one screen, gallery thumbnails included.
+
+## v1 → v2 token migration
+
+| v1 | v2 | Note |
+|---|---|---|
+| `primary` violet `#4B33C7` | `primary` ink `#111827` (dark: lime) | the main action colour |
+| `primary-container` violet wash | `primary-container` neutral grey | tonal buttons |
+| — | `accent`, `on-accent`, `accent-container`, `on-accent-container` | new: lime |
+| `header-band`, `on-header-band`, `on-header-band-variant` | removed | the ticket is gone; use `glass-ink` on photos and `nav-active` for selected day tabs |
+| — | `nav-bar`, `on-nav`, `nav-active`, `on-nav-active` | new: floating nav, selected chips and tabs |
+| — | `ai-fab`, `on-ai-fab`, `ai-tag`, `on-ai-tag` | new: the AI button and the AI suggestion tag |
+| — | `glass`, `on-glass`, `glass-ink`, `on-glass-ink` | new: frosted glass on photos |
+| `money-figure` violet ink | `money-figure` = ink (dark: light grey) | money keeps its own role, now neutral |
+| `map`, `map-route-casing`, `map-pin`, `on-map-pin` | kept + `map-water`, `map-park`, `map-route` | |
+| `hero-scrim`, `scrim`, `photo-placeholder`… | kept (new values) | |
+| `chart-*`, `day-line-*` | kept, same values except `day-line-4` | `day-line-4` plum → rose `#C2306A` (both modes), re-validated |
+| typography font family Archivo | **Manrope** (variable, OFL) | the swap branch must bundle `Manrope.ttf` in `android/app/src/main/assets/fonts` and remove `Archivo.ttf` / `SourceSerif4.ttf`; `__tests__/tokens.test.js` fails until it does |
+| typography `story-heading` (Source Serif 4) | removed | one family now |
+| typography `label-small-caps` | `label-small` (no caps) | caps are no longer used |
+| — | typography `display-large` | new |
+| rounded `xs` 2, `sm` 6, `md` 12 | `xs` 4, `sm` 8, `md` 14 | existing screens get slightly rounder corners |
+| rounded `card` 20, `sheet` 28 | `card` 24, `sheet` 32 | |
+| rounded `ticket` 10 | removed | |
+| — | rounded `photo` 28 | new |
+| spacing `gutter` 16, `fab-clearance` 72 | `gutter` 20, `nav-clearance` 112, + `sheet-overlap` 32 | |
+| components `ticket-header`, `fab`, `timeline-next-stop` | `fab-ai`, `glass-bar`, `card-stack`, `photo-card`, `credit-button`, `nav-bar`, `tab-pill-active`, `ai-tag` | |
+
+Screens that use removed roles (`headerBand`, ticket components, the serif) had to move in the same branch that swapped this file in and regenerated the tokens.
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** keep the ticket (navy band, fare boxes, perforation, stamp) to the trip header, flight card and budget summary.
-- **Do** render every amount through MoneyText: minor units plus an ISO code in, `money-figure`, tabular figures out.
-- **Do** put a scrim behind every piece of text on a photo, and credit every photo.
-- **Do** colour each day with its `day-line-N` colour, in order, with the day number always beside it.
-- **Do** show the year in a date only when it isn't the current year.
-- **Do** end every scrolling screen that has a FAB with at least 72 dp of bottom space.
-- **Do** keep one primary action per screen, and use tonal for everything secondary.
+### Do
+- **Do** let photos lead: use the biggest real photo the layout allows, cropped to its subject.
+- **Do** put every word that sits on a photo onto glass, and give every photo a credit path (ⓘ or the viewer).
+- **Do** use lime only as a fill with ink on it, or as a mark on ink or dark surfaces.
+- **Do** keep one primary action per screen, and the AI button in the nav centre.
+- **Do** show real counts, real coordinates and an honest "Map preview" label.
+- **Do** hold every layout at 200% text and in both themes.
 
-### Don't:
-- **Don't** use caps anywhere except fare-box labels and day tabs: not on buttons, tags, headings, eyebrow labels or the over-budget stamp.
-- **Don't** show ratings, discount badges, "deal" banners or "Book now" buttons. VoyageHub links out to booking sites and never takes bookings.
-- **Don't** use violet for decoration, or a chart or day colour for text.
-- **Don't** invent data: no made-up prices, reviews or map pins. Say when data is missing.
-- **Don't** add borders to cards, or coloured stripes wider than 1 dp down a card's side.
-- **Don't** use the serif outside story headings, or a third typeface anywhere.
-- **Don't** use emoji as icons; icons come from Lucide.
-- **Don't** let the FAB cover the last row, or text run over a photo without a scrim.
+### Don't
+- **Don't** use purple or violet, sparkle icons, emoji icons, or a second icon family.
+- **Don't** put lime text or icons on white.
+- **Don't** show ratings, reviews, prices, discount badges, brand logos or "Book now". VoyageHub links out and never takes bookings.
+- **Don't** show ready-made half-day plans on City, or invent place facts (opening hours, crowd tips) anywhere.
+- **Don't** put credit text over photos, or any text on a photo without glass.
+- **Don't** use caps labels, eyebrow labels, gradient text or a serif.
+- **Don't** repeat a place on the same screen.
+
+## Follow-ups (owner decisions, not in this file's scope)
+
+1. **Icons:** done in the apply-v2 foundation PR (Lucide replaced by Tabler, owner-approved 2026-11-28).
+2. **Catalogue pipeline:**
+   - add a real category field per place (to replace the keyword sorting);
+   - strip wiki markup from place names;
+   - fix the Lucerne summary (vandalised Wikipedia text);
+   - add a Taj Mahal place photo.
+3. **Map provider:** choose one; the real map clusters close pins.
+4. **Font asset:** done in the apply-v2 foundation PR (Manrope bundled with its OFL licence; Archivo and Source Serif 4 removed, owner-approved 2026-11-28).
+5. **App icon:** a separate task. Until then, the Android 12+ system splash uses ink with a placeholder icon.

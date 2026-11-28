@@ -2,37 +2,53 @@
 
 export const colors = {
   "light": {
-    "primary": "#4B33C7",
+    "primary": "#111827",
     "onPrimary": "#FFFFFF",
-    "primaryContainer": "#E6E1FF",
-    "onPrimaryContainer": "#2A1690",
-    "surface": "#F3F3EF",
+    "primaryContainer": "#EEF0F3",
+    "onPrimaryContainer": "#111827",
+    "accent": "#D7F25A",
+    "onAccent": "#111827",
+    "accentContainer": "#F1FAC8",
+    "onAccentContainer": "#3A4705",
+    "surface": "#F3F4F6",
     "surfaceContainerLowest": "#FFFFFF",
-    "surfaceContainer": "#ECECE7",
-    "surfaceContainerHigh": "#E4E4DE",
-    "onSurface": "#161A26",
-    "onSurfaceVariant": "#545968",
-    "outline": "#7D8291",
-    "outlineVariant": "#D6D7D0",
-    "error": "#B8182F",
+    "surfaceContainer": "#ECEEF1",
+    "surfaceContainerHigh": "#E4E7EB",
+    "onSurface": "#111827",
+    "onSurfaceVariant": "#4B5563",
+    "outline": "#6B7280",
+    "outlineVariant": "#E2E5E9",
+    "error": "#B42318",
     "onError": "#FFFFFF",
-    "errorContainer": "#FFE1E4",
-    "onErrorContainer": "#7A0A1C",
-    "moneyFigure": "#3D27B0",
-    "headerBand": "#1A2140",
-    "onHeaderBand": "#FFFFFF",
-    "onHeaderBandVariant": "#B9BFD9",
-    "success": "#1B7347",
-    "warning": "#8F5B00",
-    "overBudget": "#B8182F",
-    "heroScrim": "rgba(10,12,24,0.70)",
-    "scrim": "rgba(10,12,24,0.58)",
-    "photoPlaceholder": "#C9CAC4",
-    "onPhotoPlaceholder": "#4A4D55",
-    "map": "#E2E3DD",
+    "errorContainer": "#FEE4E2",
+    "onErrorContainer": "#7A271A",
+    "moneyFigure": "#111827",
+    "success": "#067647",
+    "warning": "#B54708",
+    "overBudget": "#B42318",
+    "navBar": "#FFFFFF",
+    "onNav": "#4B5563",
+    "navActive": "#111827",
+    "onNavActive": "#D7F25A",
+    "aiFab": "#111827",
+    "onAiFab": "#D7F25A",
+    "aiTag": "#D7F25A",
+    "onAiTag": "#111827",
+    "glass": "rgba(255,255,255,0.80)",
+    "onGlass": "#111827",
+    "glassInk": "rgba(17,24,39,0.70)",
+    "onGlassInk": "#FFFFFF",
+    "heroScrim": "rgba(17,24,39,0.72)",
+    "scrim": "rgba(17,24,39,0.48)",
+    "photoPlaceholder": "#E4E7EB",
+    "onPhotoPlaceholder": "#4B5563",
+    "map": "#ECEEE8",
+    "mapWater": "#CFE0EE",
+    "mapPark": "#DCE8D2",
+    "mapRoute": "#111827",
     "mapRouteCasing": "#FFFFFF",
     "mapPin": "#FFFFFF",
-    "onMapPin": "#161A26",
+    "onMapPin": "#111827",
     "chartStay": "#2F62D6",
     "chartFood": "#E06A2C",
     "chartActivities": "#1897B5",
@@ -41,43 +57,59 @@ export const colors = {
     "dayLine1": "#2454B3",
     "dayLine2": "#EF5D0D",
     "dayLine3": "#0FA757",
-    "dayLine4": "#972767",
+    "dayLine4": "#C2306A",
     "dayLine5": "#A98904",
     "dayLine6": "#068FA7",
     "dayLine7": "#596103"
   },
   "dark": {
-    "primary": "#B9ACFF",
-    "onPrimary": "#23137A",
-    "primaryContainer": "#362690",
-    "onPrimaryContainer": "#E6E1FF",
-    "surface": "#0E1120",
-    "surfaceContainerLowest": "#171B2B",
-    "surfaceContainer": "#1E2233",
-    "surfaceContainerHigh": "#262B3D",
-    "onSurface": "#ECEDF3",
-    "onSurfaceVariant": "#A7ABBC",
-    "outline": "#7A7F91",
-    "outlineVariant": "#2F3447",
-    "error": "#FF8B9A",
-    "onError": "#4A0410",
-    "errorContainer": "#5C1020",
-    "onErrorContainer": "#FFD9DE",
-    "moneyFigure": "#C9BEFF",
-    "headerBand": "#25305C",
-    "onHeaderBand": "#FFFFFF",
-    "onHeaderBandVariant": "#C3C9E3",
-    "success": "#6CD39C",
-    "warning": "#F2B54A",
-    "overBudget": "#FF8B9A",
-    "heroScrim": "rgba(6,8,16,0.72)",
-    "scrim": "rgba(6,8,16,0.62)",
-    "photoPlaceholder": "#3A3D47",
-    "onPhotoPlaceholder": "#B4B7C2",
-    "map": "#22263A",
-    "mapRouteCasing": "#171B2B",
-    "mapPin": "#171B2B",
-    "onMapPin": "#ECEDF3",
+    "primary": "#D7F25A",
+    "onPrimary": "#111827",
+    "primaryContainer": "#252C37",
+    "onPrimaryContainer": "#F3F4F6",
+    "accent": "#D7F25A",
+    "onAccent": "#111827",
+    "accentContainer": "#2C360A",
+    "onAccentContainer": "#E3F59A",
+    "surface": "#0B0E14",
+    "surfaceContainerLowest": "#151A23",
+    "surfaceContainer": "#1C222C",
+    "surfaceContainerHigh": "#252C37",
+    "onSurface": "#F3F4F6",
+    "onSurfaceVariant": "#A6ADBB",
+    "outline": "#7C8494",
+    "outlineVariant": "#2A313C",
+    "error": "#FDA29B",
+    "onError": "#55160C",
+    "errorContainer": "#55160C",
+    "onErrorContainer": "#FEE4E2",
+    "moneyFigure": "#F3F4F6",
+    "success": "#47CD89",
+    "warning": "#FDB022",
+    "overBudget": "#FDA29B",
+    "navBar": "rgba(28,34,44,0.94)",
+    "onNav": "#A6ADBB",
+    "navActive": "#D7F25A",
+    "onNavActive": "#111827",
+    "aiFab": "#D7F25A",
+    "onAiFab": "#111827",
+    "aiTag": "#D7F25A",
+    "onAiTag": "#111827",
+    "glass": "rgba(21,26,35,0.72)",
+    "onGlass": "#F3F4F6",
+    "glassInk": "rgba(11,15,23,0.66)",
+    "onGlassInk": "#FFFFFF",
+    "heroScrim": "rgba(5,7,12,0.78)",
+    "scrim": "rgba(5,7,12,0.55)",
+    "photoPlaceholder": "#252C37",
+    "onPhotoPlaceholder": "#A6ADBB",
+    "map": "#161B24",
+    "mapWater": "#14283A",
+    "mapPark": "#17261B",
+    "mapRoute": "#D7F25A",
+    "mapRouteCasing": "#0B0F17",
+    "mapPin": "#151A23",
+    "onMapPin": "#F3F4F6",
     "chartStay": "#3F78E0",
     "chartFood": "#D4652B",
     "chartActivities": "#1E9CBA",
@@ -86,7 +118,7 @@ export const colors = {
     "dayLine1": "#3E6DC8",
     "dayLine2": "#EF5D0D",
     "dayLine3": "#0FA757",
-    "dayLine4": "#AF467E",
+    "dayLine4": "#C2306A",
     "dayLine5": "#AD9002",
     "dayLine6": "#0CA3BE",
     "dayLine7": "#66700B"
@@ -94,136 +126,138 @@ export const colors = {
 } as const;
 
 export const typography = {
-  "displayMedium": {
-    "fontFamily": "Archivo",
-    "fontSize": 44,
-    "lineHeight": 48,
-    "letterSpacing": -0.88,
+  "displayLarge": {
+    "fontFamily": "Manrope",
+    "fontSize": 40,
+    "lineHeight": 44,
+    "letterSpacing": -1.2,
     "fontVariationSettings": {
-      "wght": 750
+      "wght": 800
+    }
+  },
+  "displayMedium": {
+    "fontFamily": "Manrope",
+    "fontSize": 34,
+    "lineHeight": 40,
+    "letterSpacing": -0.85,
+    "fontVariationSettings": {
+      "wght": 800
     },
     "fontVariant": [
       "tabular-nums"
     ]
   },
   "displaySmall": {
-    "fontFamily": "Archivo",
-    "fontSize": 34,
-    "lineHeight": 40,
-    "letterSpacing": -0.34,
+    "fontFamily": "Manrope",
+    "fontSize": 28,
+    "lineHeight": 34,
+    "letterSpacing": -0.56,
     "fontVariationSettings": {
-      "wght": 650
+      "wght": 800
     }
   },
   "headlineSmall": {
-    "fontFamily": "Archivo",
+    "fontFamily": "Manrope",
     "fontSize": 22,
     "lineHeight": 28,
-    "letterSpacing": -0.11,
+    "letterSpacing": -0.33,
+    "fontVariationSettings": {
+      "wght": 800
+    }
+  },
+  "titleLarge": {
+    "fontFamily": "Manrope",
+    "fontSize": 19,
+    "lineHeight": 24,
+    "letterSpacing": -0.19,
+    "fontVariationSettings": {
+      "wght": 750
+    }
+  },
+  "titleMedium": {
+    "fontFamily": "Manrope",
+    "fontSize": 16,
+    "lineHeight": 22,
+    "letterSpacing": -0.08,
     "fontVariationSettings": {
       "wght": 700
     }
   },
-  "titleLarge": {
-    "fontFamily": "Archivo",
-    "fontSize": 20,
-    "lineHeight": 26,
-    "letterSpacing": 0,
-    "fontVariationSettings": {
-      "wght": 600
-    }
-  },
-  "titleMedium": {
-    "fontFamily": "Archivo",
-    "fontSize": 16,
-    "lineHeight": 22,
-    "letterSpacing": 0,
-    "fontVariationSettings": {
-      "wght": 600
-    }
-  },
   "titleSmall": {
-    "fontFamily": "Archivo",
+    "fontFamily": "Manrope",
     "fontSize": 14,
     "lineHeight": 20,
     "letterSpacing": 0,
     "fontVariationSettings": {
-      "wght": 600
+      "wght": 700
     }
   },
   "bodyLarge": {
-    "fontFamily": "Archivo",
+    "fontFamily": "Manrope",
     "fontSize": 16,
     "lineHeight": 24,
     "letterSpacing": 0,
     "fontVariationSettings": {
-      "wght": 400
+      "wght": 500
     }
   },
   "bodyMedium": {
-    "fontFamily": "Archivo",
+    "fontFamily": "Manrope",
     "fontSize": 14,
     "lineHeight": 20,
     "letterSpacing": 0,
     "fontVariationSettings": {
-      "wght": 400
+      "wght": 500
     }
   },
   "bodySmall": {
-    "fontFamily": "Archivo",
+    "fontFamily": "Manrope",
     "fontSize": 12,
     "lineHeight": 16,
     "letterSpacing": 0.06,
     "fontVariationSettings": {
-      "wght": 400
+      "wght": 500
     }
   },
   "labelLarge": {
-    "fontFamily": "Archivo",
+    "fontFamily": "Manrope",
     "fontSize": 14,
     "lineHeight": 20,
-    "letterSpacing": 0.14,
+    "letterSpacing": 0.07,
     "fontVariationSettings": {
-      "wght": 600
+      "wght": 700
     }
   },
   "labelMedium": {
-    "fontFamily": "Archivo",
+    "fontFamily": "Manrope",
     "fontSize": 12,
     "lineHeight": 16,
-    "letterSpacing": 0.24,
+    "letterSpacing": 0.12,
     "fontVariationSettings": {
-      "wght": 600
+      "wght": 700
     }
   },
-  "labelSmallCaps": {
-    "fontFamily": "Archivo",
-    "fontSize": 12,
-    "lineHeight": 16,
-    "letterSpacing": 0.84,
+  "labelSmall": {
+    "fontFamily": "Manrope",
+    "fontSize": 11,
+    "lineHeight": 14,
+    "letterSpacing": 0.16,
     "fontVariationSettings": {
-      "wght": 650,
-      "wdth": 90
-    }
-  },
-  "storyHeading": {
-    "fontFamily": "SourceSerif4",
-    "fontSize": 22,
-    "lineHeight": 28,
-    "letterSpacing": -0.11,
-    "fontVariationSettings": {
-      "wght": 600
-    }
+      "wght": 700
+    },
+    "fontVariant": [
+      "tabular-nums"
+    ]
   }
 } as const;
 
 export const rounded = {
-  "xs": 2,
-  "sm": 6,
-  "md": 12,
-  "ticket": 10,
-  "card": 20,
-  "sheet": 28,
+  "xs": 4,
+  "sm": 8,
+  "md": 14,
+  "card": 24,
+  "photo": 28,
+  "sheet": 32,
   "pill": 999
 } as const;
 
@@ -236,8 +270,9 @@ export const spacing = {
   "6": 24,
   "8": 32,
   "10": 40,
-  "gutter": 16,
+  "gutter": 20,
   "cardPadding": 16,
   "rowGap": 12,
-  "fabClearance": 72
+  "sheetOverlap": 32,
+  "navClearance": 112
 } as const;

@@ -7,6 +7,8 @@ export type Tier = 'plannable' | 'browse_only' | 'not_ready';
 export interface Credit {
   author: string | null;
   licence: string;
+  /** The licence text, always https. Null for public domain, or when the file has none. */
+  licence_url: string | null;
   attribution: string;
   /** Always https (checked when the file is read). */
   source_url: string;

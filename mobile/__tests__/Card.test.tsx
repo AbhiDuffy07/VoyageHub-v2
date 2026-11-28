@@ -14,7 +14,7 @@ describe('Card', () => {
     expect(screen.getByText('Lisbon')).toBeOnTheScreen();
   });
 
-  test('uses the card tokens: coupon white, 20dp corners, 16dp padding, no border', async () => {
+  test('uses the card tokens: white, 24dp corners, 16dp padding, no border in light mode', async () => {
     await render(<Card testID="card" />);
 
     const card = screen.getByTestId('card');

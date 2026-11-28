@@ -53,3 +53,24 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Delete my account' })).toHaveStyle({ backgroundColor: colors.light.error });
   });
 });
+
+describe('Button v2 variants', () => {
+  test('accent is lime with ink text, 48dp tall', async () => {
+    await render(<Button label="Next" variant="accent" onPress={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveStyle({ backgroundColor: colors.light.accent, minHeight: 48 });
+  });
+
+  test('primary is 56dp tall; tonal is 44dp with a hit area that reaches 48dp', async () => {
+    await render(
+      <>
+        <Button label="Main" onPress={jest.fn()} />
+        <Button label="Second" variant="tonal" onPress={jest.fn()} />
+      </>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Main' })).toHaveStyle({ minHeight: 56 });
+    expect(screen.getByRole('button', { name: 'Second' })).toHaveStyle({ minHeight: 44 });
+    expect(screen.getByRole('button', { name: 'Second' }).props.hitSlop).toEqual({ top: 2, bottom: 2, left: 0, right: 0 });
+  });
+});

@@ -25,7 +25,11 @@ async function renderProfile(session: { userId: string; email: string } | null) 
   );
 }
 
-beforeEach(() => jest.resetAllMocks());
+// Not resetAllMocks: it would also wipe the safe-area mock's insets that Screen reads.
+beforeEach(() => {
+  signOutMock.mockReset();
+  mockNavigate.mockReset();
+});
 
 describe('ProfileScreen account section', () => {
   test('signed in: offers Delete account, which opens its own screen', async () => {

@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react-native';
+import { IconBulb } from '../../components/icons';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Card } from '../../components/Card';
@@ -48,7 +48,7 @@ function AiNote({ text }: { text: string }) {
   const { spacing } = useTheme();
   return (
     <View style={{ gap: spacing[1] }}>
-      <Tag icon={Sparkles} label={AI_TAG} />
+      <Tag icon={IconBulb} label={AI_TAG} />
       <Text>{text}</Text>
     </View>
   );
@@ -149,7 +149,7 @@ export function PlanDays({ days, disclaimer, credits, provider }: PlanDaysProps)
         <Text variant="titleLarge" accessibilityRole="header">
           {current.title}
         </Text>
-        {current.title_from_ai ? <Tag icon={Sparkles} label={AI_TAG} /> : null}
+        {current.title_from_ai ? <Tag icon={IconBulb} label={AI_TAG} /> : null}
         {unlocated > 0 ? (
           <Text variant="bodySmall" color="onSurfaceVariant">
             {unlocated === 1 ? '1 stop has no location yet.' : `${unlocated} stops have no location yet.`}

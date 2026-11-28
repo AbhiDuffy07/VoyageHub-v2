@@ -7,7 +7,7 @@ const photo: Photo = {
   width: 4000,
   height: 3000,
   caption: null,
-  credit: { author: 'A', licence: 'CC BY-SA 4.0', attribution: 'A, CC BY-SA 4.0, via Wikimedia Commons', source_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' },
+  credit: { author: 'A', licence: 'CC BY-SA 4.0', licence_url: null, attribution: 'A, CC BY-SA 4.0, via Wikimedia Commons', source_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' },
 };
 
 describe('CatalogueImage', () => {

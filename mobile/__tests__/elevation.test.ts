@@ -22,3 +22,16 @@ describe('elevation', () => {
     expect(elevation('dark', 2).shadowOpacity).toBeGreaterThan(0);
   });
 });
+
+describe('elevation level 3 (sheets)', () => {
+  test('light level 3 casts upward, and is the highest', () => {
+    const style = elevation('light', 3);
+
+    expect(style.shadowOffset.height).toBeLessThan(0);
+    expect(style.elevation).toBeGreaterThan(elevation('light', 2).elevation);
+  });
+
+  test('dark level 3 keeps a shadow', () => {
+    expect(elevation('dark', 3).shadowOpacity).toBeGreaterThan(0);
+  });
+});

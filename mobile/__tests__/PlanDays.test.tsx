@@ -4,7 +4,7 @@ import type { PlanBlock, PlanDay } from '../src/services/backendTypes';
 
 jest.mock('../src/services/openLink', () => ({ openLink: jest.fn() }));
 
-const credit = { author: 'A. Writer', licence: 'CC BY-SA 4.0', attribution: 'Photo: A. Writer, CC BY-SA 4.0', source_url: 'https://commons.example/a' };
+const credit = { author: 'A. Writer', licence: 'CC BY-SA 4.0', licence_url: null, attribution: 'Photo: A. Writer, CC BY-SA 4.0', source_url: 'https://commons.example/a' };
 
 const block = (overrides: Partial<PlanBlock> = {}): PlanBlock => ({
   id: 'b1',

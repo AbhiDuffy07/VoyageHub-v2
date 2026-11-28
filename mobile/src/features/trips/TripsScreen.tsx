@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { Luggage } from 'lucide-react-native';
+import { IconLuggage } from '../../components/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { EmptyState } from '../../components/EmptyState';
@@ -86,7 +86,7 @@ export function TripsScreen() {
 
   const body = () => {
     if (authStatus === 'signedOut') {
-      return <EmptyState icon={Luggage} message="Sign in to see your trips." actionLabel="Sign in" onAction={() => navigation.navigate('Login')} />;
+      return <EmptyState icon={IconLuggage} message="Sign in to see your trips." actionLabel="Sign in" onAction={() => navigation.navigate('Login')} />;
     }
     if (error && !data) {
       return <ErrorState message={errorMessage(error)} onRetry={refetch} />; // nothing loaded: an error, never "no trips"
@@ -106,7 +106,7 @@ export function TripsScreen() {
           error ? undefined : hasNextPage || isFetching ? (
             <TripsSkeleton count={1} />
           ) : (
-            <EmptyState icon={Luggage} message={EMPTY_MESSAGES[tab]} actionLabel="Plan a trip" onAction={() => navigation.navigate('Planner')} />
+            <EmptyState icon={IconLuggage} message={EMPTY_MESSAGES[tab]} actionLabel="Plan a trip" onAction={() => navigation.navigate('Planner')} />
           )
         }
         // A later page that failed keeps the trips already loaded and asks to try again below them.
@@ -123,7 +123,7 @@ export function TripsScreen() {
   };
 
   return (
-    <Screen title="Trips" testID="screen-trips">
+    <Screen title="Trips" clearNav testID="screen-trips">
       {signedIn ? <SegmentedControl label="Trips" options={TABS} value={tab} onChange={setTab} /> : null}
       {body()}
     </Screen>

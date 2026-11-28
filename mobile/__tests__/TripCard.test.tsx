@@ -23,7 +23,7 @@ const hero: Photo = {
   width: 100,
   height: 100,
   caption: null,
-  credit: { author: 'A', licence: 'CC BY-SA 4.0', attribution: 'A, CC BY-SA 4.0', source_url: 'https://commons.example/j' },
+  credit: { author: 'A', licence: 'CC BY-SA 4.0', licence_url: null, attribution: 'A, CC BY-SA 4.0', source_url: 'https://commons.example/j' },
 };
 
 describe('TripCard', () => {

@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CircleAlert } from 'lucide-react-native';
+import { IconAlertCircle } from '../../components/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -36,7 +36,7 @@ function Generating({ cityTitle, days, citySlug, onCancel }: { cityTitle: string
       <View>
         <CatalogueImage photo={hero} aspectRatio={HERO_RATIO} />
         <View style={[styles.scrim, { backgroundColor: colors.scrim, padding: spacing[4] }]}>
-          <Text variant="headlineSmall" color="onHeaderBand" accessibilityLiveRegion="polite">
+          <Text variant="headlineSmall" color="onGlassInk" accessibilityLiveRegion="polite">
             {`Planning ${days} ${days === 1 ? 'day' : 'days'} in ${cityTitle}`}
           </Text>
         </View>
@@ -143,7 +143,7 @@ export function PlanDraftScreen({ navigation, route }: NativeStackScreenProps<Ro
         <View style={{ gap: spacing[2] }}>
           {saveState.error ? (
             <View accessible accessibilityRole="alert" style={[styles.alert, { gap: spacing[2] }]}>
-              <CircleAlert size={ICON_SIZE} color={colors.error} />
+              <IconAlertCircle size={ICON_SIZE} color={colors.error} />
               <Text color="error" style={styles.fill}>
                 {errorMessage(saveState.error)}
               </Text>
