@@ -40,6 +40,11 @@ export function errorCode(error: unknown): string | null {
   return isBackendError(error) ? error.code : null;
 }
 
+/** A call the screen cancelled itself (RTK's `.abort()`): not a failure, so nothing is shown for it. */
+export function isAborted(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError';
+}
+
 export function isUnauthorized(error: unknown): boolean {
   return isBackendError(error) && error.status === 401;
 }

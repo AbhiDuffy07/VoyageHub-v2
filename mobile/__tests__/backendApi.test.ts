@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { waitFor } from '@testing-library/react-native';
 import { api } from '../src/services/api';
 import { backendApi } from '../src/services/backendApi';
+import type { PlanDraftRequest, SavePlanRequest } from '../src/services/backendTypes';
 import { supabase } from '../src/services/supabase';
 import { fail, mockBackend, ok } from '../testing/backendFetch';
 
@@ -114,6 +115,77 @@ describe('favourites', () => {
 
     expect(result.error).toEqual(expect.objectContaining({ code: 'not_found' }));
     expect(favourites(store)).toEqual([]);
+  });
+});
+
+const path = (request: Request) => `${request.method} ${new URL(request.url).pathname}`;
+
+describe('plans and trips', () => {
+  const draftRequest: PlanDraftRequest = { city: 'jaipur', days: 2, pace: 'standard', interests: ['food'] };
+  const saveBody: SavePlanRequest = {
+    ...draftRequest,
+    plan: { days: [] },
+    generated_by: { provider: 'rules', prompt_version: null },
+    travellers: 2,
+    budget_minor: 500000,
+    budget_currency: 'INR',
+  };
+
+  test('createDraft posts only the four planning inputs, once per call', async () => {
+    const backend = mockBackend({ 'POST /v1/plans/draft': ok({ days: [] }) });
+    const store = makeStore();
+
+    await store.dispatch(backendApi.endpoints.createDraft.initiate(draftRequest));
+
+    expect(backend.requests().map(path)).toEqual(['POST /v1/plans/draft']);
+    expect(await backend.requests()[0].json()).toEqual(draftRequest);
+  });
+
+  test('createDraft can be cancelled: the call ends with an AbortError the screen can recognise', async () => {
+    mockBackend({
+      'POST /v1/plans/draft': request =>
+        new Promise((_resolve, reject) => request.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))),
+    });
+    const store = makeStore();
+
+    const pending = store.dispatch(backendApi.endpoints.createDraft.initiate(draftRequest));
+    pending.abort();
+    const result = await pending;
+
+    expect(result.error).toEqual(expect.objectContaining({ name: 'AbortError' }));
+  });
+
+  test('savePlan sends the Idempotency-Key header and reuses it when given the same key', async () => {
+    const backend = mockBackend({ 'POST /v1/plans': ok({ trip_id: 't1' }, 201) });
+    const store = makeStore();
+
+    await store.dispatch(backendApi.endpoints.savePlan.initiate({ body: saveBody, idempotencyKey: 'key-1' }));
+    await store.dispatch(backendApi.endpoints.savePlan.initiate({ body: saveBody, idempotencyKey: 'key-1' }));
+
+    expect(backend.requests().map(r => r.headers.get('idempotency-key'))).toEqual(['key-1', 'key-1']);
+  });
+
+  test('a successful save makes the trips list ask again', async () => {
+    const backend = mockBackend({
+      'GET /v1/trips/t1': ok({ trip: { id: 't1' }, days: [] }),
+      'POST /v1/plans': ok({ trip_id: 't1' }, 201),
+    });
+    const store = makeStore();
+    await store.dispatch(backendApi.endpoints.getTrip.initiate('t1'));
+
+    await store.dispatch(backendApi.endpoints.savePlan.initiate({ body: saveBody, idempotencyKey: 'k' }));
+
+    await waitFor(() => expect(backend.requests().filter(r => r.method === 'GET')).toHaveLength(2));
+  });
+
+  test('getTrip reads one trip by id, with the id URL-encoded', async () => {
+    const backend = mockBackend({ 'GET /v1/trips/a%2Fb': ok({ trip: { id: 'a/b' }, days: [] }) });
+    const store = makeStore();
+
+    const result = await store.dispatch(backendApi.endpoints.getTrip.initiate('a/b'));
+
+    expect(result.data?.trip.id).toBe('a/b');
+    expect(backend.requests().map(path)).toEqual(['GET /v1/trips/a%2Fb']);
   });
 });
 

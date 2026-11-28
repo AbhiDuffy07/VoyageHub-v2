@@ -1,5 +1,15 @@
-import { api } from './api';
-import type { Deleted, Favourite, FavouriteList, FavouriteSet } from './backendTypes';
+import { api, PLAN_TIMEOUT_MS } from './api';
+import type {
+  Deleted,
+  Favourite,
+  FavouriteList,
+  FavouriteSet,
+  PlanDraft,
+  PlanDraftRequest,
+  SavePlanRequest,
+  TripCreated,
+  TripDetail,
+} from './backendTypes';
 
 /** The backend endpoints the screens call (api-contract.md §3). All need the user's session. */
 export const backendApi = api.injectEndpoints({
@@ -31,10 +41,36 @@ export const backendApi = api.injectEndpoints({
         }
       },
     }),
+    // A mutation, not a query: every tap is one request, and a draft is never cached or shared.
+    createDraft: build.mutation<PlanDraft, PlanDraftRequest>({
+      query: body => ({ url: '/v1/plans/draft', method: 'POST', body, timeout: PLAN_TIMEOUT_MS }),
+    }),
+    // The key stays the same for every retry of one draft, so a lost answer can't save the trip twice.
+    savePlan: build.mutation<TripCreated, { body: SavePlanRequest; idempotencyKey: string }>({
+      query: ({ body, idempotencyKey }) => ({
+        url: '/v1/plans',
+        method: 'POST',
+        body,
+        headers: { 'Idempotency-Key': idempotencyKey },
+        timeout: PLAN_TIMEOUT_MS,
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Trips']),
+    }),
+    getTrip: build.query<TripDetail, string>({
+      query: tripId => `/v1/trips/${encodeURIComponent(tripId)}`,
+      providesTags: (_result, _error, tripId) => [{ type: 'Trips', id: tripId }],
+    }),
     deleteAccount: build.mutation<Deleted, void>({
       query: () => ({ url: '/v1/me', method: 'DELETE', body: { confirm: 'DELETE' } }),
     }),
   }),
 });
 
-export const { useGetFavouritesQuery, useSetFavouriteMutation, useDeleteAccountMutation } = backendApi;
+export const {
+  useGetFavouritesQuery,
+  useSetFavouriteMutation,
+  useCreateDraftMutation,
+  useSavePlanMutation,
+  useGetTripQuery,
+  useDeleteAccountMutation,
+} = backendApi;

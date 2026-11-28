@@ -1,4 +1,4 @@
-import { errorMessage, isUnauthorized } from '../src/services/apiErrors';
+import { errorMessage, isAborted, isUnauthorized } from '../src/services/apiErrors';
 import type { BackendError } from '../src/services/api';
 
 const error = (code: string, status: BackendError['status'] = 400, message = 'Server words.'): BackendError => ({
@@ -31,6 +31,15 @@ describe('errorMessage', () => {
 
   test("gives the general message for an error that isn't from the backend, never its raw text", () => {
     expect(errorMessage({ name: 'Error', message: 'internal stack detail' })).toBe('Something went wrong. Try again.');
+  });
+});
+
+describe('isAborted', () => {
+  test('is true for a request the caller cancelled, false for real failures', () => {
+    expect(isAborted({ name: 'AbortError', message: 'Aborted' })).toBe(true);
+    expect(isAborted({ status: 503, code: 'service_unavailable', message: '', retryAfter: null })).toBe(false);
+    expect(isAborted({ name: 'Error', message: 'boom' })).toBe(false);
+    expect(isAborted(undefined)).toBe(false);
   });
 });
 

@@ -3,6 +3,7 @@ import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@
 import { FavouriteButton } from '../features/city/FavouriteButton';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import { CityScreen } from '../features/city/CityScreen';
+import { PlanDraftScreen } from '../features/planner/PlanDraftScreen';
 import { PlannerScreen } from '../features/planner/PlannerScreen';
 import { DeleteAccountScreen } from '../features/profile/DeleteAccountScreen';
 import { TripScreen } from '../features/trips/TripScreen';
@@ -32,7 +33,8 @@ export function RootNavigator() {
         component={PlannerScreen}
         options={{ title: 'Plan a trip', headerTitleStyle: { fontFamily: typography.titleMedium.fontFamily } }}
       />
-      <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Sign in', presentation: 'modal' }} />
+      <Stack.Screen name="PlanDraft" component={PlanDraftScreen} options={{ title: 'Your plan' }} />
+      <Stack.Screen name="Login"component={LoginScreen} options={{ title: 'Sign in', presentation: 'modal' }} />
       <Stack.Screen name="City" component={CityScreen} options={cityOptions} />
       <Stack.Screen name="Trip" component={TripScreen} options={{ title: 'Trip' }} />
       <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: 'Delete account' }} />
