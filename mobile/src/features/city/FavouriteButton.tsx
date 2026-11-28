@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { IconHeart } from '../../components/icons';
+import { IconHeart, IconHeartFilled } from '../../components/icons';
 import { IconButton } from '../../components/IconButton';
 import { errorMessage } from '../../services/apiErrors';
 import { useGetFavouritesQuery, useSetFavouriteMutation } from '../../services/backendApi';
@@ -38,6 +38,7 @@ export function FavouriteButton({ slug, title, onPhoto = false }: FavouriteButto
   return (
     <IconButton
       icon={IconHeart}
+      selectedIcon={IconHeartFilled}
       label={saved ? `Remove ${title} from favourites` : `Save ${title} to favourites`}
       onPress={handlePress}
       selected={saved}

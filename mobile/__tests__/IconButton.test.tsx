@@ -1,5 +1,5 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { IconHeart } from '../src/components/icons';
+import { IconHeart, IconHeartFilled } from '../src/components/icons';
 import { IconButton } from '../src/components/IconButton';
 import { colors } from '../src/theme/tokens.generated';
 
@@ -43,5 +43,22 @@ describe('IconButton', () => {
     await render(<IconButton icon={IconHeart} label="Save" onPress={jest.fn()} onPhoto />);
 
     expect(screen.getByRole('button', { name: 'Save' })).toHaveStyle({ backgroundColor: colors.light.glass });
+  });
+});
+
+describe('IconButton selectedIcon', () => {
+  test('swaps to the filled icon when selected, and leaves the fill prop off', async () => {
+    await render(<IconButton icon={IconHeart} selectedIcon={IconHeartFilled} label="Saved" onPress={jest.fn()} selected />);
+
+    const svg = screen.getByRole('button', { name: 'Saved' }).children[0];
+    expect(svg).toHaveProp('fill', colors.light.primary); // a filled Tabler icon paints itself with its colour
+  });
+
+  test('compact is 28dp with a hit area that still reaches 48dp', async () => {
+    await render(<IconButton icon={IconHeart} label="Credit" onPress={jest.fn()} compact />);
+
+    const button = screen.getByRole('button', { name: 'Credit' });
+    expect(button).toHaveStyle({ width: 28, height: 28 });
+    expect(button.props.hitSlop).toEqual({ top: 10, bottom: 10, left: 10, right: 10 });
   });
 });

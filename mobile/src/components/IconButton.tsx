@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { elevation } from '../theme/elevation';
 import { useTheme } from '../theme/useTheme';
 import { strokeFor, type AppIcon } from './icons';
 
 interface IconButtonProps {
   icon: AppIcon;
+  /** Shown instead of `icon` while `selected` (a filled heart). Without it the outline icon is filled with the primary colour. */
+  selectedIcon?: AppIcon;
   /** Read out by screen readers; every icon button needs one. */
   label: string;
   onPress: () => void;
@@ -26,8 +27,9 @@ const COMPACT_ICON_SIZE = 16;
 // shortcut: whole-button 38% opacity, like Button, until the state layers are built.
 const DISABLED_OPACITY = 0.38;
 
-export function IconButton({ icon: Icon, label, onPress, onPhoto = false, disabled = false, selected = false, compact = false }: IconButtonProps) {
-  const { colors, rounded, scheme } = useTheme();
+export function IconButton({ icon, selectedIcon, label, onPress, onPhoto = false, disabled = false, selected = false, compact = false }: IconButtonProps) {
+  const { colors, rounded } = useTheme();
+  const Icon = selected && selectedIcon ? selectedIcon : icon;
   const size = compact ? COMPACT_SIZE : SIZE;
   const iconSize = compact ? COMPACT_ICON_SIZE : ICON_SIZE;
   const inset = (TARGET - size) / 2;
@@ -43,7 +45,6 @@ export function IconButton({ icon: Icon, label, onPress, onPhoto = false, disabl
       style={[
         styles.base,
         { width: size, height: size, borderRadius: rounded.pill, backgroundColor: onPhoto ? colors.glass : undefined },
-        onPhoto && elevation(scheme, 2),
         disabled && styles.disabled,
       ]}
     >
@@ -51,7 +52,7 @@ export function IconButton({ icon: Icon, label, onPress, onPhoto = false, disabl
         size={iconSize}
         strokeWidth={strokeFor(iconSize)}
         color={selected ? colors.primary : idle}
-        fill={selected ? colors.primary : 'none'}
+        fill={selected && !selectedIcon ? colors.primary : undefined}
       />
     </Pressable>
   );

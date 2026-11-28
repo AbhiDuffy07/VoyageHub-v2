@@ -7,7 +7,7 @@ import { CatalogueImage } from './CatalogueImage';
 import { CreditSheet } from './CreditSheet';
 import { GlassView } from './GlassView';
 import { IconButton } from './IconButton';
-import { IconHeart, IconInfoCircle, IconMapPin, strokeFor } from './icons';
+import { IconHeart, IconHeartFilled, IconInfoCircle, IconMapPin, strokeFor } from './icons';
 import { Text } from './Text';
 
 interface PhotoCardProps {
@@ -35,7 +35,8 @@ export function PhotoCard({ photo, title, subtitle, onPress, favourite = false, 
   const { colors, rounded, spacing, scheme } = useTheme();
   const [creditOpen, setCreditOpen] = useState(false);
   return (
-    <View style={[{ width, height, borderRadius: rounded.photo }, elevation(scheme, 1)]}>
+    // The background is what lets Android draw the card's shadow.
+    <View style={[{ width, height, borderRadius: rounded.photo, backgroundColor: colors.photoPlaceholder }, elevation(scheme, 1)]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${subtitle}`}
@@ -53,6 +54,7 @@ export function PhotoCard({ photo, title, subtitle, onPress, favourite = false, 
             <IconButton
               onPhoto
               icon={IconHeart}
+              selectedIcon={IconHeartFilled}
               label={favourite ? `Remove ${title} from favourites` : `Save ${title} to favourites`}
               selected={favourite}
               onPress={onToggleFavourite}

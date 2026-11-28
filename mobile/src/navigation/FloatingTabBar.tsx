@@ -1,10 +1,12 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconHome2, IconPlaneDeparture, IconRoute, IconUserCircle, IconWorld, strokeFor, type AppIcon } from '../components/icons';
 import { Text } from '../components/Text';
 import { elevation } from '../theme/elevation';
 import { useTheme } from '../theme/useTheme';
+import { BAR_HEIGHT, tabBarBottom } from './tabBarLayout';
 
 const PLACES: Record<string, AppIcon> = { Home: IconHome2, Explore: IconWorld, Trips: IconPlaneDeparture, Profile: IconUserCircle };
 const PLAN = 'Plan';
@@ -12,7 +14,6 @@ const PLAN_LABEL = 'Plan with AI';
 
 // DESIGN.md Navigation bar: a floating 68dp pill, 20dp from the screen edges and 28dp from the bottom; the AI button is 64dp,
 // raised 20dp, on a 6dp ring in the page colour.
-const BAR_HEIGHT = 68;
 const TAB_HEIGHT = 48;
 // An idle tab is 44dp wide so a wide active pill still fits its half of the bar; hitSlop restores the 48dp target.
 const IDLE_WIDTH = 44;
@@ -23,14 +24,27 @@ const FAB_RAISE = 20;
 const FAB_RING = 6;
 const FAB_ICON_SIZE = 28;
 const RING_SIZE = FAB_SIZE + FAB_RING * 2;
-const BOTTOM_GAP = 28;
 const DARK_BORDER = 1;
 const PRESSED_SCALE = 0.94;
+
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
+}
 
 /** The bottom bar: four places around a raised "Plan with AI" button. The active place is a pill with its label. */
 export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
 
   function press(name: string, key: string, params: object | undefined, focused: boolean) {
     const event = navigation.emit({ type: 'tabPress', target: key, canPreventDefault: true });
@@ -43,6 +57,9 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
     const route = state.routes[index];
     const focused = state.index === index;
     const Icon = PLACES[route.name];
+    if (!Icon) {
+      return null; // a tab this bar has no icon for is left out rather than crashing the whole bar
+    }
     const tint = focused ? colors.onNavActive : colors.onNav;
     return (
       <Pressable
@@ -70,13 +87,16 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
 
   const planIndex = state.routes.findIndex(route => route.name === PLAN);
   const plan = state.routes[planIndex];
+  if (keyboardOpen || !plan) {
+    return null; // typing: the bar would float over the results (Explore search). No Plan route: nothing to build around.
+  }
   const left = state.routes.slice(0, planIndex).map((_, index) => renderPlace(index));
   const right = state.routes.slice(planIndex + 1).map((_, offset) => renderPlace(planIndex + 1 + offset));
 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.wrap, { left: spacing.gutter, right: spacing.gutter, bottom: Math.max(BOTTOM_GAP, insets.bottom + spacing[2]) }]}
+      style={[styles.wrap, { left: spacing.gutter, right: spacing.gutter, bottom: tabBarBottom(insets.bottom) }]}
     >
       <View
         style={[
@@ -99,7 +119,6 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={PLAN_LABEL}
-          accessibilityState={{ selected: false }}
           onPress={() => press(plan.name, plan.key, plan.params, false)}
           style={({ pressed }) => [
             styles.ring,

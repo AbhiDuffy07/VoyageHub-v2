@@ -1,4 +1,5 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Photo } from '../services/catalogue/types';
 import { openLink } from '../services/openLink';
 import { elevation } from '../theme/elevation';
@@ -35,11 +36,12 @@ function Row({ label, value, divider = false }: { label: string; value: string; 
 /** The photo credit (DESIGN.md "Photo credit"): who took it, the licence, and a link to the source page. */
 export function CreditSheet({ visible, onClose, photo, name }: CreditSheetProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
   const { credit } = photo;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={styles.overlay}>
-        <Pressable accessibilityLabel="Close photo credit" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close photo credit" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
         <View
           style={[
             {
@@ -47,7 +49,7 @@ export function CreditSheet({ visible, onClose, photo, name }: CreditSheetProps)
               borderTopLeftRadius: rounded.sheet,
               borderTopRightRadius: rounded.sheet,
               padding: spacing.gutter,
-              paddingBottom: spacing[8],
+              paddingBottom: insets.bottom + spacing[6],
               gap: spacing[4],
             },
             elevation(scheme, 3),

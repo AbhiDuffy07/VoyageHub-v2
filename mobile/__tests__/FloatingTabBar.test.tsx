@@ -74,3 +74,39 @@ describe('FloatingTabBar', () => {
     expect(navigation.navigate).not.toHaveBeenCalled();
   });
 });
+
+describe('FloatingTabBar keyboard and unknown tabs', () => {
+  test('hides while the keyboard is open (Explore search), and returns when it closes', async () => {
+    const { Keyboard } = require('react-native');
+    const { act } = require('@testing-library/react-native');
+    const handlers: Record<string, () => void> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, handler: () => void) => {
+      handlers[event] = handler;
+      return { remove: jest.fn() };
+    }) as never);
+    const { barProps } = props(1);
+    await render(<FloatingTabBar {...barProps} />);
+
+    await act(async () => handlers.keyboardDidShow());
+    expect(screen.queryByRole('button', { name: 'Plan with AI' })).not.toBeOnTheScreen();
+
+    await act(async () => handlers.keyboardDidHide());
+    expect(screen.getByRole('button', { name: 'Plan with AI' })).toBeOnTheScreen();
+    jest.restoreAllMocks();
+  });
+
+  test('a tab it has no icon for is left out instead of crashing the bar', async () => {
+    const { barProps } = props(0);
+    const extra = { key: 'Extra-key', name: 'Extra' };
+    const withExtra = {
+      ...barProps,
+      state: { ...barProps.state, routes: [...barProps.state.routes, extra] },
+      descriptors: { ...barProps.descriptors, [extra.key]: { options: {} } },
+    } as unknown as BottomTabBarProps;
+
+    await render(<FloatingTabBar {...withExtra} />);
+
+    expect(screen.getByRole('button', { name: 'Plan with AI' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Extra' })).not.toBeOnTheScreen();
+  });
+});
