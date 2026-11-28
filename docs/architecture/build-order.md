@@ -38,7 +38,7 @@ Design: [catalogue-pipeline.md](catalogue-pipeline.md). Global from day one; Ind
 | B12 | `readiness` + automatic publish and unpublish ⚙️ | 3 | |
 | B13 | `publish-static`: JSON Schema, files with per-section licences, Pages upload, manifest ⚙️ | 5 | 🔑 Cloudflare account (sign-up did not ask for a card, verified by the owner on 2026-11-11; the account exists and nothing else is set up yet) |
 | B14 | Workflows, schedules, concurrency, secrets, failure emails, Supabase keep-alive, the 60-day rule fix ⚙️ | 3 | secrets added by you |
-| B15 | Migration 12 (catalogue revoke; was "migration 10" until 2026-11-24 and "migration 11" until 2026-11-26) + RLS test updates + importer login script (main) | 4 | ⚠️ you apply migration 12 and run the login script · **blocked until B4c is done:** `destinations.timezone` is NOT NULL and B4 leaves 14,687 destination rows without a time zone |
+| B15 | Migration 13 (catalogue revoke; was "migration 10" until 2026-11-24, "migration 11" until 2026-11-26 and "migration 12" until 2026-11-29) + RLS test updates + importer login script (main) | 4 | ⚠️ you apply migration 13 and run the login script · **blocked until B4c is done:** `destinations.timezone` is NOT NULL and B4 leaves 14,687 destination rows without a time zone |
 | B16 | Proving batch end to end: Jaipur, Agra, Varanasi, Udaipur, Kochi (swap one if thin), calibration rounds | 4 | your spot-check time |
 | B17 | India wave and fixes from real data ⚙️ | 3 | |
 

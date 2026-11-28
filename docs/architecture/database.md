@@ -3,7 +3,8 @@
 - **Date:** 2026-11-10 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–10 are **applied** to the dev project and frozen (change them only with a new migration). The owner verified on 2026-11-10 that 8 and 9 are applied, and applied 10 on 2026-11-26; the comments inside files 9 and 10 still say "NOT applied" because applied files are not edited.
 - **Migration 10 (applied 2026-11-26):** trips and favourites are keyed by catalogue **slug** instead of a `destinations` row, and a saved plan block keeps a server-built snapshot (section 9). Owner decision 2026-11-24.
 - **Migration 11 (written 2026-11-26, NOT applied):** `plan_save_keys`, the Idempotency-Key store for `POST /v1/plans` (section 9). Owner decision 2026-11-26.
-- **Planned change (approved 2026-11-10, now migration 12, B15):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 12 is applied, the catalogue tables and policies below stay exactly as they are.
+- **Migration 12 (written 2026-11-29, NOT applied):** `favourite_places`, saved places (a heart on a sight) with the place's Wikidata QID when known and a name snapshot (section 9). Owner decision 2026-11-29.
+- **Planned change (approved 2026-11-10, now migration 13, B15):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 12 is applied, the catalogue tables and policies below stay exactly as they are.
 - **Based on:** screen-plan §4 (data per entity and the group-trip rules), data-sources §11 (day blocks, fees, "Report a price").
 
 ## 1. Rules the schema enforces
@@ -30,8 +31,9 @@
 | 9 | `…180000_api_server_limits.sql` | role settings for `api_server`: `CONNECTION LIMIT 25`, `statement_timeout = 15s`, `idle_in_transaction_session_timeout = 30s`. The real connection cap is the pooler's Pool Size (15), see backend.md section 11 |
 | 10 | `20261124120000_user_data_by_slug.sql` (applied 2026-11-26) | `trips.city_slug` (NOT NULL, slug pattern) + `catalogue_version`, `destination_id` nullable, insert policy = "created by me" only; `activities.block_key`, `place_key`, `details` (a JSON object ≤ 16 KB, no client update grant); `favourites` re-keyed to `(user_id, city_slug)`. Safe only while trips and favourites are empty |
 | 11 | `20261126120000_plan_save_keys.sql` (**not applied**) | `plan_save_keys (user_id, key, request_hash, trip_id, created_at)`, primary key `(user_id, key)`, **one key per trip** (unique `trip_id`); deleted with the account and with the trip; the user reads, adds (only for a trip they created, and only the four columns the backend writes, so `created_at` is always the server's) and deletes own rows, no update grant |
+| 12 | `20261129120000_favourite_places.sql` (**not applied**) | `favourite_places (user_id, city_slug, place_key, wikidata_qid, place_name, created_at)`, primary key `(user_id, city_slug, place_key)`; deleted with the account; the user reads, adds (only the five columns the backend writes) and deletes own rows, no update grant |
 
-`supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 97 checks (84 before migration 11, 73 before migration 10), including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
+`supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 110 checks (97 before migration 12, 84 before migration 11, 73 before migration 10), including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
 
 ## 3. Tables in plain words
 
@@ -65,6 +67,7 @@
 |---|---|---|
 | `profiles` | a user's settings | display name (1–50), home currency. Created automatically at sign-up (name from Google when available). Theme stays on the device |
 | `favourites` | a hearted city | user + city slug, unique pair (by `destination_id` until migration 10) |
+| `favourite_places` | a hearted place (migration 12) | user + city slug + catalogue place key, unique; the place's Wikidata QID when known and its name as saved, so a renamed key still matches or shows "no longer available" |
 | `destination_requests` | "Request this destination" | one request per city per user |
 
 ### Trips (shared by members)
@@ -101,6 +104,7 @@ The definitions from the screen plan are used as-is: **trip budget** = everyone,
 | `profiles` | none | read and update own (name, home currency) | as the user only | none |
 | `favourites`, `destination_requests` | none | own rows | as the user only | none |
 | `plan_save_keys` | none | read, add (own trip only, one key per trip, not `created_at`) and delete own rows; no update | as the user only | none |
+| `favourite_places` | none | read, add (own rows, not `created_at`) and delete own rows; no update | as the user only | none |
 | `trips` | none | read if member; create for self (after migration 10 the slug is checked by the backend, not RLS); update if owner/editor (listed columns); delete if owner | as the user only | none |
 | `trip_members` | none | read members of own trips (no writes in v1) | as the user only | none |
 | days, activities, budget lines, expenses, packing | none | read if member; write if owner/editor | as the user only | none |
@@ -159,7 +163,7 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 - Approved `photos` rows expose `approved_by` and `last_checked_at` to clients. Harmless (it's the owner's name or initials); narrow with column grants if wanted.
 - The database review was by reading only; it found one HIGH issue (`INSERT … RETURNING` on trips, now documented and tested as a known limit) and several medium ones (fixed: base-table bypass of the 2-year rule, missing indexes; deferred: the v1.1 gaps above).
 
-## 9. Migrations 10 and 11, and planned migration 12 (B15)
+## 9. Migrations 10, 11 and 12, and planned migration 13 (B15)
 
 ### 9a. Migration 10: user data by slug (applied 2026-11-26)
 
@@ -179,11 +183,23 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 
 **Rehearsal:** `python -m scripts.db_rls_test <ref> --rehearse` before the owner applies it. Until it is applied, a plain `db_rls_test` run fails (the RLS test already expects the table), and a save **with** an `Idempotency-Key` fails with a database error; saves without the header are unaffected.
 
-### 9c. Planned: migration 12 (approved 2026-11-10 as "migration 10", renumbered 11 on 2026-11-24 and 12 on 2026-11-26; written in session B15, applied by the owner)
+### 9c. Migration 12: saved places (written 2026-11-29, **not applied**)
+
+**Why.** Home, Explore and City heart individual places (DESIGN.md), but `favourites` holds cities only. Owner decision 2026-11-29; this took the number 12, so the catalogue lock-down below is now 13.
+
+**What it does:** `favourite_places (user_id, city_slug, place_key, wikidata_qid, place_name, created_at)`, primary key `(user_id, city_slug, place_key)`, partial index on `(user_id, wikidata_qid)`. The user reads, adds (only the five columns the backend writes, so `created_at` is always the server's) and deletes own rows; no update. Deleted with the account (`DELETE /v1/me` deletes the auth user; on delete cascade). The backend checks the city and the place against the published city file before it writes, and takes the QID and the name from the catalogue, never from the request; it caps a user at 500 saved places.
+
+**Stable keys (owner condition 2026-11-29).** Track 3 will clean place names and merge duplicates, and a place key can change. So the QID is stored when known, the app matches saved places by QID first and key second, and a saved place that matches neither shows its saved name as "no longer available". The catalogue publishes no per-place QID yet; until it does the backend reads it from the name markup (`#Q243`), which covers only some places (22 of 221 in Paris, 0 in Jaipur and Kyoto, checked 2026-11-29). **Dependency on Track 3:** publish a `wikidata` field per place and keep `previous_keys` when a place is renamed.
+
+**Checks:** `rls_test.sql` covers own rows only, the slug, key, QID and name checks, no update, no client `created_at`, that B cannot see or delete A's saved places, and deletion with the account (13 checks, 110 in total).
+
+**Rehearsal:** `python -m scripts.db_rls_test <ref> --rehearse` before the owner applies it with `db_apply --apply`. Until it is applied, a plain `db_rls_test` run fails (the RLS test already expects the table), and the saved-places endpoints answer with a database error; nothing else is affected.
+
+### 9d. Planned: migration 13 (approved 2026-11-10 as "migration 10", renumbered 11 on 2026-11-24, 12 on 2026-11-26 and 13 on 2026-11-29; written in session B15, applied by the owner)
 
 **Why.** The catalogue grows to the whole world, and every app read of it would use Supabase's 5 GB/month egress and 500 MB database. So the catalogue is published as static files (catalogue-pipeline.md sections 1 and 9) and Supabase keeps only personal data. The tables in section 3 stay as the pipeline's **working data**: in this project for India, then in Neon's free plan if it outgrows ~250 MB (every query is scoped by country, so the move is a dump and a new connection string).
 
-**What migration 12 will do** (nothing here is built or applied yet):
+**What migration 13 will do** (nothing here is built or applied yet):
 
 | # | Change | Reason |
 |---|---|---|
