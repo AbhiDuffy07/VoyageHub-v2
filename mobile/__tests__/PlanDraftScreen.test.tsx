@@ -3,7 +3,7 @@ import { Provider } from 'react-redux';
 import { PlanDraftScreen } from '../src/features/planner/PlanDraftScreen';
 import type { PlanDraftRequest } from '../src/services/backendTypes';
 import type { PlanSettings } from '../src/navigation/types';
-import { makeAppStore, mockApp } from '../testing/appHarness';
+import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
 import { fail, ok } from '../testing/backendFetch';
 import { draftFixture } from '../testing/planFixtures';
 import index from './fixtures/index.json';
@@ -37,6 +37,7 @@ beforeEach(() => {
 afterEach(async () => {
   await cleanup();
 });
+afterAll(teardownAppStores);
 
 describe('PlanDraftScreen: generating', () => {
   test('asks for the draft once, with only the four planning inputs', async () => {
