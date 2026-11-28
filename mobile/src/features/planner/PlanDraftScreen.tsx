@@ -88,7 +88,8 @@ export function PlanDraftScreen({ navigation, route }: NativeStackScreenProps<Ro
     const body: SavePlanRequest = {
       ...request,
       plan: toSavedPlan(draft.days),
-      generated_by: draft.generated_by,
+      // Only these two: the draft's generated_by has more (fallback_reason), and the server refuses extra fields.
+      generated_by: { provider: draft.generated_by.provider, prompt_version: draft.generated_by.prompt_version },
       travellers: settings.travellers,
       budget_minor: settings.budgetMinor,
       budget_currency: settings.currency,

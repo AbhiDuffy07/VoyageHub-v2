@@ -105,7 +105,8 @@ export interface PlanDraft {
   days: PlanDay[];
   disclaimer: string;
   credits: Credit[];
-  generated_by: { provider: Provider; prompt_version: string | null };
+  // fallback_reason is the draft's own extra (why the rules path answered); the save request refuses it.
+  generated_by: { provider: Provider; prompt_version: string | null; fallback_reason?: string | null };
 }
 
 /** What the draft's choices look like when sent back to save: ids and AI text only, never facts. */

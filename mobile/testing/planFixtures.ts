@@ -37,7 +37,8 @@ export const draftFixture = (overrides: Partial<PlanDraft> = {}): PlanDraft => (
   days: [planDay(), planDay({ day: 2, title: 'Markets', title_from_ai: false, blocks: [block({ id: 'b2', note: null, note_from_ai: false })] })],
   disclaimer: 'Costs are approximate catalogue estimates.',
   credits: [credit],
-  generated_by: { provider: 'groq', prompt_version: 'v3' },
+  // The real draft also carries fallback_reason (null when the AI answered), which Save must not send back.
+  generated_by: { provider: 'groq', prompt_version: 'v3', fallback_reason: null },
   ...overrides,
 });
 
