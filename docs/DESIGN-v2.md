@@ -459,7 +459,7 @@ The comparison mockup tried ocean blue `#1D5FD1` (white on top) and sunset coral
 | Role | Size / line (sp) | Weight | Used for |
 |---|---|---|---|
 | display-large | 40/44 | 800 | splash wordmark scale, rare big moments |
-| display-medium | 34/40, tabular | 800 | the one key number (stepper value, budget total) |
+| display-medium | 34/40, tabular | 800 | the one key number (stepper value, the budget total on the Budget tab) |
 | display-small | 28/34 | 800 | screen titles ("Where to today?", "Explore", city name on hero) |
 | headline-small | 22/28 | 800 | card titles on the stack, trip title, profile name |
 | title-large | 19/24 | 750 | section headers, hero place name |
@@ -472,6 +472,8 @@ The comparison mockup tried ocean blue `#1D5FD1` (white on top) and sunset coral
 **Rules**
 - Sentence case everywhere. No caps labels and no eyebrow or kicker labels above headings.
 - Tabular figures for every amount, time, count and day number.
+  - `display-medium` and `label-small` carry `'tnum'` in their tokens.
+  - In every other style, the component that shows the number applies `fontVariant: ['tabular-nums']` itself: MoneyText, times, counts, day numbers, temperatures.
 - Reading text stays under about 70 characters per line.
 
 ## Layout
@@ -534,7 +536,7 @@ Motion is quick and physical, and nothing important exists only in motion.
   - A short route arcs in from just above the wordmark (it never crosses the tagline) and draws from the start dot into the wordmark's "V" (`route-draw`, 900 ms, `ease-in-out`), then the end dot lands and the tagline fades in.
   - It totals about 1 s (`splash-total`) and plays only while the app is loading.
   - When data is ready, it never blocks: it finishes instantly and the app continues.
-- **Generating:** the day's route draws between real stops as each step completes. The "now" step pulses with a soft lime halo.
+- **Generating:** the day's route draws between real stops as each step completes. The "now" step pulses with a soft lime halo. In light mode, the lime dot carries an ink ring and an ink centre, so the state is readable without the lime (see the Lime Rule).
 
 **Reduced motion:**
 - Fades only (150 ms), with no transforms, drawing or springs.
@@ -597,7 +599,7 @@ A 56 dp white pill at level 1 with a search icon. A 44 dp ink filter button sits
 - **Grid card** (City › Attractions): photo with heart and ⓘ; the name and category sit **below** the photo.
 
 ### Home header
-An initials avatar, "Hello, {name}", and the location line ("example location" when there is no permission). There is no notification bell: v1 has no notifications, per the decision log.
+An initials avatar, "Hello, {name}", and the location line ("example location" when there is no permission). There is no notification bell: v1 has no notifications (see [`design/screen-plan.md`](design/screen-plan.md); they arrive in v1.1).
 
 ### Home hero (rotating)
 - **Light mode:** a 392 dp photo card of one iconic real sight, with a glass label (name, "City, Country", lime open button), a heart and ⓘ. Page dots sit below.
@@ -616,7 +618,7 @@ Wide photo cards (268 × 188) with the name, "{distance} km away · {category}" 
 
 ### Explore: map mode
 - **Pins:** photo pins (52 dp rounded squares with a white border and pointer) placed by real coordinates.
-- **Selected pin:** 68 dp with a lime ring and a name label.
+- **Selected pin:** 68 dp with a lime ring and a name label. The lime ring always sits inside a 3 dp ink outer ring (`on-accent`), so it passes 3:1 on the light map.
 - **Bottom place card:** photo with ⓘ, category, name, "View place" and heart; the next card peeks from the right.
 - **Count bubbles:** overlapping pins merge into count bubbles (see Map). District labels never sit under a marker.
 
@@ -653,13 +655,18 @@ Wide photo cards (268 × 188) with the name, "{distance} km away · {category}" 
 
 ### Generating
 - **Map card:** a "Map preview" card with the route drawing between real stops.
-- **Copy:** a title naming the trip, and a four-step checklist (done ✓ ink, now = lime with a halo, todo = outline).
+- **Copy:** a title naming the trip, and a four-step checklist:
+  - **done:** an ink disc with a lime check;
+  - **now:** a lime disc with an ink centre and a halo;
+  - **todo:** an outline.
+
+  The words carry the state too, so colour is never the only signal.
 - **Leaving:** "You can leave this screen", and a tonal "Stop drafting" button.
 - Budget figures shown here are the user's own, with Indian grouping (₹60,000).
 
 ### Trip
 - **Header:** the cover photo, with a dark glass title bar (title, dates, travellers).
-- **Day tabs:** four equal tabs; the selected tab is ink with lime text.
+- **Day tabs:** up to 4 days share the width equally. Longer trips (up to 14 days) scroll sideways, and the selected day stays in view. The selected tab is ink with lime text.
 - **Weather chip:** each tab carries a weather chip: a Tabler weather icon, plus the high and low temperature (`label-medium`; the low at 60% opacity).
   - **Source:** weather comes from Open-Meteo through the backend (no API key).
   - **Within 16 days of a date:** the chip shows the forecast.
@@ -738,10 +745,14 @@ Wide photo cards (268 × 188) with the name, "{distance} km away · {category}" 
 | `map`, `map-route-casing`, `map-pin`, `on-map-pin` | kept + `map-water`, `map-park`, `map-route` | |
 | `hero-scrim`, `scrim`, `photo-placeholder`… | kept (new values) | |
 | `chart-*`, `day-line-*` | kept, same values except `day-line-4` | `day-line-4` plum → rose `#C2306A` (both modes), re-validated |
+| typography font family Archivo | **Manrope** (variable, OFL) | the swap branch must bundle `Manrope.ttf` in `android/app/src/main/assets/fonts` and remove `Archivo.ttf` / `SourceSerif4.ttf`; `__tests__/tokens.test.js` fails until it does |
 | typography `story-heading` (Source Serif 4) | removed | one family now |
 | typography `label-small-caps` | `label-small` (no caps) | caps are no longer used |
 | — | typography `display-large` | new |
-| rounded `ticket`, `card` 20 | removed / `card` 24, + `photo` 28, `sheet` 32 | |
+| rounded `xs` 2, `sm` 6, `md` 12 | `xs` 4, `sm` 8, `md` 14 | existing screens get slightly rounder corners |
+| rounded `card` 20, `sheet` 28 | `card` 24, `sheet` 32 | |
+| rounded `ticket` 10 | removed | |
+| — | rounded `photo` 28 | new |
 | spacing `gutter` 16, `fab-clearance` 72 | `gutter` 20, `nav-clearance` 112, + `sheet-overlap` 32 | |
 | components `ticket-header`, `fab`, `timeline-next-stop` | `fab-ai`, `glass-bar`, `card-stack`, `photo-card`, `credit-button`, `nav-bar`, `tab-pill-active`, `ai-tag` | |
 
@@ -775,4 +786,5 @@ Screens that use removed roles (`headerBand`, ticket components, the serif) must
    - fix the Lucerne summary (vandalised Wikipedia text);
    - add a Taj Mahal place photo.
 3. **Map provider:** choose one; the real map clusters close pins.
-4. **App icon:** a separate task. Until then, the Android 12+ system splash uses ink with a placeholder icon.
+4. **Font asset:** bundling Manrope (OFL) and removing Archivo / Source Serif 4 is part of the swap branch, and needs the owner's OK like a dependency.
+5. **App icon:** a separate task. Until then, the Android 12+ system splash uses ink with a placeholder icon.
