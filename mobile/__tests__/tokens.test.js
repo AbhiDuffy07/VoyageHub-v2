@@ -142,6 +142,25 @@ describe('generate-tokens', () => {
       expect(fs.existsSync(path.join(FONT_DIR, `${family}.ttf`))).toBe(true);
     }
   });
+
+  test('DESIGN.md v2 uses one font family, Manrope, and no serif or caps style is left', () => {
+    const { typography } = toTokens(readDesignMd());
+
+    expect(new Set(Object.values(typography).map(t => t.fontFamily))).toEqual(new Set(['Manrope']));
+    expect(typography).not.toHaveProperty('storyHeading');
+    expect(typography).not.toHaveProperty('labelSmallCaps');
+  });
+
+  test('DESIGN.md v2 has the roles the floating nav, glass and photo cards need, in light and dark', () => {
+    const { colors, rounded, spacing } = toTokens(readDesignMd());
+
+    for (const role of ['accent', 'navBar', 'navActive', 'onNavActive', 'aiFab', 'onAiFab', 'glass', 'onGlass', 'glassInk', 'onGlassInk']) {
+      expect(colors.light).toHaveProperty(role);
+      expect(colors.dark).toHaveProperty(role);
+    }
+    expect(rounded).toMatchObject({ card: 24, photo: 28, sheet: 32 });
+    expect(spacing).toMatchObject({ gutter: 20, navClearance: 112 });
+  });
 });
 
 describe('generate-tokens command line', () => {

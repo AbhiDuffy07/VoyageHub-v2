@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Luggage } from 'lucide-react-native';
+import { IconLuggage } from '../../components/icons';
 import { ScrollView, View } from 'react-native';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
@@ -46,7 +46,7 @@ export function TripScreen({ navigation, route }: NativeStackScreenProps<RootSta
       if (errorCode(error) === 'not_found') {
         return (
           <EmptyState
-            icon={Luggage}
+            icon={IconLuggage}
             message="This trip no longer exists."
             actionLabel="Back to your trips"
             onAction={() => navigation.navigate('MainTabs', { screen: 'Trips' })}

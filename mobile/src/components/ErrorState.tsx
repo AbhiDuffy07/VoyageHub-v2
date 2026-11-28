@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react-native';
+import { IconAlertCircle } from './icons';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { Button } from './Button';
@@ -17,7 +17,7 @@ export function ErrorState({ message, onRetry, retryLabel = 'Try again' }: Error
   const { colors, spacing } = useTheme();
   return (
     <View style={[styles.centre, { gap: spacing[3], padding: spacing[6] }]}>
-      <CircleAlert size={ICON_SIZE} color={colors.error} />
+      <IconAlertCircle size={ICON_SIZE} color={colors.error} />
       <Text color="error" accessibilityRole="alert" style={styles.text}>
         {message}
       </Text>

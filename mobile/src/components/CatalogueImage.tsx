@@ -1,4 +1,4 @@
-import { ImageOff } from 'lucide-react-native';
+import { IconPhotoOff } from './icons';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import type { Photo } from '../services/catalogue/types';
@@ -13,26 +13,28 @@ const ICON_SIZE = 24;
 
 interface CatalogueImageProps {
   photo: Photo | null;
-  /** width / height of the frame; the photo is cropped to fill it. */
-  aspectRatio: number;
+  /** width / height of the frame; the photo is cropped to fill it. Not needed with `fill`. */
+  aspectRatio?: number;
   /** Fixed width for thumbnails; full width when left out. */
   width?: number;
   /** What the photo shows, for screen readers. Left out: the photo is decorative. */
   accessibilityLabel?: string;
+  /** Fill the parent (a photo card) instead of sizing itself; the parent rounds the corners. */
+  fill?: boolean;
 }
 
 /** A Commons photo, or a plain placeholder. Never a stand-in photo of another place (screen-plan S12). */
-export function CatalogueImage({ photo, aspectRatio, width, accessibilityLabel }: CatalogueImageProps) {
+export function CatalogueImage({ photo, aspectRatio = 1, width, accessibilityLabel, fill = false }: CatalogueImageProps) {
   const { colors, rounded, spacing } = useTheme();
   // Remember which URL failed, so a new photo in the same frame is tried again.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const failed = photo !== null && failedUrl === photo.thumb_url;
-  const frame = { aspectRatio, width: width ?? '100%', borderRadius: rounded.md } as const;
+  const frame = fill ? StyleSheet.absoluteFill : ({ aspectRatio, width: width ?? '100%', borderRadius: rounded.md } as const);
 
   if (!photo || failed) {
     return (
       <View style={[frame, styles.centre, { backgroundColor: colors.photoPlaceholder, gap: spacing[1] }]}>
-        <ImageOff size={ICON_SIZE} color={colors.onPhotoPlaceholder} />
+        <IconPhotoOff size={ICON_SIZE} color={colors.onPhotoPlaceholder} />
         <Text variant="bodySmall" color="onPhotoPlaceholder">
           {photo ? 'Photo unavailable' : 'No photo yet'}
         </Text>

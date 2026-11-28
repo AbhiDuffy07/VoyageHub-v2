@@ -39,7 +39,7 @@ export function TripHeader({ title, cover, cityTitle, dates, days, travellers, b
       <View style={[styles.overlap, { marginTop: -OVERLAP, paddingHorizontal: spacing[2] }]}>
         <Ticket title={title} facts={facts} overPhoto>
           <View accessible accessibilityLabel={`Budget: ${spokenMoney(budgetMinor, currency)}`} style={{ gap: spacing[1] }}>
-            <Text variant="labelSmallCaps" color="onSurfaceVariant" style={styles.caps}>
+            <Text variant="labelSmall" color="onSurfaceVariant">
               Budget
             </Text>
             <MoneyText amountMinor={budgetMinor} currency={currency} variant="titleLarge" />
@@ -53,5 +53,4 @@ export function TripHeader({ title, cover, cityTitle, dates, days, travellers, b
 
 const styles = StyleSheet.create({
   overlap: { zIndex: 1 },
-  caps: { textTransform: 'uppercase' },
 });

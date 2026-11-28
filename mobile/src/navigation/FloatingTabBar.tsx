@@ -1,0 +1,133 @@
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IconHome2, IconPlaneDeparture, IconRoute, IconUserCircle, IconWorld, strokeFor, type AppIcon } from '../components/icons';
+import { Text } from '../components/Text';
+import { elevation } from '../theme/elevation';
+import { useTheme } from '../theme/useTheme';
+
+const PLACES: Record<string, AppIcon> = { Home: IconHome2, Explore: IconWorld, Trips: IconPlaneDeparture, Profile: IconUserCircle };
+const PLAN = 'Plan';
+const PLAN_LABEL = 'Plan with AI';
+
+// DESIGN.md Navigation bar: a floating 68dp pill, 20dp from the screen edges and 28dp from the bottom; the AI button is 64dp,
+// raised 20dp, on a 6dp ring in the page colour.
+const BAR_HEIGHT = 68;
+const TAB_HEIGHT = 48;
+// An idle tab is 44dp wide so a wide active pill still fits its half of the bar; hitSlop restores the 48dp target.
+const IDLE_WIDTH = 44;
+const IDLE_HIT_SLOP = { top: 0, bottom: 0, left: 2, right: 2 };
+const ICON_SIZE = 22;
+const FAB_SIZE = 64;
+const FAB_RAISE = 20;
+const FAB_RING = 6;
+const FAB_ICON_SIZE = 28;
+const RING_SIZE = FAB_SIZE + FAB_RING * 2;
+const BOTTOM_GAP = 28;
+const DARK_BORDER = 1;
+const PRESSED_SCALE = 0.94;
+
+/** The bottom bar: four places around a raised "Plan with AI" button. The active place is a pill with its label. */
+export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
+  const { colors, rounded, spacing, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  function press(name: string, key: string, params: object | undefined, focused: boolean) {
+    const event = navigation.emit({ type: 'tabPress', target: key, canPreventDefault: true });
+    if (!focused && !event.defaultPrevented) {
+      navigation.navigate(name, params);
+    }
+  }
+
+  function renderPlace(index: number) {
+    const route = state.routes[index];
+    const focused = state.index === index;
+    const Icon = PLACES[route.name];
+    const tint = focused ? colors.onNavActive : colors.onNav;
+    return (
+      <Pressable
+        key={route.key}
+        accessibilityRole="button"
+        accessibilityLabel={route.name}
+        accessibilityState={{ selected: focused }}
+        hitSlop={IDLE_HIT_SLOP}
+        onPress={() => press(route.name, route.key, route.params, focused)}
+        style={[
+          styles.place,
+          { height: TAB_HEIGHT, borderRadius: rounded.pill },
+          focused ? { backgroundColor: colors.navActive, paddingLeft: spacing[3], paddingRight: spacing[3], gap: spacing[1] } : styles.placeIdle,
+        ]}
+      >
+        <Icon size={ICON_SIZE} strokeWidth={strokeFor(ICON_SIZE)} color={tint} />
+        {focused ? (
+          <Text variant="labelLarge" color="onNavActive">
+            {route.name}
+          </Text>
+        ) : null}
+      </Pressable>
+    );
+  }
+
+  const planIndex = state.routes.findIndex(route => route.name === PLAN);
+  const plan = state.routes[planIndex];
+  const left = state.routes.slice(0, planIndex).map((_, index) => renderPlace(index));
+  const right = state.routes.slice(planIndex + 1).map((_, offset) => renderPlace(planIndex + 1 + offset));
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.wrap, { left: spacing.gutter, right: spacing.gutter, bottom: Math.max(BOTTOM_GAP, insets.bottom + spacing[2]) }]}
+    >
+      <View
+        style={[
+          styles.bar,
+          {
+            height: BAR_HEIGHT,
+            borderRadius: rounded.pill,
+            backgroundColor: colors.navBar,
+            paddingHorizontal: spacing[1],
+          },
+          elevation(scheme, 2),
+          scheme === 'dark' && { borderWidth: DARK_BORDER, borderColor: colors.outlineVariant },
+        ]}
+      >
+        <View style={styles.group}>{left}</View>
+        <View style={{ width: FAB_SIZE }} />
+        <View style={styles.group}>{right}</View>
+      </View>
+      <View pointerEvents="box-none" style={[styles.fabSlot, { top: -FAB_RAISE - FAB_RING }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={PLAN_LABEL}
+          accessibilityState={{ selected: false }}
+          onPress={() => press(plan.name, plan.key, plan.params, false)}
+          style={({ pressed }) => [
+            styles.ring,
+            { backgroundColor: colors.surface, borderRadius: rounded.pill },
+            elevation(scheme, 2),
+            pressed && { transform: [{ scale: PRESSED_SCALE }] },
+          ]}
+        >
+          <View style={[styles.fab, { backgroundColor: colors.aiFab, borderRadius: rounded.pill }]}>
+            <IconRoute size={FAB_ICON_SIZE} strokeWidth={strokeFor(FAB_ICON_SIZE)} color={colors.onAiFab} />
+          </View>
+        </Pressable>
+      </View>
+      <Text pointerEvents="none" variant="labelSmall" color="onNav" style={[styles.caption, { bottom: spacing[1] }]}>
+        {PLAN_LABEL}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute' },
+  bar: { flexDirection: 'row', alignItems: 'center' },
+  group: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
+  place: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  placeIdle: { width: IDLE_WIDTH },
+  fabSlot: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  ring: { width: RING_SIZE, height: RING_SIZE, alignItems: 'center', justifyContent: 'center' },
+  fab: { width: FAB_SIZE, height: FAB_SIZE, alignItems: 'center', justifyContent: 'center' },
+  caption: { position: 'absolute', left: 0, right: 0, textAlign: 'center' },
+});

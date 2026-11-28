@@ -14,7 +14,7 @@ Owner: Abhay (learning while building). Explain changes in simple words, and giv
 - `voyagehub-catalogue` — a **separate public repo** for the catalogue pipeline (created in session B1; see `docs/architecture/catalogue-pipeline.md`). It publishes static JSON to Cloudflare Pages.
 
 ## Approved stack (do not change without the owner's approval)
-- Mobile: React Native CLI, TypeScript (strict), React Navigation, Redux Toolkit + RTK Query, own design system (tokens + shared components), Lucide icons.
+- Mobile: React Native CLI, TypeScript (strict), React Navigation, Redux Toolkit + RTK Query, own design system (tokens + shared components), Tabler icons (`@tabler/icons-react-native`, MIT).
 - Auth + data: Supabase (Postgres, Auth with email OTP + native Google sign-in via `signInWithIdToken`, Storage).
 - Catalogue delivery (approved 2026-11-10): static JSON files on Cloudflare Pages, built by the pipeline; photos hotlinked from Wikimedia Commons. Neon free only if the pipeline's working data outgrows Supabase (~250 MB). No R2.
 - Backend: FastAPI + Pydantic. AI through one provider-agnostic module (Groq primary, Gemini and other free models as fallbacks).
@@ -40,7 +40,7 @@ Owner: Abhay (learning while building). Explain changes in simple words, and giv
 - No hard-coded colours, font sizes, spacing or radii in screens. Use theme tokens only (lint enforces it).
 - Build shared components (Button, Card, Header, Screen, Skeleton, EmptyState, etc.) before screens, and reuse them.
 - Respect safe areas and edge-to-edge Android; no fixed top padding.
-- Icons come from Lucide, not emoji.
+- Icons come from Tabler (outline; filled only for state), not emoji. No second icon family.
 - One brand and one logo in every theme. Light and dark only change colour tokens.
 
 ## Data and money rules

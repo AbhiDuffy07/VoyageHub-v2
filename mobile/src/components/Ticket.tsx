@@ -6,7 +6,7 @@ import { MoneyText, spokenMoney } from './MoneyText';
 import { Text } from './Text';
 
 export interface TicketFact {
-  /** Shown in small caps. */
+  /** Short label (sentence case). */
   label: string;
   /** The value as text. Left empty when `money` is given. */
   text: string;
@@ -48,7 +48,7 @@ function FareBox({ fact, first }: { fact: TicketFact; first: boolean }) {
         !first && { borderLeftWidth: HAIRLINE, borderLeftColor: colors.outlineVariant },
       ]}
     >
-      <Text variant="labelSmallCaps" color="onSurfaceVariant" style={styles.caps}>
+      <Text variant="labelSmall" color="onSurfaceVariant">
         {fact.label}
       </Text>
       {fact.money ? (
@@ -69,25 +69,25 @@ export function Ticket({ title, subline, facts, children, overPhoto = false }: T
     <View
       testID="ticket"
       style={[
-        { backgroundColor: colors.surfaceContainerLowest, borderRadius: rounded.ticket },
+        { backgroundColor: colors.surfaceContainerLowest, borderRadius: rounded.md },
         elevation(scheme, overPhoto ? 2 : 1),
       ]}
     >
       <View
         testID="ticket-band"
         style={{
-          backgroundColor: colors.headerBand,
-          borderTopLeftRadius: rounded.ticket,
-          borderTopRightRadius: rounded.ticket,
+          backgroundColor: colors.glassInk,
+          borderTopLeftRadius: rounded.md,
+          borderTopRightRadius: rounded.md,
           paddingVertical: spacing[3],
           paddingHorizontal: spacing[4],
         }}
       >
-        <Text variant="headlineSmall" color="onHeaderBand" accessibilityRole="header">
+        <Text variant="headlineSmall" color="onGlassInk" accessibilityRole="header">
           {title}
         </Text>
         {subline ? (
-          <Text color="onHeaderBandVariant" variant="bodyMedium">
+          <Text color="onGlassInk" variant="bodyMedium">
             {subline}
           </Text>
         ) : null}
@@ -122,7 +122,6 @@ export function Ticket({ title, subline, facts, children, overPhoto = false }: T
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   fareBox: { flex: 1 },
-  caps: { textTransform: 'uppercase' },
   tabular: { fontVariant: ['tabular-nums'] },
   tear: { height: NOTCH_RADIUS * 2, justifyContent: 'center' },
   notch: { position: 'absolute', width: NOTCH_RADIUS * 2, height: NOTCH_RADIUS * 2, borderRadius: NOTCH_RADIUS },

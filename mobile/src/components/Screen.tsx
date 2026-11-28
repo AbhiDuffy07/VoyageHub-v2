@@ -10,17 +10,19 @@ interface ScreenProps {
   title?: string;
   /** Drop 'top' when a navigation header already handles the status bar inset. */
   edges?: Edge[];
+  /** A tab screen: ends with `nav-clearance` of space so the last item clears the floating nav bar. */
+  clearNav?: boolean;
   testID?: string;
 }
 
-/** Page frame: edge-to-edge safe areas (never a fixed top padding), surface colour, 16dp gutter. */
-export function Screen({ children, title, edges = ['top', 'left', 'right'], testID }: ScreenProps) {
+/** Page frame: edge-to-edge safe areas (never a fixed top padding), surface colour, 20dp gutter. */
+export function Screen({ children, title, edges = ['top', 'left', 'right'], clearNav = false, testID }: ScreenProps) {
   const { colors, spacing } = useTheme();
   return (
     <SafeAreaView
       edges={edges}
       testID={testID}
-      style={[styles.fill, { backgroundColor: colors.surface, padding: spacing.gutter, gap: spacing[3] }]}
+      style={[styles.fill, { backgroundColor: colors.surface, padding: spacing.gutter, paddingBottom: clearNav ? spacing.navClearance : spacing.gutter, gap: spacing[3] }]}
     >
       {title ? (
         <Text variant="headlineSmall" accessibilityRole="header">

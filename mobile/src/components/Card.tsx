@@ -8,7 +8,10 @@ interface CardProps {
   testID?: string;
 }
 
-/** DESIGN.md card: coupon-white fill, 20dp corners, 16dp padding, level 1, never a border. */
+// DESIGN.md Elevation: dark mode has no shadow at level 1; a 1dp hairline separates the card from the page instead.
+const DARK_BORDER = 1;
+
+/** DESIGN.md card: white (raised grey in dark), 24dp corners, 16dp padding, level 1. */
 export function Card({ children, testID }: CardProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
   return (
@@ -21,6 +24,7 @@ export function Card({ children, testID }: CardProps) {
           padding: spacing.cardPadding,
         },
         elevation(scheme, 1),
+        scheme === 'dark' && { borderWidth: DARK_BORDER, borderColor: colors.outlineVariant },
       ]}
     >
       {children}

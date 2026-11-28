@@ -1,10 +1,10 @@
-import type { LucideIcon } from 'lucide-react-native';
+import type { AppIcon } from './icons';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { Text } from './Text';
 
 interface TagProps {
-  icon: LucideIcon;
+  icon: AppIcon;
   /** Sentence case, never caps (DESIGN.md). Words plus an icon, so the source is never shown by colour alone. */
   label: string;
 }

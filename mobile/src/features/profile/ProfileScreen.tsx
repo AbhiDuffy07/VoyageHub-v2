@@ -23,7 +23,7 @@ export function ProfileScreen() {
   }
 
   return (
-    <Screen title="Profile" testID="screen-profile">
+    <Screen title="Profile" clearNav testID="screen-profile">
       {status === 'signedIn' ? (
         <>
           <Text>{email}</Text>

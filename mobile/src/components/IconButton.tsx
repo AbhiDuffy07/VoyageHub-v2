@@ -1,28 +1,37 @@
-import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet } from 'react-native';
+import { elevation } from '../theme/elevation';
 import { useTheme } from '../theme/useTheme';
+import { strokeFor, type AppIcon } from './icons';
 
 interface IconButtonProps {
-  icon: LucideIcon;
+  icon: AppIcon;
   /** Read out by screen readers; every icon button needs one. */
   label: string;
   onPress: () => void;
-  /** On a photo the button gets a scrim disc and a white icon. */
+  /** On a photo the button sits on light glass (DESIGN.md "Glass and photo"). */
   onPhoto?: boolean;
   disabled?: boolean;
   /** A toggle that is on (a saved heart): filled icon in primary, announced as selected. */
   selected?: boolean;
+  /** 28dp visible (the (i) credit button); the hit area still reaches 48dp. */
+  compact?: boolean;
 }
 
-// DESIGN.md: icon button is a 48dp circle.
-const SIZE = 48;
-const ICON_SIZE = 24;
+// DESIGN.md: icon buttons are 44dp circles; the touch target is always 48dp.
+const SIZE = 44;
+const COMPACT_SIZE = 28;
+const TARGET = 48;
+const ICON_SIZE = 22;
+const COMPACT_ICON_SIZE = 16;
 // shortcut: whole-button 38% opacity, like Button, until the state layers are built.
 const DISABLED_OPACITY = 0.38;
 
-export function IconButton({ icon: Icon, label, onPress, onPhoto = false, disabled = false, selected = false }: IconButtonProps) {
-  const { colors, rounded } = useTheme();
-  const idle = onPhoto ? colors.onHeaderBand : colors.onSurface;
+export function IconButton({ icon: Icon, label, onPress, onPhoto = false, disabled = false, selected = false, compact = false }: IconButtonProps) {
+  const { colors, rounded, scheme } = useTheme();
+  const size = compact ? COMPACT_SIZE : SIZE;
+  const iconSize = compact ? COMPACT_ICON_SIZE : ICON_SIZE;
+  const inset = (TARGET - size) / 2;
+  const idle = onPhoto ? colors.onGlass : colors.onSurface;
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,18 +39,25 @@ export function IconButton({ icon: Icon, label, onPress, onPhoto = false, disabl
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={{ top: inset, bottom: inset, left: inset, right: inset }}
       style={[
         styles.base,
-        { borderRadius: rounded.pill, backgroundColor: onPhoto ? colors.scrim : undefined },
+        { width: size, height: size, borderRadius: rounded.pill, backgroundColor: onPhoto ? colors.glass : undefined },
+        onPhoto && elevation(scheme, 2),
         disabled && styles.disabled,
       ]}
     >
-      <Icon size={ICON_SIZE} color={selected ? colors.primary : idle} fill={selected ? colors.primary : 'none'} />
+      <Icon
+        size={iconSize}
+        strokeWidth={strokeFor(iconSize)}
+        color={selected ? colors.primary : idle}
+        fill={selected ? colors.primary : 'none'}
+      />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
+  base: { alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: DISABLED_OPACITY },
 });

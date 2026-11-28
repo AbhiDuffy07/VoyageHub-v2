@@ -1,4 +1,4 @@
-import { MapPinOff } from 'lucide-react-native';
+import { IconMapPinOff } from './icons';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/useTheme';
@@ -48,7 +48,7 @@ export function TimelineStop({ number, day, last = false, children }: TimelineSt
           ]}
         >
           {number === null ? (
-            <MapPinOff size={ICON_SIZE} color={colors.onSurface} />
+            <IconMapPinOff size={ICON_SIZE} color={colors.onSurface} />
           ) : (
             <Text variant="labelMedium" style={styles.tabular}>
               {number}

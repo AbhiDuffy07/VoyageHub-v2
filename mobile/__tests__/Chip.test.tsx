@@ -13,27 +13,27 @@ describe('Chip', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  test('unselected: stone fill, announced as not selected', async () => {
+  test('unselected: white card fill, announced as not selected', async () => {
     await render(<Chip label="Beaches" selected={false} onPress={jest.fn()} />);
 
     const chip = screen.getByRole('button', { name: 'Beaches' });
     expect(chip).not.toBeSelected();
-    expect(chip).toHaveStyle({ backgroundColor: colors.light.surfaceContainerHigh });
+    expect(chip).toHaveStyle({ backgroundColor: colors.light.surfaceContainerLowest });
   });
 
-  test('selected: primary fill, announced as selected', async () => {
+  test('selected: ink (nav-active) fill, announced as selected', async () => {
     await render(<Chip label="Beaches" selected onPress={jest.fn()} />);
 
     const chip = screen.getByRole('button', { name: 'Beaches' });
     expect(chip).toBeSelected();
-    expect(chip).toHaveStyle({ backgroundColor: colors.light.primary });
+    expect(chip).toHaveStyle({ backgroundColor: colors.light.navActive });
   });
 
-  test('is 36dp tall with a hit area that reaches 48dp', async () => {
+  test('is 40dp tall with a hit area that reaches 48dp', async () => {
     await render(<Chip label="Beaches" selected={false} onPress={jest.fn()} />);
 
     const chip = screen.getByRole('button', { name: 'Beaches' });
-    expect(chip).toHaveStyle({ minHeight: 36, minWidth: 48 });
-    expect(chip.props.hitSlop).toEqual({ top: 6, bottom: 6, left: 0, right: 0 });
+    expect(chip).toHaveStyle({ minHeight: 40, minWidth: 48 });
+    expect(chip.props.hitSlop).toEqual({ top: 4, bottom: 4, left: 0, right: 0 });
   });
 });

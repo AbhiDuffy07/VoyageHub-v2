@@ -1,5 +1,5 @@
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import { SearchX } from 'lucide-react-native';
+import { IconSearchOff } from '../../components/icons';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, StyleSheet, type TextInput } from 'react-native';
 import { EmptyState } from '../../components/EmptyState';
@@ -43,7 +43,7 @@ export function ExploreScreen({ route, navigation }: BottomTabScreenProps<MainTa
     body = <ErrorState message="Couldn't load the cities. Check your connection and try again." onRetry={refetch} />;
   } else if (results.length === 0) {
     const trimmed = deferredQuery.trim();
-    body = <EmptyState icon={SearchX} message={trimmed ? `No checked info for "${trimmed}" yet.` : 'No cities yet.'} />;
+    body = <EmptyState icon={IconSearchOff} message={trimmed ? `No checked info for "${trimmed}" yet.` : 'No cities yet.'} />;
   } else {
     body = (
       <>
@@ -64,7 +64,7 @@ export function ExploreScreen({ route, navigation }: BottomTabScreenProps<MainTa
   }
 
   return (
-    <Screen title="Explore" testID="screen-explore">
+    <Screen title="Explore" clearNav testID="screen-explore">
       <TextField
         ref={input}
         label="Search cities"
