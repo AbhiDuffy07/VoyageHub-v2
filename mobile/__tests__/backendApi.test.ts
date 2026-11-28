@@ -189,6 +189,57 @@ describe('plans and trips', () => {
   });
 });
 
+describe('trips list', () => {
+  const summary = (id: string) => ({
+    id,
+    city_slug: 'jaipur',
+    title: id,
+    days: 2,
+    start_date: null,
+    end_date: null,
+    travellers: 1,
+    budget_minor: 100000,
+    budget_currency: 'INR',
+    pace: 'standard',
+    created_at: '2026-11-27T10:00:00Z',
+  });
+  const loaded = (store: ReturnType<typeof makeStore>) =>
+    backendApi.endpoints.getTrips.select(undefined)(store.getState()).data?.pages.flatMap(page => page.trips.map(t => t.id));
+
+  test('asks for the first page without a cursor, then the next with the cursor it was given, and stops at the end', async () => {
+    const backend = mockBackend({
+      'GET /v1/trips?limit=20': ok({ trips: [summary('a')], next_cursor: 'c 1/2' }),
+      'GET /v1/trips?limit=20&cursor=c%201%2F2': ok({ trips: [summary('b')], next_cursor: null }),
+    });
+    const store = makeStore();
+
+    await store.dispatch(backendApi.endpoints.getTrips.initiate(undefined));
+    expect(loaded(store)).toEqual(['a']);
+
+    await store.dispatch(backendApi.endpoints.getTrips.initiate(undefined, { direction: 'forward' }));
+    expect(loaded(store)).toEqual(['a', 'b']);
+
+    const last = await store.dispatch(backendApi.endpoints.getTrips.initiate(undefined, { direction: 'forward' }));
+    expect(last.hasNextPage).toBe(false);
+    expect(backend.requests().map(path)).toEqual(['GET /v1/trips', 'GET /v1/trips']); // path only; the cursor is in the query
+    expect(backend.requests().map(r => new URL(r.url).search)).toEqual(['?limit=20', '?limit=20&cursor=c%201%2F2']);
+  });
+
+  test('saving a trip makes the list ask again', async () => {
+    const backend = mockBackend({
+      'GET /v1/trips?limit=20': ok({ trips: [], next_cursor: null }),
+      'POST /v1/plans': ok({ trip_id: 't1' }, 201),
+    });
+    const store = makeStore();
+    await store.dispatch(backendApi.endpoints.getTrips.initiate(undefined));
+    const body = { city: 'jaipur', days: 2, pace: 'standard', interests: [], plan: { days: [] }, generated_by: { provider: 'rules', prompt_version: null }, travellers: 1, budget_minor: 100000, budget_currency: 'INR' } as const;
+
+    await store.dispatch(backendApi.endpoints.savePlan.initiate({ body: { ...body, interests: [], plan: { days: [] } }, idempotencyKey: 'k' }));
+
+    await waitFor(() => expect(backend.requests().filter(r => r.method === 'GET')).toHaveLength(2));
+  });
+});
+
 describe('deleteAccount', () => {
   test('sends DELETE /v1/me with the typed confirmation the server requires', async () => {
     const backend = mockBackend({ 'DELETE /v1/me': ok({ deleted: true }) });

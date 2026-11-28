@@ -9,7 +9,11 @@ import type {
   SavePlanRequest,
   TripCreated,
   TripDetail,
+  TripPage,
 } from './backendTypes';
+
+// api-contract.md: `limit` is 1–50 (default 20).
+const TRIPS_PAGE_SIZE = 20;
 
 /** The backend endpoints the screens call (api-contract.md §3). All need the user's session. */
 export const backendApi = api.injectEndpoints({
@@ -56,6 +60,18 @@ export const backendApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : ['Trips']),
     }),
+    // My Trips: pages of TRIPS_PAGE_SIZE, newest first. The cursor is opaque: it is handed back exactly as received.
+    getTrips: build.infiniteQuery<TripPage, void, string | null>({
+      infiniteQueryOptions: {
+        initialPageParam: null,
+        getNextPageParam: lastPage => lastPage.next_cursor,
+      },
+      query: ({ pageParam }) =>
+        pageParam === null
+          ? `/v1/trips?limit=${TRIPS_PAGE_SIZE}`
+          : `/v1/trips?limit=${TRIPS_PAGE_SIZE}&cursor=${encodeURIComponent(pageParam)}`,
+      providesTags: ['Trips'],
+    }),
     getTrip: build.query<TripDetail, string>({
       query: tripId => `/v1/trips/${encodeURIComponent(tripId)}`,
       providesTags: (_result, _error, tripId) => [{ type: 'Trips', id: tripId }],
@@ -72,5 +88,6 @@ export const {
   useCreateDraftMutation,
   useSavePlanMutation,
   useGetTripQuery,
+  useGetTripsInfiniteQuery,
   useDeleteAccountMutation,
 } = backendApi;
