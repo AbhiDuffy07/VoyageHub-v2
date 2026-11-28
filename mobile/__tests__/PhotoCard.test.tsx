@@ -11,7 +11,7 @@ const photo: Photo = {
   caption: null,
   credit: {
     author: 'Benh LIEU SONG',
-    licence: 'CC BY-SA 4.0',
+    licence: 'CC BY-SA 4.0', licence_url: null,
     attribution: 'Benh LIEU SONG, CC BY-SA 4.0, via Wikimedia Commons',
     source_url: 'https://commons.wikimedia.org/wiki/File:X.jpg',
   },

@@ -27,7 +27,7 @@ export const planDay = (overrides: Partial<PlanDay> = {}): PlanDay => ({
 
 export const credit = {
   author: 'A. Writer',
-  licence: 'CC BY-SA 4.0',
+  licence: 'CC BY-SA 4.0', licence_url: null,
   attribution: 'Photo: A. Writer, CC BY-SA 4.0',
   source_url: 'https://commons.example/a',
 };

@@ -58,11 +58,29 @@ function requireFile(raw: unknown, what: string): Json {
   return raw;
 }
 
+// The catalogue still has a few "http://creativecommons.org/..." links; that site serves https, so they are upgraded.
+const CREATIVE_COMMONS_HTTP = /^http:\/\/((www\.)?creativecommons\.org\/)/i;
+
+/** A licence link the app may open: https only. A bad link is dropped (the licence name still shows, as text). */
+function readLicenceUrl(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const url = value.replace(CREATIVE_COMMONS_HTTP, 'https://$1');
+  return isHttpsUrl(url) ? url : null;
+}
+
 function readCredit(raw: unknown): Credit | null {
   if (!isObject(raw) || !isText(raw.licence) || !isText(raw.attribution) || !isHttpsUrl(raw.source_url)) {
     return null;
   }
-  return { author: textOrNull(raw.author), licence: raw.licence, attribution: raw.attribution, source_url: raw.source_url };
+  return {
+    author: textOrNull(raw.author),
+    licence: raw.licence,
+    licence_url: readLicenceUrl(raw.licence_url),
+    attribution: raw.attribution,
+    source_url: raw.source_url,
+  };
 }
 
 function readPhoto(raw: unknown): Photo | null {

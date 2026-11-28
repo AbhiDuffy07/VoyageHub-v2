@@ -13,6 +13,7 @@ const photo: Photo = {
   credit: {
     author: 'Benh LIEU SONG',
     licence: 'CC BY-SA 4.0',
+    licence_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
     attribution: 'Benh LIEU SONG, CC BY-SA 4.0, via Wikimedia Commons',
     source_url: 'https://commons.wikimedia.org/wiki/File:X.jpg',
   },
@@ -34,6 +35,22 @@ describe('CreditSheet', () => {
     expect(screen.getByText('Photo by Benh LIEU SONG')).toBeOnTheScreen();
     expect(screen.getByText('CC BY-SA 4.0')).toBeOnTheScreen();
     expect(screen.getByText('Wikimedia Commons')).toBeOnTheScreen();
+  });
+
+  test('the licence is a link to the licence text when the catalogue has one', async () => {
+    await render(<CreditSheet visible onClose={jest.fn()} photo={photo} name="Eiffel Tower" />);
+
+    await userEvent.setup().press(screen.getByRole('link', { name: 'CC BY-SA 4.0. Opens the licence text.' }));
+
+    expect(openLink).toHaveBeenCalledWith('https://creativecommons.org/licenses/by-sa/4.0/');
+  });
+
+  test('public domain has no licence link: the name is plain text', async () => {
+    const publicDomain = { ...photo, credit: { ...photo.credit, licence: 'Public domain', licence_url: null } };
+    await render(<CreditSheet visible onClose={jest.fn()} photo={publicDomain} name="Eiffel Tower" />);
+
+    expect(screen.getByText('Public domain')).toBeOnTheScreen();
+    expect(screen.queryByRole('link')).not.toBeOnTheScreen();
   });
 
   test('falls back to the full attribution when the author is unknown', async () => {

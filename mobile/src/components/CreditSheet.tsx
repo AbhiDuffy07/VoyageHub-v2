@@ -6,6 +6,7 @@ import { elevation } from '../theme/elevation';
 import { useTheme } from '../theme/useTheme';
 import { Button } from './Button';
 import { CatalogueImage } from './CatalogueImage';
+import { IconArrowUpRight, strokeFor } from './icons';
 import { Text } from './Text';
 
 interface CreditSheetProps {
@@ -20,15 +21,32 @@ const THUMB_SIZE = 88;
 const GRABBER_WIDTH = 40;
 const GRABBER_HEIGHT = 4;
 const HAIRLINE = 1;
+const LINK_ICON_SIZE = 16;
+const LINK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
-function Row({ label, value, divider = false }: { label: string; value: string; divider?: boolean }) {
+function Row({ label, value, href, divider = false }: { label: string; value: string; href?: string | null; divider?: boolean }) {
   const { colors, spacing } = useTheme();
   return (
     <View style={[styles.row, divider && styles.divider, { paddingVertical: spacing[3], borderTopColor: colors.outlineVariant }]}>
       <Text color="onSurfaceVariant">{label}</Text>
-      <Text variant="titleSmall" style={styles.value}>
-        {value}
-      </Text>
+      {href ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${value}. Opens the licence text.`}
+          hitSlop={LINK_HIT_SLOP}
+          onPress={() => openLink(href)}
+          style={[styles.link, { gap: spacing[1] }]}
+        >
+          <Text variant="titleSmall" style={[styles.value, styles.underline]}>
+            {value}
+          </Text>
+          <IconArrowUpRight size={LINK_ICON_SIZE} strokeWidth={strokeFor(LINK_ICON_SIZE)} color={colors.onSurface} />
+        </Pressable>
+      ) : (
+        <Text variant="titleSmall" style={styles.value}>
+          {value}
+        </Text>
+      )}
     </View>
   );
 }
@@ -68,7 +86,7 @@ export function CreditSheet({ visible, onClose, photo, name }: CreditSheetProps)
             </View>
           </View>
           <View style={{ borderWidth: HAIRLINE, borderColor: colors.outlineVariant, borderRadius: rounded.card, paddingHorizontal: spacing[4] }}>
-            <Row label="Licence" value={credit.licence} />
+            <Row label="Licence" value={credit.licence} href={credit.licence_url} />
             <Row label="Source" value="Wikimedia Commons" divider />
           </View>
           <Button label="View on Wikimedia Commons" onPress={() => openLink(credit.source_url)} />
@@ -91,5 +109,7 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: HAIRLINE },
   thumb: { width: THUMB_SIZE, overflow: 'hidden' },
   value: { flexShrink: 1, textAlign: 'right' },
+  link: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  underline: { textDecorationLine: 'underline' },
   centred: { textAlign: 'center' },
 });
