@@ -22,12 +22,17 @@ create table public.favourite_places (
   place_key    text not null
     check (char_length(place_key) between 1 and 200 and place_key !~ '[/[:cntrl:]]'),
   wikidata_qid text check (wikidata_qid ~ '^Q[1-9][0-9]{0,11}$'),
-  place_name   text not null check (char_length(trim(place_name)) between 1 and 200),
+  -- At least one visible character, no control characters (a tab or newline is not a name).
+  place_name   text not null
+    check (char_length(place_name) <= 200 and place_name ~ '[^[:space:]]' and place_name !~ '[[:cntrl:]]'),
   created_at   timestamptz not null default now(),
   primary key (user_id, city_slug, place_key) -- starts with user_id, so it also covers that foreign key
 );
--- The app and the backend look a saved place up by QID when the key has changed.
-create index favourite_places_user_qid_idx on public.favourite_places (user_id, wikidata_qid)
+-- One saved row per place in a city, even when its key changes: the same QID under a new key
+-- is the same place. Per city, because the QID comes from name markup today and a sight can be
+-- listed in two cities. Also makes two racing saves of a renamed place safe (the backend uses
+-- `on conflict do nothing`), and serves the backend's lookup by QID.
+create unique index favourite_places_user_city_qid_key on public.favourite_places (user_id, city_slug, wikidata_qid)
   where wikidata_qid is not null;
 
 alter table public.favourite_places enable row level security;

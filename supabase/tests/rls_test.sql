@@ -193,10 +193,28 @@ select test.expect_error($s$insert into public.favourite_places (city_slug, plac
                          '23514', 'a place key cannot contain "/"');
 select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('paris', '', 'X')$s$,
                          '23514', 'a place key cannot be empty');
+select test.expect_error(format('insert into public.favourite_places (city_slug, place_key, place_name) values (%L, %L, %L)',
+                                'paris', 'see:a' || chr(10) || 'b', 'X'),
+                         '23514', 'a place key cannot contain a control character (newline)');
+select test.expect_error(format('insert into public.favourite_places (city_slug, place_key, place_name) values (%L, %L, %L)',
+                                'paris', repeat('k', 201), 'X'),
+                         '23514', 'a place key is at most 200 characters');
 select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name) values ('paris', 'see:x', 'q243', 'X')$s$,
                          '23514', 'a QID must look like Q243');
 select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('paris', 'see:x', '   ')$s$,
                          '23514', 'a saved place needs a name');
+select test.expect_error(format('insert into public.favourite_places (city_slug, place_key, place_name) values (%L, %L, %L)',
+                                'paris', 'see:x', chr(9)),
+                         '23514', 'a tab is not a name');
+insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name)
+values ('paris', 'see:eiffel-tower', 'Q243', 'Eiffel Tower') on conflict do nothing;
+select test.expect((select count(*) from public.favourite_places where city_slug = 'paris') = 1,
+                   'the same QID under a new key in the same city is the same saved place (on conflict do nothing)');
+insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name)
+values ('las-vegas', 'see:eiffel-tower-replica', 'Q243', 'Eiffel Tower');
+select test.expect((select count(*) from public.favourite_places) = 2,
+                   'the same QID can be saved in another city');
+delete from public.favourite_places where city_slug = 'las-vegas';
 select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name, created_at)
                            values ('paris', 'see:x', 'X', '2020-01-01')$s$,
                          '42501', 'a client cannot set created_at on a saved place');
