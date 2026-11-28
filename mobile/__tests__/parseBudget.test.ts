@@ -26,6 +26,20 @@ describe('parseBudget', () => {
     expect(parseBudget('1.2.3', 'INR')).toEqual({ ok: false, message: 'Enter an amount using digits only.' });
   });
 
+  test('a comma is only accepted as digit grouping, never silently dropped as a decimal comma', () => {
+    const useDot = { ok: false, message: 'Use a dot for decimals, for example 25.50.' };
+    for (const typed of ['25,50', '1,5', '1,2,3', ',500', '1,0000', '1,50,000,000', '25,', '1,000.5,0']) {
+      expect(parseBudget(typed, 'EUR')).toEqual(useDot);
+    }
+  });
+
+  test('accepts both Western and Indian digit grouping', () => {
+    expect(parseBudget('25,000', 'INR')).toEqual({ ok: true, minor: 2500000 });
+    expect(parseBudget('1,000,000', 'USD')).toEqual({ ok: true, minor: 100000000 });
+    expect(parseBudget('1,00,00,000', 'INR')).toEqual({ ok: true, minor: 10 ** 9 });
+    expect(parseBudget('25 000', 'EUR')).toEqual({ ok: true, minor: 2500000 });
+  });
+
   test('stays below the backend limit of 10^12 minor units', () => {
     expect(parseBudget('10000000000', 'INR')).toEqual({ ok: true, minor: 10 ** 12 });
     expect(parseBudget('10000000001', 'INR')).toEqual({ ok: false, message: 'That amount is too large.' });

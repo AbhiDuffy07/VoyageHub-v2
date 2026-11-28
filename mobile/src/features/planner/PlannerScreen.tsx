@@ -28,6 +28,8 @@ const MAX_TRAVELLERS = 50;
 const MAX_INTERESTS = 6;
 const MAX_RESULTS = 5;
 const THUMB_SIZE = 56;
+// api-contract.md: the server refuses a start date after 2100-12-31.
+const LAST_START_DATE = new Date(2100, 11, 31);
 
 const PACES: { value: Pace; label: string }[] = [
   { value: 'relaxed', label: 'Relaxed' },
@@ -105,6 +107,7 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
       value: startDate ? fromIsoDate(startDate) : new Date(),
       mode: 'date',
       minimumDate: new Date(),
+      maximumDate: LAST_START_DATE,
       onChange: (event, date) => {
         if (event.type === 'set' && date) {
           setStartDate(toIsoDate(date));

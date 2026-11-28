@@ -156,6 +156,14 @@ describe('PlannerScreen', () => {
     expect(navigate).toHaveBeenCalledWith('PlanDraft', expect.objectContaining({ settings: expect.objectContaining({ startDate: '2099-03-12' }) }));
   });
 
+  test('the picker only offers dates the server accepts: today to the end of 2100', async () => {
+    await renderPlanner();
+
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'Pick a date' }));
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ maximumDate: new Date(2100, 11, 31), minimumDate: expect.any(Date) }));
+  });
+
   test('"Not sure yet" clears a picked date', async () => {
     open.mockImplementation(({ onChange }) => onChange({ type: 'set' }, new Date(2099, 2, 12)));
     await renderPlanner();

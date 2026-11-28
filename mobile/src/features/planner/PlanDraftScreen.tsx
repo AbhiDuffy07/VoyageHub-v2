@@ -60,6 +60,7 @@ export function PlanDraftScreen({ navigation, route }: NativeStackScreenProps<Ro
   // One key per draft: every retry of Save sends the same one, so a lost answer can't save the trip twice.
   const [idempotencyKey] = useState(newIdempotencyKey);
   const pending = useRef<{ abort: () => void } | null>(null);
+  const saving = useRef(false);
 
   const start = useCallback(() => {
     pending.current = createDraft(request);
@@ -82,9 +83,11 @@ export function PlanDraftScreen({ navigation, route }: NativeStackScreenProps<Ro
   }
 
   async function handleSave() {
-    if (!draft) {
+    // A ref, not saveState.isLoading: a second tap can arrive before the first has re-rendered the button as busy.
+    if (!draft || saving.current) {
       return;
     }
+    saving.current = true;
     const body: SavePlanRequest = {
       ...request,
       plan: toSavedPlan(draft.days),
@@ -96,6 +99,7 @@ export function PlanDraftScreen({ navigation, route }: NativeStackScreenProps<Ro
       ...(settings.startDate ? { start_date: settings.startDate } : {}),
     };
     const result = await savePlan({ body, idempotencyKey });
+    saving.current = false; // a failed save can be tried again, with the same key
     if (result.data) {
       navigation.replace('Trip', { tripId: result.data.trip_id });
     }

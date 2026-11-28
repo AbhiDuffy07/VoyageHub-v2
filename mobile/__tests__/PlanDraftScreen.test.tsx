@@ -1,4 +1,4 @@
-import { cleanup, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { PlanDraftScreen } from '../src/features/planner/PlanDraftScreen';
 import type { PlanDraftRequest } from '../src/services/backendTypes';
@@ -153,6 +153,26 @@ describe('PlanDraftScreen: saving', () => {
       budget_minor: 2500000,
       budget_currency: 'INR',
     });
+  });
+
+  test('two taps in the same instant send one save', async () => {
+    let answer: (r: ReturnType<typeof ok>) => void = () => {};
+    const mock = await renderDraft({
+      'POST /v1/plans/draft': ok(draftFixture()),
+      'POST /v1/plans': () => new Promise(resolve => (answer = resolve)),
+    });
+    const save = await screen.findByRole('button', { name: 'Save trip' });
+
+    // Both taps inside one act: the second lands before the first has re-rendered the button as busy.
+    await act(async () => {
+      fireEvent.press(save);
+      fireEvent.press(save);
+    });
+
+    await waitFor(() => expect(saveRequests(mock)).toHaveLength(1));
+    answer(ok({ trip_id: 'once' }, 201));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('Trip', { tripId: 'once' }));
+    expect(saveRequests(mock)).toHaveLength(1);
   });
 
   test('a trip with a start date sends it as a calendar day', async () => {

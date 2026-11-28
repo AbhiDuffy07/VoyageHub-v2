@@ -24,16 +24,26 @@ export type BudgetResult = { ok: true; minor: number } | { ok: false; message: s
 
 const fail = (message: string): BudgetResult => ({ ok: false, message });
 
+const WESTERN_GROUPING = /^\d{1,3}(,\d{3})+$/; // 1,000,000
+const INDIAN_GROUPING = /^\d{1,2}(,\d{2})*,\d{3}$/; // 1,00,00,000
+const isGrouped = (whole: string) => WESTERN_GROUPING.test(whole) || INDIAN_GROUPING.test(whole);
+
 /**
  * Typed text to integer minor units, by string maths (never a float). The amount is stored as typed,
  * in the typed currency, so too many decimals is an error rather than a silent rounding.
  */
 export function parseBudget(text: string, currencyCode: string): BudgetResult {
   const exponent = CURRENCIES.find(c => c.code === currencyCode)?.exponent ?? 2;
-  const cleaned = text.replace(/[,\s]/g, ''); // Indian grouping (1,50,000) is allowed
-  if (cleaned === '') {
+  const spaced = text.replace(/\s/g, '');
+  if (spaced === '') {
     return fail('Enter your budget.');
   }
+  // A comma is only digit grouping. Dropping any comma would turn a decimal comma ("25,50") into 2550.
+  const [wholePart, ...fractionParts] = spaced.split('.');
+  if (spaced.includes(',') && (!isGrouped(wholePart) || fractionParts.join('').includes(','))) {
+    return fail('Use a dot for decimals, for example 25.50.');
+  }
+  const cleaned = spaced.replace(/,/g, '');
   if (!/^\d+(\.\d*)?$/.test(cleaned)) {
     return fail('Enter an amount using digits only.');
   }
