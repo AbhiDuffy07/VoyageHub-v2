@@ -3,3 +3,6 @@
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 // The library's in-memory mock, so the Supabase session storage needs no native module.
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest'));
+// Reanimated and gesture-handler ship their own Jest mocks, so tests run without the native modules.
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+require('react-native-gesture-handler/jestSetup');

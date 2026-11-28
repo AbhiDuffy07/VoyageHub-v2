@@ -1,6 +1,7 @@
 import { NavigationContainer } from '@react-navigation/native';
 import { useEffect } from 'react';
-import { StatusBar } from 'react-native';
+import { StatusBar, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
 import { startAuthListener } from './features/auth/authListener';
@@ -22,10 +23,14 @@ function ThemedNavigation() {
 export default function App() {
   useEffect(() => startAuthListener(store.dispatch), []);
   return (
-    <Provider store={store}>
-      <SafeAreaProvider>
-        <ThemedNavigation />
-      </SafeAreaProvider>
-    </Provider>
+    <GestureHandlerRootView style={styles.root}>
+      <Provider store={store}>
+        <SafeAreaProvider>
+          <ThemedNavigation />
+        </SafeAreaProvider>
+      </Provider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });
