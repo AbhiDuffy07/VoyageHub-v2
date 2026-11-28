@@ -261,6 +261,8 @@ components:
 
 # Design System: VoyageHub
 
+> **v2 approved (2026-11-28), pending migration:** [`DESIGN-v2.md`](DESIGN-v2.md) replaces this file once the "apply v2" branch swaps it in and regenerates the tokens. Until then, the app still uses this v1 file.
+
 This file is the design system for every VoyageHub screen (Android first, then iOS and the website). The front matter holds the tokens, and the tokens are normative: if this text and the front matter ever disagree, the front matter wins. Product context (who it is for, voice, what it is not) lives in [`PRODUCT.md`](../PRODUCT.md). The theme study this came from, with its full contrast table and how the colours were validated, is in [`design/theme-options/README.md`](design/theme-options/README.md).
 
 **Units.** Type is in **sp**, so it follows the user's font-size setting. Everything else is in **dp**. In code, every value comes from theme tokens; screens never hard-code a colour, size, spacing or radius.
