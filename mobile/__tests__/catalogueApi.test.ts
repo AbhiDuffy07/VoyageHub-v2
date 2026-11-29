@@ -157,3 +157,39 @@ describe('getCity', () => {
     expect(result.error).toEqual(expect.objectContaining({ status: 404 }));
   });
 });
+
+describe('getFeaturedCities', () => {
+  const agraFile = { ...jaipur, slug: 'agra', title: 'Agra' };
+
+  test('loads every listed city at once, in the order asked', async () => {
+    const fetchMock = mockCatalogue({
+      'v1/cities/jaipur.json': { status: 200, body: jaipur },
+      'v1/cities/agra.json': { status: 200, body: agraFile },
+    });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getFeaturedCities.initiate(['jaipur', 'agra']));
+
+    expect(result.data?.cities.map(c => c.slug)).toEqual(['jaipur', 'agra']);
+    expect(result.data?.missing).toEqual([]);
+    expect(requestedUrls(fetchMock)).toHaveLength(2);
+  });
+
+  test('shows the cities that loaded and names the ones that did not', async () => {
+    mockCatalogue({ 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getFeaturedCities.initiate(['jaipur', 'atlantis']));
+
+    expect(result.data?.cities.map(c => c.slug)).toEqual(['jaipur']);
+    expect(result.data?.missing).toEqual(['atlantis']);
+  });
+
+  test('is an error when no city loads at all (offline), so the screen can offer a retry', async () => {
+    globalThis.fetch = jest.fn(async () => {
+      throw new TypeError('Network request failed');
+    }) as unknown as typeof fetch;
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getFeaturedCities.initiate(['jaipur', 'agra']));
+
+    expect(result.error).toBeDefined();
+  });
+});

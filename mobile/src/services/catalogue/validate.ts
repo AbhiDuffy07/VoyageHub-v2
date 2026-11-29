@@ -137,11 +137,24 @@ export function parseIndex(raw: unknown): ParsedIndex {
   throw new CatalogueFormatError('index.json has neither cities nor shards');
 }
 
+const MAX_LATITUDE = 90;
+const MAX_LONGITUDE = 180;
+
+/** Both coordinates, each a finite number on Earth, or neither. */
+function readCoordinates(lat: unknown, long: unknown): { lat: number | null; long: number | null } {
+  const la = numberOrNull(lat);
+  const lo = numberOrNull(long);
+  if (la === null || lo === null || Math.abs(la) > MAX_LATITUDE || Math.abs(lo) > MAX_LONGITUDE) {
+    return { lat: null, long: null };
+  }
+  return { lat: la, long: lo };
+}
+
 function readPlace(raw: unknown): Place | null {
   if (!isObject(raw) || !isText(raw.key) || !isText(raw.name)) {
     return null;
   }
-  return { key: raw.key, name: raw.name, photo: readPhoto(raw.photo) };
+  return { key: raw.key, name: raw.name, kind: textOrNull(raw.kind), ...readCoordinates(raw.lat, raw.long), photo: readPhoto(raw.photo) };
 }
 
 function readBlock(raw: unknown): Block | null {

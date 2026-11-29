@@ -1,4 +1,4 @@
-import { countryName, featuredFirst, searchCities } from '../src/features/catalogue/search';
+import { countryName, featuredFirst, searchCities, searchPlaces } from '../src/features/catalogue/search';
 import type { IndexCity } from '../src/services/catalogue/types';
 
 const city = (title: string, tier: IndexCity['tier'] = 'plannable'): IndexCity => ({
@@ -50,5 +50,22 @@ describe('countryName', () => {
 
   test('says nothing for a city with no country', () => {
     expect(countryName({ country_name: null, country_iso: null })).toBeNull();
+  });
+});
+
+describe('searchPlaces', () => {
+  const places = ['Musée d’Orsay', 'Louvre Museum', 'Mysore Palace', 'Amber Fort'].map(name => ({ name }));
+
+  test('finds places whose name contains the words, ignoring accents and case', () => {
+    expect(searchPlaces(places, 'MUSEE', 10).map(p => p.name)).toEqual(['Musée d’Orsay']);
+    expect(searchPlaces(places, 'muse', 10).map(p => p.name)).toEqual(['Musée d’Orsay', 'Louvre Museum']);
+  });
+
+  test('an empty query finds nothing (the city list is shown instead)', () => {
+    expect(searchPlaces(places, '   ', 10)).toEqual([]);
+  });
+
+  test('stops at the limit', () => {
+    expect(searchPlaces(places, 'o', 2)).toHaveLength(2);
   });
 });

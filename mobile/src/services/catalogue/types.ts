@@ -1,6 +1,6 @@
 // The published catalogue files (schema version 1), as the app uses them. The contract is the
 // pipeline repo's schemas/city.schema.json and schemas/index.schema.json; fields the app does not
-// read yet (time zone, days, block costs) are left out on purpose.
+// read yet (time zone, days, block costs, place summaries) are left out on purpose.
 
 export type Tier = 'plannable' | 'browse_only' | 'not_ready';
 
@@ -41,7 +41,13 @@ export interface IndexCity {
 
 export interface Place {
   key: string;
+  /** Raw catalogue name; may still carry wiki markup (see interimCategory.cleanName). */
   name: string;
+  /** Wikivoyage listing kind: "see", "do", "eat"… Null when the file has none. */
+  kind: string | null;
+  /** Real coordinates, both or neither: a place without them is a card, never a map pin. */
+  lat: number | null;
+  long: number | null;
   photo: Photo | null;
 }
 

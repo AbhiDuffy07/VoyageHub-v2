@@ -1,83 +1,149 @@
 import { useNavigation } from '@react-navigation/native';
-import { IconMapPinOff, IconSearch } from '../../components/icons';
-import { useCallback, useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { EmptyState } from '../../components/EmptyState';
+import { useMemo, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CatalogueImage } from '../../components/CatalogueImage';
 import { ErrorState } from '../../components/ErrorState';
-import { Screen } from '../../components/Screen';
-import { Text } from '../../components/Text';
-import type { IndexCity } from '../../services/catalogue/types';
-import { useGetCitiesQuery } from '../../services/catalogueApi';
+import { SectionHeader } from '../../components/SectionHeader';
+import { Skeleton } from '../../components/Skeleton';
+import { tabBarClearance } from '../../navigation/tabBarLayout';
+import { heroFade } from '../../theme/gradient';
 import { useTheme } from '../../theme/useTheme';
-import { CityCard, CityListSkeleton } from '../catalogue/CityCard';
-import { featuredFirst } from '../catalogue/search';
-import { useOpenCity } from '../catalogue/useOpenCity';
+import { CATEGORY_ICONS } from '../catalogue/categoryIcons';
+import { CategoryChips, type CategoryFilter } from '../catalogue/CategoryChips';
+import { EXAMPLE_CITY, HERO_COUNT } from '../catalogue/featuredCities';
+import { CATEGORY_LABELS } from '../catalogue/interimCategory';
+import { PlaceCard } from '../catalogue/PlaceCard';
+import { placeSubtitle } from '../catalogue/placeText';
+import type { ShowcasePlace } from '../catalogue/showcasePlaces';
+import { useShowcase } from '../catalogue/useShowcase';
+import { CityPhotoCard } from './CityPhotoCard';
+import { HeroCarousel } from './HeroCarousel';
+import { HomeHeader } from './HomeHeader';
+import { chooseNearYou, placeId } from './nearYou';
+import { NearYouSection } from './NearYouSection';
+import { SearchPill } from './SearchPill';
+import { useDeviceLocation } from './useDeviceLocation';
 
-const HOME_CITY_COUNT = 10;
-const SEARCH_HEIGHT = 48;
-const SEARCH_ICON_SIZE = 20;
+// A row shows a taste; "See all" opens the full category on Explore. "All" shows the first three
+// categories (as in the mockups), so cities and "Near you" stay close; the chips reach the rest.
+const ROW_LIMIT = 12;
+const ALL_ROWS = 3;
+const HERO_SKELETON = 392;
+const ROW_SKELETON = 236;
 
-/** S06 Home, catalogue part: a way into search and a short list of cities. No "featured" or "popular": no data says so yet. */
+const renderPlace = ({ item }: { item: ShowcasePlace }) => <PlaceCard place={item} />;
+const placeKey = (item: ShowcasePlace) => `${item.citySlug}/${item.key}`;
+
+/** S06 Home: real sights first (a rotating hero and category rows), then cities, then places near you. */
 export function HomeScreen() {
-  const { colors, rounded, spacing } = useTheme();
+  const { colors, spacing, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const { data: cities, isError, isLoading, isFetching, refetch } = useGetCitiesQuery();
-  const shortList = useMemo(() => featuredFirst(cities ?? [], HOME_CITY_COUNT), [cities]);
-  const openCity = useOpenCity();
-  const renderItem = useCallback(({ item }: { item: IndexCity }) => <CityCard city={item} onOpen={openCity} />, [openCity]);
+  const { showcase, data, isError, isLoading, refetch } = useShowcase();
+  const [category, setCategory] = useState<CategoryFilter>('all');
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [topHeight, setTopHeight] = useState(0);
+  const location = useDeviceLocation();
+  const immersive = scheme === 'dark';
 
-  // Looks like the search field, but is a button: the typing happens on Explore (screen-plan S06).
-  const searchEntry = (
-    <Pressable
-      accessibilityRole="search"
-      accessibilityLabel="Search cities"
-      accessibilityHint="Opens Explore"
-      onPress={() => navigation.navigate('MainTabs', { screen: 'Explore', params: { focusSearch: true } })}
-      style={[
-        styles.search,
-        { backgroundColor: colors.surfaceContainerHigh, borderRadius: rounded.pill, paddingHorizontal: spacing[4], gap: spacing[2] },
-      ]}
-    >
-      <IconSearch size={SEARCH_ICON_SIZE} color={colors.onSurfaceVariant} />
-      <Text variant="bodyLarge" color="onSurfaceVariant">
-        Where would you like to go?
-      </Text>
-    </Pressable>
+  const heroes = useMemo(() => showcase.heroes.slice(0, HERO_COUNT), [showcase.heroes]);
+  const heroIds = useMemo(() => new Set(showcase.heroes.map(placeId)), [showcase.heroes]);
+  const nearYou = useMemo(
+    () => chooseNearYou(showcase.allPlaces, EXAMPLE_CITY, location.location, heroIds),
+    [showcase.allPlaces, location.location, heroIds],
   );
+  const example = showcase.cities.find(city => city.slug === EXAMPLE_CITY);
+  const exampleTitle = example?.title ?? 'Mysore';
+  const exampleLine = example?.countryName ? `${exampleTitle}, ${example.countryName}` : exampleTitle;
+  const locationLine = nearYou.mode === 'located' ? `Near ${placeSubtitle(nearYou.places[0].place)}` : `${exampleLine} · example location`;
+  const rows = category === 'all' ? showcase.categories.slice(0, ALL_ROWS) : showcase.categories.filter(row => row.key === category);
+  const hero = heroes[Math.min(heroIndex, heroes.length - 1)];
+
+  const openExplore = (params: { focusSearch?: boolean; category?: CategoryFilter }) =>
+    navigation.navigate('MainTabs', { screen: 'Explore', params });
 
   let body;
-  if (isLoading || (isFetching && !cities)) {
-    body = <CityListSkeleton />;
-  } else if (isError || !cities) {
-    body = <ErrorState message="Couldn't load the cities. Check your connection and try again." onRetry={refetch} />;
-  } else if (shortList.length === 0) {
-    body = <EmptyState icon={IconMapPinOff} message="No cities yet." />;
+  if (isLoading) {
+    body = (
+      <View testID="home-loading" style={{ gap: spacing[6], paddingHorizontal: spacing.gutter }}>
+        <Skeleton height={HERO_SKELETON} />
+        <Skeleton height={ROW_SKELETON} />
+      </View>
+    );
+  } else if (isError || !data) {
+    body = (
+      <View style={{ paddingHorizontal: spacing.gutter }}>
+        <ErrorState message="Couldn't load places. Check your connection and try again." onRetry={refetch} />
+      </View>
+    );
   } else {
     body = (
-      <FlatList
-        data={shortList}
-        keyExtractor={item => item.slug}
-        renderItem={renderItem}
-        ListHeaderComponent={
-          <Text variant="titleMedium" accessibilityRole="header">
-            Cities to explore
-          </Text>
-        }
-        contentContainerStyle={{ gap: spacing.rowGap, paddingBottom: spacing[4] }}
-        style={styles.fill}
-      />
+      <>
+        {rows.map(row => (
+          <View key={row.key} style={{ gap: spacing[3] }}>
+            <SectionHeader
+              title={CATEGORY_LABELS[row.key]}
+              icon={CATEGORY_ICONS[row.key]}
+              onSeeAll={() => openExplore({ category: row.key })}
+            />
+            <FlatList
+              horizontal
+              data={row.places.slice(0, ROW_LIMIT)}
+              keyExtractor={placeKey}
+              renderItem={renderPlace}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing[3], paddingHorizontal: spacing.gutter, paddingVertical: spacing[1] }}
+            />
+          </View>
+        ))}
+        <View style={{ gap: spacing[3] }}>
+          <SectionHeader title="Cities to explore" onSeeAll={() => openExplore({ focusSearch: true })} />
+          <FlatList
+            horizontal
+            data={showcase.cities.filter(city => city.placeCount > 0)}
+            keyExtractor={city => city.slug}
+            renderItem={({ item }) => <CityPhotoCard city={item} />}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: spacing[3], paddingHorizontal: spacing.gutter, paddingVertical: spacing[1] }}
+          />
+        </View>
+        <NearYouSection nearYou={nearYou} status={location.status} exampleTitle={exampleTitle} onUseLocation={location.request} />
+      </>
     );
   }
 
   return (
-    <Screen title="Home" clearNav testID="screen-home">
-      {searchEntry}
-      <View style={styles.fill}>{body}</View>
-    </Screen>
+    <View testID="screen-home" style={[styles.fill, { backgroundColor: colors.surface }]}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + spacing[2],
+          paddingBottom: tabBarClearance(insets.bottom, spacing.navClearance),
+          gap: spacing[6],
+        }}
+      >
+        {immersive && hero && topHeight > 0 ? (
+          // Dark mode: the hero's photo runs full-bleed behind the header and fades into the page (DESIGN.md Overview).
+          <View pointerEvents="none" style={[styles.backdrop, { height: topHeight + insets.top + spacing[2] }]}>
+            <CatalogueImage photo={hero.photo} fill />
+            <View style={[StyleSheet.absoluteFill, { backgroundImage: heroFade(colors.surface) }]} />
+          </View>
+        ) : null}
+        <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)} style={{ gap: spacing[4] }}>
+          <HomeHeader locationLine={locationLine} />
+          <SearchPill onPress={() => openExplore({ focusSearch: true })} />
+          {showcase.categories.length > 0 ? (
+            <CategoryChips categories={showcase.categories.map(row => row.key)} selected={category} onSelect={setCategory} />
+          ) : null}
+          {heroes.length > 0 ? <HeroCarousel heroes={heroes} index={heroIndex} onIndexChange={setHeroIndex} immersive={immersive} /> : null}
+        </View>
+        {body}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  search: { minHeight: SEARCH_HEIGHT, flexDirection: 'row', alignItems: 'center' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

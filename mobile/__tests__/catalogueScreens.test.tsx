@@ -23,89 +23,161 @@ const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${
 // The app store is shared by every test: each one starts with an empty catalogue cache.
 afterEach(resetAppCatalogue);
 
-async function openCity(routes: CatalogueRoutes) {
+// The featured cities Home and Explore load: Jaipur is the only one the fixtures publish (the rest answer 404).
+const JAIPUR = { 'v1/cities/jaipur.json': { status: 200, body: jaipur } };
+
+async function openSearch(routes: CatalogueRoutes = {}) {
   mockCatalogue({ ...INDEX, ...routes });
   const user = userEvent.setup();
   await render(<App />);
-  await user.press(await screen.findByRole('button', { name: /^Jaipur/ }));
+  await user.press(tab('Explore'));
+  await user.press(await screen.findByRole('button', { name: 'Search cities and places' }));
+  return user;
+}
+
+async function openCity(routes: CatalogueRoutes) {
+  const user = await openSearch(routes);
+  await user.press(within(await screen.findByTestId('explore-results')).getByRole('button', { name: /^Jaipur/ }));
   return user;
 }
 
 describe('Home', () => {
-  test('lists cities from the catalogue after a loading skeleton', async () => {
-    let answer: (response: Response) => void = () => {};
-    globalThis.fetch = jest.fn(() => new Promise<Response>(resolve => (answer = resolve))) as unknown as typeof fetch;
+  test('shows real places from the featured cities after a loading skeleton', async () => {
+    // Every request waits until the test lets them all through, so the skeleton can be seen first.
+    const serve = mockCatalogue({ ...INDEX, ...JAIPUR });
+    const held: (() => void)[] = [];
+    globalThis.fetch = jest.fn(
+      (input: RequestInfo | URL) => new Promise<Response>(resolve => held.push(() => resolve(serve(input)))),
+    ) as unknown as typeof fetch;
     await render(<App />);
 
-    expect(screen.getByTestId('cities-loading', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByTestId('home-loading', { includeHiddenElements: true })).toBeOnTheScreen();
 
     await act(async () => {
-      answer(new Response(JSON.stringify(index), { status: 200, headers: { 'content-type': 'application/json' } }));
+      held.forEach(release => release());
     });
-    expect(await screen.findByRole('button', { name: /^Agra, India/ })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: /^Kochi/ })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: /^Amber Fort, Jaipur/ })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Forts & palaces' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Save Amber Fort' })).toBeOnTheScreen();
   });
 
   test('explains a failed load in plain words and loads again on "Try again"', async () => {
-    mockCatalogue({ 'v1/index.json': { status: 500 } });
+    mockCatalogue({});
     const user = userEvent.setup();
     await render(<App />);
 
-    expect(await screen.findByText(/Couldn't load the cities/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Couldn't load places/)).toBeOnTheScreen();
 
-    mockCatalogue(INDEX);
+    mockCatalogue({ ...INDEX, ...JAIPUR });
     await user.press(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByRole('button', { name: /^Agra/ })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: /^Amber Fort/ })).toBeOnTheScreen();
   });
 
-  test('the search box opens Explore', async () => {
-    mockCatalogue(INDEX);
+  test('a city card shows the one real place count', async () => {
+    mockCatalogue({ ...INDEX, ...JAIPUR });
+    await render(<App />);
+
+    // The fixture city has no country name, so the card shows only the count.
+    expect(await screen.findByRole('button', { name: 'Jaipur, 2 places' })).toBeOnTheScreen();
+  });
+
+  test('without a location, "Near you" says it is showing an example city', async () => {
+    mockCatalogue({ ...INDEX, ...JAIPUR });
+    await render(<App />);
+
+    expect(await screen.findByText('Showing Mysore as an example')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Use my location' })).toBeOnTheScreen();
+  });
+
+  test('the search box opens search on Explore', async () => {
+    mockCatalogue({ ...INDEX, ...JAIPUR });
     const user = userEvent.setup();
     await render(<App />);
 
-    await user.press(screen.getByRole('search', { name: 'Search cities' }));
+    await user.press(screen.getByRole('search', { name: 'Search cities and places' }));
 
     expect(tab('Explore')).toBeSelected();
+    expect(await screen.findByLabelText('Search cities and places')).toBeOnTheScreen();
+  });
+
+  test('a row\'s "See all" opens that category on Explore', async () => {
+    mockCatalogue({ ...INDEX, ...JAIPUR });
+    const user = userEvent.setup();
+    await render(<App />);
+
+    await user.press(await screen.findByRole('button', { name: 'See all: Forts & palaces' }));
+
+    expect(tab('Explore')).toBeSelected();
+    expect(await screen.findByRole('button', { name: 'Forts & palaces' })).toBeSelected();
+    expect(screen.getByText('1 of 1')).toBeOnTheScreen();
   });
 });
 
 describe('Explore', () => {
-  test('filters cities by name and counts the results', async () => {
-    mockCatalogue(INDEX);
+  test('shows one real place at a time; skip moves on, and the end says so', async () => {
+    mockCatalogue({ ...INDEX, ...JAIPUR });
     const user = userEvent.setup();
     await render(<App />);
     await user.press(tab('Explore'));
 
-    await user.type(await screen.findByLabelText('Search cities'), 'jai');
+    expect(await screen.findByText('1 of 2')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: /^Skip / }));
+    expect(screen.getByText('2 of 2')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: /^Skip / }));
+
+    expect(screen.getByText("You've seen all 2 places")).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Start again' }));
+    expect(screen.getByText('1 of 2')).toBeOnTheScreen();
+  });
+
+  test('saving while signed out opens sign-in', async () => {
+    mockCatalogue({ ...INDEX, ...JAIPUR });
+    const user = userEvent.setup();
+    await render(<App />);
+    await user.press(tab('Explore'));
+
+    await user.press(await screen.findByRole('button', { name: /^Save .* and show the next place$/ }));
+
+    expect(await screen.findByTestId('screen-login')).toBeOnTheScreen();
+  });
+
+  test('the map view is shown as coming soon, not as a dead button', async () => {
+    mockCatalogue({ ...INDEX, ...JAIPUR });
+    await render(<App />);
+    await userEvent.setup().press(tab('Explore'));
+
+    expect(await screen.findByRole('tab', { name: 'Map, coming soon' })).toBeDisabled();
+  });
+
+  test('search filters cities by name and counts them, and finds loaded places too', async () => {
+    const user = await openSearch(JAIPUR);
+
+    await user.type(await screen.findByLabelText('Search cities and places'), 'jai');
 
     expect(screen.getByText('1 city')).toBeOnTheScreen();
     const results = screen.getByTestId('explore-results');
     expect(within(results).getByRole('button', { name: /^Jaipur/ })).toBeOnTheScreen();
     expect(within(results).queryByRole('button', { name: /^Agra/ })).not.toBeOnTheScreen();
+
+    await user.clear(screen.getByLabelText('Search cities and places'));
+    await user.type(screen.getByLabelText('Search cities and places'), 'amber');
+    expect(within(screen.getByTestId('explore-results')).getByRole('button', { name: /^Amber Fort, Jaipur/ })).toBeOnTheScreen();
   });
 
   test('says plainly when a city is not in the catalogue', async () => {
-    mockCatalogue(INDEX);
-    const user = userEvent.setup();
-    await render(<App />);
-    await user.press(tab('Explore'));
+    const user = await openSearch(JAIPUR);
 
-    await user.type(await screen.findByLabelText('Search cities'), 'Atlantis');
+    await user.type(await screen.findByLabelText('Search cities and places'), 'Atlantis');
 
     expect(screen.getByText('No checked info for "Atlantis" yet.')).toBeOnTheScreen();
   });
 });
 
 describe('City', () => {
-  test('fetches the city only when it is opened, and shows every section with its credits', async () => {
-    const fetchMock = mockCatalogue({ ...INDEX, 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
-    const user = userEvent.setup();
-    await render(<App />);
-    await screen.findByRole('button', { name: /^Jaipur/ });
-    expect(fetchMock).toHaveBeenCalledTimes(1); // only the index so far
-
-    await user.press(screen.getByRole('button', { name: /^Jaipur/ }));
+  // Home and Explore load the 12 featured city files up front (about 163 KB); other cities load when opened.
+  test('shows every section of a city, with its credits', async () => {
+    await openCity(JAIPUR);
 
     expect(await screen.findByText(/capital and largest city/)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Jaipur' })).toBeOnTheScreen();
