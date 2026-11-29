@@ -95,13 +95,15 @@ export function HeroCarousel({ heroes, index, onIndexChange, immersive }: HeroCa
   const { colors, rounded, spacing } = useTheme();
   const { width } = useWindowDimensions();
   const list = useRef<FlatList<ShowcasePlace>>(null);
-  const [dragging, setDragging] = useState(false);
+  // A finger on the hero (dragging it, or tapping its heart or ⓘ) holds the current sight still.
+  const [held, setHeld] = useState(false);
   const reduceMotion = useReduceMotion();
   const count = heroes.length;
 
   // Rotates every 6 s; never while a finger is on it, and never with reduced motion (DESIGN.md Home hero).
+  // Releasing restarts the full 6 s, so a sight never changes right after a tap.
   useEffect(() => {
-    if (count < 2 || dragging || reduceMotion !== false) {
+    if (count < 2 || held || reduceMotion !== false) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -110,11 +112,11 @@ export function HeroCarousel({ heroes, index, onIndexChange, immersive }: HeroCa
       onIndexChange(next);
     }, ROTATE_MS);
     return () => clearTimeout(timer);
-  }, [count, dragging, index, onIndexChange, reduceMotion]);
+  }, [count, held, index, onIndexChange, reduceMotion]);
 
   const settle = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      setDragging(false);
+      setHeld(false);
       const page = Math.round(event.nativeEvent.contentOffset.x / width);
       if (page !== index && page >= 0 && page < count) {
         onIndexChange(page);
@@ -124,7 +126,13 @@ export function HeroCarousel({ heroes, index, onIndexChange, immersive }: HeroCa
   );
 
   return (
-    <View style={{ gap: spacing[1] }}>
+    <View
+      testID="home-hero-area"
+      style={{ gap: spacing[1] }}
+      onTouchStart={() => setHeld(true)}
+      onTouchEnd={() => setHeld(false)}
+      onTouchCancel={() => setHeld(false)}
+    >
       <FlatList
         ref={list}
         testID="home-hero"
@@ -134,7 +142,7 @@ export function HeroCarousel({ heroes, index, onIndexChange, immersive }: HeroCa
         showsHorizontalScrollIndicator={false}
         keyExtractor={item => `${item.citySlug}/${item.key}`}
         getItemLayout={(_data, i) => ({ length: width, offset: width * i, index: i })}
-        onScrollBeginDrag={() => setDragging(true)}
+        onScrollBeginDrag={() => setHeld(true)}
         onMomentumScrollEnd={settle}
         // Room for the card's level-2 shadow, which the list would otherwise cut off in a hard line.
         contentContainerStyle={{ paddingTop: spacing[2], paddingBottom: spacing[6] }}
