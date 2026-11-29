@@ -127,6 +127,12 @@ select test.expect_error($s$insert into public.destinations (slug, name, country
                          '42501', 'anon cannot write the catalogue');
 select test.expect_error($s$select public.set_trip_dates(gen_random_uuid(), current_date)$s$, '42501',
                          'anon cannot call set_trip_dates');
+-- Migration 12: signed-out users have no access to saved places at all (no default grant left).
+select test.expect_error('select count(*) from public.favourite_places', '42501', 'anon cannot read saved places');
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('paris', 'see:x', 'X')$s$,
+                         '42501', 'anon cannot save a place');
+select test.expect_error('update public.favourite_places set place_name = place_name', '42501', 'anon cannot update saved places');
+select test.expect_error('delete from public.favourite_places', '42501', 'anon cannot delete saved places');
 release savepoint blk;
 reset role;
 select set_config('request.jwt.claims', '', true);
@@ -176,6 +182,54 @@ select test.expect_error($s$insert into public.favourites (user_id, city_slug) v
                          '42501', 'cannot add a favourite for someone else');
 select test.expect_error($s$insert into public.favourites (city_slug) values ('Not A Slug')$s$,
                          '23514', 'a favourite''s slug must match the catalogue slug pattern');
+-- Migration 12: saved places.
+insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name)
+values ('paris', 'see:paris-7th-arrondissement-q243-eiffel-tower', 'Q243', 'Eiffel Tower');
+insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name)
+values ('paris', 'see:paris-7th-arrondissement-q243-eiffel-tower', 'Q243', 'Eiffel Tower') on conflict do nothing;
+select test.expect((select count(*) from public.favourite_places) = 1
+               and (select user_id from public.favourite_places) = '00000000-0000-0000-0000-00000000000a',
+                   'A saves a place once (the default user is the caller)');
+select test.expect_error($s$insert into public.favourite_places (user_id, city_slug, place_key, place_name)
+                           values ('00000000-0000-0000-0000-00000000000b', 'paris', 'see:louvre', 'Louvre')$s$,
+                         '42501', 'cannot save a place for someone else');
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('Not A Slug', 'see:x', 'X')$s$,
+                         '23514', 'a saved place''s city slug must match the catalogue slug pattern');
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('paris', '../etc/passwd', 'X')$s$,
+                         '23514', 'a place key cannot contain "/"');
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('paris', '', 'X')$s$,
+                         '23514', 'a place key cannot be empty');
+select test.expect_error(format('insert into public.favourite_places (city_slug, place_key, place_name) values (%L, %L, %L)',
+                                'paris', 'see:a' || chr(10) || 'b', 'X'),
+                         '23514', 'a place key cannot contain a control character (newline)');
+select test.expect_error(format('insert into public.favourite_places (city_slug, place_key, place_name) values (%L, %L, %L)',
+                                'paris', repeat('k', 201), 'X'),
+                         '23514', 'a place key is at most 200 characters');
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name) values ('paris', 'see:x', 'q243', 'X')$s$,
+                         '23514', 'a QID must look like Q243');
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('paris', 'see:x', '   ')$s$,
+                         '23514', 'a saved place needs a name');
+select test.expect_error(format('insert into public.favourite_places (city_slug, place_key, place_name) values (%L, %L, %L)',
+                                'paris', 'see:x', chr(9)),
+                         '23514', 'a tab is not a name');
+insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name)
+values ('paris', 'see:eiffel-tower', 'Q243', 'Eiffel Tower') on conflict do nothing;
+select test.expect((select count(*) from public.favourite_places where city_slug = 'paris') = 1,
+                   'the same QID under a new key in the same city is the same saved place (on conflict do nothing)');
+insert into public.favourite_places (city_slug, place_key, wikidata_qid, place_name)
+values ('las-vegas', 'see:eiffel-tower-replica', 'Q243', 'Eiffel Tower');
+select test.expect((select count(*) from public.favourite_places) = 2,
+                   'the same QID can be saved in another city');
+delete from public.favourite_places where city_slug = 'las-vegas';
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name, created_at)
+                           values ('paris', 'see:x', 'X', '2020-01-01')$s$,
+                         '42501', 'a client cannot set created_at on a saved place');
+select test.expect_error($s$update public.favourite_places set place_name = 'Renamed'$s$,
+                         '42501', 'a saved place cannot be rewritten (no update grant)');
+select test.expect_error($s$update public.favourite_places set created_at = '2020-01-01'$s$,
+                         '42501', 'a saved place''s created_at cannot be updated');
+select test.expect_error($s$update public.favourite_places set user_id = '00000000-0000-0000-0000-00000000000b'$s$,
+                         '42501', 'a saved place cannot be handed to another user (no update grant)');
 
 insert into public.trip_days (id, trip_id, day_number) values
   ('40000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000a', 1),
@@ -269,6 +323,7 @@ select test.expect((select count(*) from public.activities) = 0, 'B cannot see A
 select test.expect((select count(*) from public.expenses) = 0, 'B cannot see A''s expenses');
 select test.expect((select count(*) from public.profiles) = 1, 'B sees only B''s own profile');
 select test.expect((select count(*) from public.favourites) = 0, 'B cannot see A''s favourites');
+select test.expect((select count(*) from public.favourite_places) = 0, 'B cannot see A''s saved places');
 select test.expect((select count(*) from public.plan_save_keys) = 0, 'B cannot see A''s save keys');
 select test.expect_error($s$insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
                            values ('00000000-0000-0000-0000-00000000000b', '50000000-0000-0000-0000-0000000000b2', repeat('a', 64),
@@ -284,6 +339,8 @@ delete from public.trips where id = '30000000-0000-0000-0000-00000000000a';
 insert into public.trips (id, city_slug, title, days, travellers, budget_minor, budget_currency)
 values ('30000000-0000-0000-0000-00000000000b', 'jaipur', 'B trip', 1, 1, 100000, 'INR');
 insert into public.favourites (city_slug) values ('jaipur');
+delete from public.favourite_places; -- RLS: B's delete reaches none of A's rows (checked in section 7)
+insert into public.favourite_places (city_slug, place_key, place_name) values ('jaipur', 'see:amber-fort', 'Amber Fort');
 insert into public.plan_save_keys (user_id, key, request_hash, trip_id)
 values ('00000000-0000-0000-0000-00000000000b', '50000000-0000-0000-0000-00000000000b', repeat('a', 64),
         '30000000-0000-0000-0000-00000000000b');
@@ -346,6 +403,8 @@ select test.expect(exists (select 1 from public.favourites where user_id = '0000
                and exists (select 1 from public.trip_members where user_id = '00000000-0000-0000-0000-00000000000a')
                and exists (select 1 from public.plan_save_keys where user_id = '00000000-0000-0000-0000-00000000000a'),
                    'before deletion A has a favourite, a trip membership and a save key');
+select test.expect(exists (select 1 from public.favourite_places where user_id = '00000000-0000-0000-0000-00000000000a'),
+                   'before deletion A still has its saved place (B''s delete did not reach it)');
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
 select test.expect(not exists (select 1 from public.trips where id = '30000000-0000-0000-0000-00000000000a'),
                    'deleting the account deletes the trip it owned');
@@ -357,6 +416,10 @@ select test.expect(not exists (select 1 from public.activities where trip_id = '
 select test.expect(not exists (select 1 from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a')
                and not exists (select 1 from public.favourites where user_id = '00000000-0000-0000-0000-00000000000a'),
                    'profile and favourites are gone');
+select test.expect(not exists (select 1 from public.favourite_places where user_id = '00000000-0000-0000-0000-00000000000a'),
+                   'its saved places are gone (DELETE /v1/me deletes the auth user)');
+select test.expect(exists (select 1 from public.favourite_places where user_id = '00000000-0000-0000-0000-00000000000b'),
+                   'other users'' saved places are untouched');
 select test.expect(not exists (select 1 from public.trip_members where user_id = '00000000-0000-0000-0000-00000000000a'),
                    'its trip memberships are gone');
 select test.expect(not exists (select 1 from public.plan_save_keys where user_id = '00000000-0000-0000-0000-00000000000a'),

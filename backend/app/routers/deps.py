@@ -4,6 +4,7 @@ from fastapi import Depends, HTTPException, Request
 
 from app.adapters.catalogue import CatalogueClient
 from app.db import Database, get_db
+from app.favourite_places.store import SqlFavouritePlaceStore
 from app.favourites.store import SqlFavouriteStore
 from app.limits import PlanLimits
 from app.trips.store import SqlTripStore
@@ -29,3 +30,7 @@ def get_trip_store(db: Database = Depends(get_db)) -> SqlTripStore:
 
 def get_favourite_store(db: Database = Depends(get_db)) -> SqlFavouriteStore:
     return SqlFavouriteStore(db)
+
+
+def get_favourite_place_store(db: Database = Depends(get_db)) -> SqlFavouritePlaceStore:
+    return SqlFavouritePlaceStore(db)
