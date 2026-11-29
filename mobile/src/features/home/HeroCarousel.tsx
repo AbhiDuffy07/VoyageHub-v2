@@ -124,7 +124,7 @@ export function HeroCarousel({ heroes, index, onIndexChange, immersive }: HeroCa
   );
 
   return (
-    <View style={{ gap: spacing[3] }}>
+    <View style={{ gap: spacing[1] }}>
       <FlatList
         ref={list}
         testID="home-hero"
@@ -136,8 +136,8 @@ export function HeroCarousel({ heroes, index, onIndexChange, immersive }: HeroCa
         getItemLayout={(_data, i) => ({ length: width, offset: width * i, index: i })}
         onScrollBeginDrag={() => setDragging(true)}
         onMomentumScrollEnd={settle}
-        // Room for the card's shadow, which the list would otherwise clip.
-        contentContainerStyle={{ paddingVertical: spacing[2] }}
+        // Room for the card's level-2 shadow, which the list would otherwise cut off in a hard line.
+        contentContainerStyle={{ paddingTop: spacing[2], paddingBottom: spacing[6] }}
         renderItem={({ item, index: i }) => (
           <View style={{ width, paddingHorizontal: spacing.gutter }}>
             <HeroPage place={item} position={i + 1} total={count} immersive={immersive} />
