@@ -224,6 +224,35 @@ def test_schema_version_two_is_unavailable_not_guessed_at():
         make_client(FakeCatalogue(files)).get_city("jaipur")
 
 
+def test_a_file_over_the_size_cap_is_unavailable_and_not_parsed(monkeypatch):
+    from app.adapters import catalogue
+
+    client = make_client(FakeCatalogue(standard_files()))
+    client.find_city("jaipur")  # the index is fetched (and cached) under the normal cap
+    monkeypatch.setattr(catalogue, "MAX_FILE_BYTES", 1000)
+    with pytest.raises(CatalogueUnavailable):
+        client.get_city("jaipur")
+
+
+def test_a_file_exactly_at_the_size_cap_loads(monkeypatch):
+    from app.adapters import catalogue
+
+    fake = FakeCatalogue(standard_files())
+    size = len(httpx.Response(200, json=fake.files["v1/cities/jaipur.json"]).content)
+    monkeypatch.setattr(catalogue, "MAX_FILE_BYTES", size)
+    assert make_client(fake).get_city_file("jaipur").slug == "jaipur"
+
+
+def test_get_city_file_serves_a_browse_only_city():
+    files = standard_files()
+    files["v1/index.json"] = flat_index(index_entry(), index_entry("udaipur", tier="browse_only"))
+    files["v1/cities/udaipur.json"] = city("udaipur", blocks=[], tier="browse_only")
+    client = make_client(FakeCatalogue(files))
+    assert client.get_city_file("udaipur").tier == "browse_only"
+    with pytest.raises(DestinationNotAvailable):
+        client.get_city("udaipur")  # planning still refuses it
+
+
 def test_a_city_file_for_another_slug_is_unavailable():
     files = standard_files()
     files["v1/cities/jaipur.json"] = city("delhi")

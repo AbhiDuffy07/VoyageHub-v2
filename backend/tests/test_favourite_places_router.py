@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from app.favourite_places.store import FavouriteLimitReached
+from app.favourite_places.store import FavouriteLimitReached, StoredPlace
 from app.routers.deps import get_favourite_place_store
 from tests.catalogue_fixtures import city, flat_index, index_entry, standard_files
 from tests.test_trips_router import OTHER, Env
@@ -31,17 +31,20 @@ class FakePlaceStore:
         self.calls += 1
         if self.full:
             raise FavouriteLimitReached("full")
+        # Like the database: the same key, or the same QID in the same city, is already saved.
+        for (owner, slug, _), row in self.rows.items():
+            if owner == user.id and slug == city_slug:
+                if row["place_key"] == place_key or (qid and row["wikidata_qid"] == qid):
+                    return StoredPlace(row["place_key"], row["wikidata_qid"])
         self.clock += 1  # a strictly increasing "now", so newest-first is testable
-        self.rows.setdefault(
-            (user.id, city_slug, place_key),
-            {
-                "city_slug": city_slug,
-                "place_key": place_key,
-                "wikidata_qid": qid,
-                "place_name": name,
-                "created_at": datetime(2026, 11, 29, tzinfo=UTC).replace(second=self.clock),
-            },
-        )
+        self.rows[(user.id, city_slug, place_key)] = {
+            "city_slug": city_slug,
+            "place_key": place_key,
+            "wikidata_qid": qid,
+            "place_name": name,
+            "created_at": datetime(2026, 11, 29, tzinfo=UTC).replace(second=self.clock),
+        }
+        return StoredPlace(place_key, qid)
 
     def remove(self, user, city_slug, place_key, qid):
         self.calls += 1
@@ -82,11 +85,40 @@ def test_saving_stores_the_catalogue_name_and_qid_not_anything_from_the_request(
     response = put(env)
     assert response.status_code == 200
     assert response.json() == {
-        "data": {"city_slug": "jaipur", "place_key": KEY, "favourite": True},
+        "data": {
+            "city_slug": "jaipur",
+            "place_key": KEY,
+            "wikidata_qid": "Q243",
+            "favourite": True,
+        },
         "error": None,
     }
     (row,) = env.places.rows.values()
     assert (row["place_name"], row["wikidata_qid"]) == ("Eiffel Tower", "Q243")
+
+
+def test_a_second_key_with_the_same_qid_returns_the_key_that_is_really_saved(key):
+    env = make_env(key)
+    twin = "see:eiffel-tower-duplicate"
+    env.catalogue_http.files["v1/cities/jaipur.json"]["places"].append(
+        {"key": twin, "name": "[[Paris#Q243|Eiffel Tower (copy)]]", "kind": "see"}
+    )
+    put(env)
+    data = put(env, place_key=twin).json()["data"]
+    assert data["place_key"] == KEY and data["wikidata_qid"] == "Q243"
+    assert data["favourite"] is True
+    assert len(env.places.rows) == 1
+
+
+def test_a_catalogue_key_with_a_line_separator_is_404_not_a_database_error(key):
+    env = make_env(key)
+    bad = "see:a b"
+    env.catalogue_http.files["v1/cities/jaipur.json"]["places"].append(
+        {"key": bad, "name": "Odd", "kind": "see"}
+    )
+    response = put(env, place_key=bad)
+    assert response.status_code == 404
+    assert env.places.calls == 0
 
 
 def test_a_browse_only_city_place_can_be_saved(key):

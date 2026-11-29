@@ -31,6 +31,8 @@ _SLUG_RE = re.compile(SLUG_PATTERN)
 _FILE_RE = re.compile(r"^/?(v1/[a-z0-9_\-]+(/[a-z0-9_\-]+)*\.json)$")
 INDEX_PATH = "v1/index.json"
 TIMEOUT_SECONDS = 6.0
+# Per file, after decoding. Real city files are far smaller (Paris is 55 KB compressed).
+MAX_FILE_BYTES = 5 * 1024 * 1024
 REVALIDATE_SECONDS = 60.0
 STALE_MAX_SECONDS = 3600.0
 # After a failed fetch, don't touch the network for that file for this long.
@@ -297,19 +299,27 @@ class CatalogueClient:
     def _download(self, path: str, model: type[M], cached: _Cached | None, now: float) -> _Cached:
         headers = {"If-None-Match": cached.etag} if cached is not None and cached.etag else {}
         try:
-            response = self._http.get(path, headers=headers)
+            # Streamed so a huge (or compressed-bomb) file is dropped as soon as it passes the
+            # cap, before it is held whole or parsed. iter_bytes counts the decoded bytes.
+            with self._http.stream("GET", path, headers=headers) as response:
+                if response.status_code == 304 and cached is not None:
+                    return _Cached(cached.value, cached.etag, cached.version, now)
+                if response.status_code != 200:
+                    raise CatalogueUnavailable(f"status {response.status_code}")
+                body = bytearray()
+                for chunk in response.iter_bytes():
+                    body += chunk
+                    if len(body) > MAX_FILE_BYTES:
+                        raise CatalogueUnavailable(f"{path} is over {MAX_FILE_BYTES} bytes")
+                etag = response.headers.get("ETag")
         except httpx.HTTPError as exc:
             raise CatalogueUnavailable(f"{type(exc).__name__}") from None
-        if response.status_code == 304 and cached is not None:
-            return _Cached(cached.value, cached.etag, cached.version, now)
-        if response.status_code != 200:
-            raise CatalogueUnavailable(f"status {response.status_code}")
+        content = bytes(body)
         try:
-            value = model.model_validate_json(response.content)
+            value = model.model_validate_json(content)
         except ValidationError as exc:
             # Error kinds and places only: never the file's text.
             kinds = sorted({(str(e.get("loc", ())[:2]), e.get("type")) for e in exc.errors()})[:5]
             raise CatalogueUnavailable(f"file did not match the schema: {kinds}") from None
-        etag = response.headers.get("ETag")
-        version = etag or hashlib.sha256(response.content).hexdigest()[:32]
+        version = etag or hashlib.sha256(content).hexdigest()[:32]
         return _Cached(value, etag, version, now)

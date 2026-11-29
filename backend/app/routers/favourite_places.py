@@ -70,6 +70,21 @@ class PlaceStateResponse(_Out):
     error: None = None
 
 
+class SavedState(_Out):
+    """The row that is saved. `place_key` can differ from the one asked for when the same place
+    (same QID, in this city) was already saved under another key: the app reconciles to it."""
+
+    city_slug: str
+    place_key: str
+    wikidata_qid: str | None
+    favourite: bool
+
+
+class SavedStateResponse(_Out):
+    data: SavedState
+    error: None = None
+
+
 @router.get("/favourite-places", response_model=SavedPlaceListResponse)
 def list_favourite_places(
     user: AuthenticatedUser = Depends(current_user),
@@ -81,19 +96,24 @@ def list_favourite_places(
     return SavedPlaceListResponse(data=SavedPlaceList(places=[SavedPlaceOut(**r) for r in rows]))
 
 
-@router.put("/favourite-places", response_model=PlaceStateResponse)
+@router.put("/favourite-places", response_model=SavedStateResponse)
 def save_place(
     body: SavePlace,
     user: AuthenticatedUser = Depends(current_user),
     limits: PlanLimits = Depends(get_limits),
     catalogue: CatalogueClient = Depends(get_catalogue),
     store: SqlFavouritePlaceStore = Depends(get_favourite_place_store),
-) -> PlaceStateResponse:
+) -> SavedStateResponse:
     limits.check_request(str(user.id))
     place = resolve_place(catalogue.get_city_file(body.city_slug), body.place_key)  # 404s
-    store.add(user, body.city_slug, place.key, place.wikidata_qid, place.name)
-    return PlaceStateResponse(
-        data=PlaceState(city_slug=body.city_slug, place_key=place.key, favourite=True)
+    stored = store.add(user, body.city_slug, place.key, place.wikidata_qid, place.name)
+    return SavedStateResponse(
+        data=SavedState(
+            city_slug=body.city_slug,
+            place_key=stored.place_key,
+            wikidata_qid=stored.wikidata_qid,
+            favourite=True,
+        )
     )
 
 
