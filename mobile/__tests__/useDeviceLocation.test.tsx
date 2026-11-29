@@ -55,8 +55,32 @@ describe('useDeviceLocation', () => {
     });
 
     expect(request).toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION, expect.anything());
-    expect(getCurrentPosition.mock.calls[0][2]).toEqual(expect.objectContaining({ enableHighAccuracy: false }));
+    // Google's fused provider answers with coarse permission; the library's Android fallback needs GPS (fine).
+    expect(Geolocation.setRNConfiguration).toHaveBeenCalledWith(
+      expect.objectContaining({ locationProvider: 'playServices', skipPermissionRequests: true }),
+    );
+    // Only the coarse permission is held, so Android blurs whatever fix comes back to about city level.
+    expect(getCurrentPosition.mock.calls[0][2]).toEqual(expect.objectContaining({ enableHighAccuracy: true }));
     expect(result.current).toMatchObject({ status: 'located', location: { lat: 12.3, long: 76.6 } });
+  });
+
+  test('a request the location service never answers still ends, as "unavailable"', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+    getCurrentPosition.mockImplementation(() => {}); // seen with Play Services on the emulator: no answer at all
+    const { result } = await renderHook(() => useDeviceLocation());
+
+    let done: Promise<void> = Promise.resolve();
+    await act(async () => {
+      done = result.current.request();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(20_000);
+      await done;
+    });
+
+    expect(result.current).toMatchObject({ status: 'unavailable', location: null });
+    jest.useRealTimers();
   });
 
   test('a refusal leaves the example city and says so', async () => {

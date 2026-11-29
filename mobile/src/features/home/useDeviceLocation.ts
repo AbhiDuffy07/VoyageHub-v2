@@ -8,13 +8,26 @@ export type LocationStatus = 'idle' | 'asking' | 'located' | 'denied' | 'unavail
 // A coarse fix is all "near you" needs (city scale); an hour-old fix is fine and answers at once.
 const FIX_TIMEOUT_MS = 15_000;
 const FIX_MAX_AGE_MS = 60 * 60 * 1000;
+// Our own deadline, a little after the library's: with Play Services it may never call back (seen on the emulator).
+const GIVE_UP_MS = FIX_TIMEOUT_MS + 2_000;
 
 function currentPosition(): Promise<LatLong | null> {
+  // Google's fused provider answers with the coarse permission. The library's default ("auto" means unset)
+  // is Android's own manager, which falls back to GPS and needs fine location: "No location provider available"
+  // (seen on the emulator, 2026-11-29). We ask for the permission ourselves, so the library must not.
+  Geolocation.setRNConfiguration({ skipPermissionRequests: true, locationProvider: 'playServices' });
   return new Promise(resolve => {
+    const giveUp = setTimeout(() => resolve(null), GIVE_UP_MS);
+    const finish = (fix: LatLong | null) => {
+      clearTimeout(giveUp);
+      resolve(fix);
+    };
     Geolocation.getCurrentPosition(
-      position => resolve({ lat: position.coords.latitude, long: position.coords.longitude }),
-      () => resolve(null), // location off, no fix in time: the screen keeps the example city
-      { enableHighAccuracy: false, timeout: FIX_TIMEOUT_MS, maximumAge: FIX_MAX_AGE_MS },
+      position => finish({ lat: position.coords.latitude, long: position.coords.longitude }),
+      () => finish(null), // location off, no fix in time: the screen keeps the example city
+      // High accuracy for this one fix: the low-power mode needs Wi-Fi or cell data and often gets nothing.
+      // The app holds only the coarse permission, so Android blurs the answer to about city level anyway.
+      { enableHighAccuracy: true, timeout: FIX_TIMEOUT_MS, maximumAge: FIX_MAX_AGE_MS },
     );
   });
 }
