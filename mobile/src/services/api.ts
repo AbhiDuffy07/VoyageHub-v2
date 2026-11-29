@@ -93,6 +93,6 @@ export const backendBaseQuery: BaseQueryFn<string | FetchArgs, unknown, BackendE
 /** One RTK Query API for the backend; features add endpoints with api.injectEndpoints. */
 export const api = createApi({
   baseQuery: backendBaseQuery,
-  tagTypes: ['Trips', 'Favourites'],
+  tagTypes: ['Trips', 'Favourites', 'FavouritePlaces'],
   endpoints: () => ({}),
 });

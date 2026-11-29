@@ -18,6 +18,27 @@ export interface FavouriteSet {
   favourite: boolean;
 }
 
+/** A saved sight (backend/app/routers/favourite_places.py). Name and QID were taken from the catalogue when saved. */
+export interface SavedPlace {
+  city_slug: string;
+  place_key: string;
+  wikidata_qid: string | null;
+  place_name: string;
+  created_at: string;
+}
+
+export interface SavedPlaceList {
+  places: SavedPlace[];
+}
+
+/** PUT's answer: the row that is really saved. Its key can differ from the one sent (same QID already saved). */
+export interface PlaceSaved {
+  city_slug: string;
+  place_key: string;
+  wikidata_qid: string | null;
+  favourite: true;
+}
+
 export interface Deleted {
   deleted: boolean;
 }
