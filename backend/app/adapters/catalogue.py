@@ -44,6 +44,12 @@ class CatalogueNotFound(ApiError):
     message = "We don't know that destination."
 
 
+class PlaceNotFound(ApiError):
+    status = 404
+    code = "not_found"
+    message = "We don't know that place."
+
+
 class DestinationNotAvailable(ApiError):
     status = 422
     code = "destination_not_available"
@@ -128,6 +134,7 @@ class Place(_Model):
     lat: float | None = None
     long: float | None = None
     photo: Photo | None = None
+    wikidata: str | None = None  # not published yet (Track 3); the saved-places code reads it if so
 
 
 class Timezone(_Model):
@@ -230,6 +237,15 @@ class CatalogueClient:
         if city.tier != "plannable" or not city.plannable_blocks:
             raise DestinationNotAvailable(f"{slug} file is {city.tier} with no usable blocks")
         return LoadedCity(city=city, version=version)
+
+    def get_city_file(self, slug: str) -> City:
+        """The published city file of ANY tier (browse-only cities have places too), for lookups
+        that don't plan anything. Unknown slug: CatalogueNotFound."""
+        entry = self.find_city(slug)
+        city, _ = self._fetch(self._safe_path(entry.file), City)
+        if city.slug != slug:
+            raise CatalogueUnavailable(f"{entry.file} holds slug {city.slug}")
+        return city
 
     def _index(self) -> dict[str, IndexCity]:
         top, _ = self._fetch(INDEX_PATH, IndexFile)
