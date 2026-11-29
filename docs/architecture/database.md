@@ -3,7 +3,7 @@
 - **Date:** 2026-11-10 · **Status:** approved design. Migrations are in [`supabase/migrations/`](../../supabase/migrations/). Files 1–10 are **applied** to the dev project and frozen (change them only with a new migration). The owner verified on 2026-11-10 that 8 and 9 are applied, and applied 10 on 2026-11-26; the comments inside files 9 and 10 still say "NOT applied" because applied files are not edited.
 - **Migration 10 (applied 2026-11-26):** trips and favourites are keyed by catalogue **slug** instead of a `destinations` row, and a saved plan block keeps a server-built snapshot (section 9). Owner decision 2026-11-24.
 - **Migration 11 (applied 2026-11-27 by the owner; 97 RLS checks passed):** `plan_save_keys`, the Idempotency-Key store for `POST /v1/plans` (section 9). Owner decision 2026-11-26.
-- **Migration 12 (written 2026-11-29, NOT applied):** `favourite_places`, saved places (a heart on a sight) with the place's Wikidata QID when known and a name snapshot (section 9). Owner decision 2026-11-29.
+- **Migration 12 (written and applied 2026-11-29):** `favourite_places`, saved places (a heart on a sight) with the place's Wikidata QID when known and a name snapshot (section 9). Owner decision 2026-11-29.
 - **Planned change (approved 2026-11-10, now migration 13, B15):** the catalogue stops being read by the app through Supabase. It is published as static files instead (see [catalogue-pipeline.md](catalogue-pipeline.md) sections 1 and 9, and section 9 of this file). Until migration 12 is applied, the catalogue tables and policies below stay exactly as they are.
 - **Based on:** screen-plan §4 (data per entity and the group-trip rules), data-sources §11 (day blocks, fees, "Report a price").
 
@@ -31,7 +31,7 @@
 | 9 | `…180000_api_server_limits.sql` | role settings for `api_server`: `CONNECTION LIMIT 25`, `statement_timeout = 15s`, `idle_in_transaction_session_timeout = 30s`. The real connection cap is the pooler's Pool Size (15), see backend.md section 11 |
 | 10 | `20261124120000_user_data_by_slug.sql` (applied 2026-11-26) | `trips.city_slug` (NOT NULL, slug pattern) + `catalogue_version`, `destination_id` nullable, insert policy = "created by me" only; `activities.block_key`, `place_key`, `details` (a JSON object ≤ 16 KB, no client update grant); `favourites` re-keyed to `(user_id, city_slug)`. Safe only while trips and favourites are empty |
 | 11 | `20261126120000_plan_save_keys.sql` (applied 2026-11-27) | `plan_save_keys (user_id, key, request_hash, trip_id, created_at)`, primary key `(user_id, key)`, **one key per trip** (unique `trip_id`); deleted with the account and with the trip; the user reads, adds (only for a trip they created, and only the four columns the backend writes, so `created_at` is always the server's) and deletes own rows, no update grant |
-| 12 | `20261129120000_favourite_places.sql` (**not applied**) | `favourite_places (user_id, city_slug, place_key, wikidata_qid, place_name, created_at)`, primary key `(user_id, city_slug, place_key)`; deleted with the account; the user reads, adds (only the five columns the backend writes) and deletes own rows, no update grant |
+| 12 | `20261129120000_favourite_places.sql` (applied 2026-11-29) | `favourite_places (user_id, city_slug, place_key, wikidata_qid, place_name, created_at)`, primary key `(user_id, city_slug, place_key)`; deleted with the account; the user reads, adds (only the five columns the backend writes) and deletes own rows, no update grant |
 
 `supabase/tests/rls_test.sql` runs through `backend/scripts/db_rls_test.py`, inside one transaction that is always rolled back (`--rehearse` also applies pending migrations inside it first). It seeds two users and runs 121 checks (97 before migration 12, 84 before migration 11, 73 before migration 10), including one after every role switch that the role really is subject to RLS. `supabase_stubs.sql` is only for a local throwaway Postgres (never Supabase); that local route has never been used because Docker needs WSL.
 
@@ -183,7 +183,7 @@ v1.1 also adds member policies (invite, change role, leave) and the owner hand-o
 
 **Rehearsal:** `python -m scripts.db_rls_test <ref> --rehearse` before the owner applies it. Until it is applied, a plain `db_rls_test` run fails (the RLS test already expects the table), and a save **with** an `Idempotency-Key` fails with a database error; saves without the header are unaffected.
 
-### 9c. Migration 12: saved places (written 2026-11-29, **not applied**)
+### 9c. Migration 12: saved places (written and applied 2026-11-29)
 
 **Why.** Home, Explore and City heart individual places (DESIGN.md), but `favourites` holds cities only. Owner decision 2026-11-29; this took the number 12, so the catalogue lock-down below is now 13.
 
