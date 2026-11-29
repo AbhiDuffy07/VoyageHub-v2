@@ -41,6 +41,16 @@ select md5(string_agg(x, ',' order by x)) from (
 """
 
 
+def row_counts(conn: psycopg.Connection) -> tuple[int, int]:
+    """(users, destinations). A rehearsal on an empty project rolls the tables back too, so
+    public.destinations may not exist afterwards: that counts as 0 rows, not as an error."""
+    users = conn.execute("select count(*) from auth.users").fetchone()[0]
+    has_destinations = conn.execute("select to_regclass('public.destinations') is not null")
+    if not has_destinations.fetchone()[0]:
+        return users, 0
+    return users, conn.execute("select count(*) from public.destinations").fetchone()[0]
+
+
 def main(project_ref: str, *, rehearse: bool = False) -> int:
     sql = RLS_TEST.read_text(encoding="utf-8")
     forbid_transaction_control(sql, RLS_TEST.name)
@@ -55,7 +65,7 @@ def main(project_ref: str, *, rehearse: bool = False) -> int:
         if pending and not rehearse:
             print("refused: some migrations are not applied yet (run db_apply --apply first)")
             return 1
-        if conn.execute("select count(*) from auth.users").fetchone()[0] != 0:
+        if row_counts(conn)[0] != 0:
             print("refused: the project already has users; the test needs an empty project")
             return 1
         before = conn.execute(FINGERPRINT).fetchone()[0]
@@ -73,9 +83,7 @@ def main(project_ref: str, *, rehearse: bool = False) -> int:
             result = 1
         finally:
             conn.rollback()
-        users, destinations = conn.execute(
-            "select (select count(*) from auth.users), (select count(*) from public.destinations)"
-        ).fetchone()
+        users, destinations = row_counts(conn)
         unchanged = (
             conn.execute(FINGERPRINT).fetchone()[0] == before
             and recorded_checksums(conn) == before_recorded
