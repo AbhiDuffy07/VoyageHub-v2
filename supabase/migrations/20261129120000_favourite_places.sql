@@ -46,9 +46,12 @@ create policy "add own saved places" on public.favourite_places
 create policy "remove own saved places" on public.favourite_places
   for delete to authenticated using (user_id = (select auth.uid()));
 
+-- Grants: migration 7 removed Supabase's default "grant all" on new public tables for anon and
+-- authenticated, so this table starts with no client access; only the grants below exist.
 -- No update: a saved place is added or removed, never rewritten. Insert is limited to the
--- columns the backend writes, so created_at is always the server's now(). A client writing
--- its own rows through the Data API can only fool itself (same known v1 gap as favourites,
--- database.md §6; the backend caps a user at 500 saved places).
+-- columns the backend writes, so created_at is always the server's now(). Nothing stops a
+-- client using its own login from saving up to any number of its own rows through the Data
+-- API (same known v1 gap as favourites, database.md §6): the 500 cap is enforced only by the
+-- backend, so it is a guard for honest use, not a security limit.
 grant select, delete on public.favourite_places to authenticated;
 grant insert (user_id, city_slug, place_key, wikidata_qid, place_name) on public.favourite_places to authenticated;

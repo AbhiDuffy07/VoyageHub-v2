@@ -127,6 +127,12 @@ select test.expect_error($s$insert into public.destinations (slug, name, country
                          '42501', 'anon cannot write the catalogue');
 select test.expect_error($s$select public.set_trip_dates(gen_random_uuid(), current_date)$s$, '42501',
                          'anon cannot call set_trip_dates');
+-- Migration 12: signed-out users have no access to saved places at all (no default grant left).
+select test.expect_error('select count(*) from public.favourite_places', '42501', 'anon cannot read saved places');
+select test.expect_error($s$insert into public.favourite_places (city_slug, place_key, place_name) values ('paris', 'see:x', 'X')$s$,
+                         '42501', 'anon cannot save a place');
+select test.expect_error('update public.favourite_places set place_name = place_name', '42501', 'anon cannot update saved places');
+select test.expect_error('delete from public.favourite_places', '42501', 'anon cannot delete saved places');
 release savepoint blk;
 reset role;
 select set_config('request.jwt.claims', '', true);
@@ -220,6 +226,10 @@ select test.expect_error($s$insert into public.favourite_places (city_slug, plac
                          '42501', 'a client cannot set created_at on a saved place');
 select test.expect_error($s$update public.favourite_places set place_name = 'Renamed'$s$,
                          '42501', 'a saved place cannot be rewritten (no update grant)');
+select test.expect_error($s$update public.favourite_places set created_at = '2020-01-01'$s$,
+                         '42501', 'a saved place''s created_at cannot be updated');
+select test.expect_error($s$update public.favourite_places set user_id = '00000000-0000-0000-0000-00000000000b'$s$,
+                         '42501', 'a saved place cannot be handed to another user (no update grant)');
 
 insert into public.trip_days (id, trip_id, day_number) values
   ('40000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000a', 1),
