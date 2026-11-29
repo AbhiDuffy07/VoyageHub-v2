@@ -46,8 +46,10 @@ create policy "add own saved places" on public.favourite_places
 create policy "remove own saved places" on public.favourite_places
   for delete to authenticated using (user_id = (select auth.uid()));
 
--- Grants: migration 7 removed Supabase's default "grant all" on new public tables for anon and
--- authenticated, so this table starts with no client access; only the grants below exist.
+-- Grants: migration 7 already removed Supabase's default "grant all" for tables created by the
+-- role that ran it. The revoke below makes this table independent of which role runs this file;
+-- only the grants after it exist.
+revoke all on public.favourite_places from anon, authenticated;
 -- No update: a saved place is added or removed, never rewritten. Insert is limited to the
 -- columns the backend writes, so created_at is always the server's now(). Nothing stops a
 -- client using its own login from saving up to any number of its own rows through the Data
