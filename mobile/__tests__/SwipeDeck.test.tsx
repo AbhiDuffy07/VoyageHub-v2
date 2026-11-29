@@ -23,7 +23,7 @@ const photo: Photo = {
 const place = (key: string, name: string): ShowcasePlace => ({
   key,
   name,
-  category: 'landmarks',
+  category: 'landmarks', secondaryCategory: null,
   citySlug: 'paris',
   cityTitle: 'Paris',
   countryName: 'France',

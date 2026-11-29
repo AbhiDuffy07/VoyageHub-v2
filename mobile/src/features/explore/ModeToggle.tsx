@@ -1,19 +1,21 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { IconLayoutCards, IconMap2, strokeFor } from '../../components/icons';
-import { notify } from '../../services/notify';
+import { IconLayoutCards, IconMap2, strokeFor, type AppIcon } from '../../components/icons';
 import { useTheme } from '../../theme/useTheme';
+
+export type ExploreMode = 'cards' | 'map';
 
 // DESIGN.md: pills, and every target at least 48dp.
 const SEGMENT_WIDTH = 64;
 const SEGMENT_HEIGHT = 48;
 const ICON = 20;
-const OFF_OPACITY = 0.38;
 
-/**
- * Cards · Map. Map mode arrives with the City map in the next release (one map preview, built once), so here it
- * is shown but switched off: tapping it says so instead of doing nothing.
- */
-export function ModeToggle() {
+const SEGMENTS: { mode: ExploreMode; label: string; icon: AppIcon }[] = [
+  { mode: 'cards', label: 'Cards', icon: IconLayoutCards },
+  { mode: 'map', label: 'Map', icon: IconMap2 },
+];
+
+/** Cards · Map: the swipe stack, or the same places as a map preview. */
+export function ModeToggle({ mode, onChange }: { mode: ExploreMode; onChange: (mode: ExploreMode) => void }) {
   const { colors, rounded, spacing, scheme } = useTheme();
   const onBackground = scheme === 'dark' ? colors.navActive : colors.surfaceContainerLowest;
   const onIcon = scheme === 'dark' ? colors.onNavActive : colors.onSurface;
@@ -23,24 +25,21 @@ export function ModeToggle() {
       accessibilityLabel="Explore view"
       style={[styles.row, { padding: spacing[1], borderRadius: rounded.pill, backgroundColor: colors.surfaceContainerHigh }]}
     >
-      <View
-        accessible
-        accessibilityRole="tab"
-        accessibilityLabel="Cards"
-        accessibilityState={{ selected: true }}
-        style={[styles.segment, { borderRadius: rounded.pill, backgroundColor: onBackground }]}
-      >
-        <IconLayoutCards size={ICON} strokeWidth={strokeFor(ICON)} color={onIcon} />
-      </View>
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityLabel="Map, coming soon"
-        accessibilityState={{ selected: false, disabled: true }}
-        onPress={() => notify('Map coming soon')}
-        style={[styles.segment, styles.off, { borderRadius: rounded.pill }]}
-      >
-        <IconMap2 size={ICON} strokeWidth={strokeFor(ICON)} color={colors.onSurfaceVariant} />
-      </Pressable>
+      {SEGMENTS.map(({ mode: segment, label, icon: Icon }) => {
+        const selected = segment === mode;
+        return (
+          <Pressable
+            key={segment}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityState={{ selected }}
+            onPress={() => onChange(segment)}
+            style={[styles.segment, { borderRadius: rounded.pill }, selected && { backgroundColor: onBackground }]}
+          >
+            <Icon size={ICON} strokeWidth={strokeFor(ICON)} color={selected ? onIcon : colors.onSurfaceVariant} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -48,5 +47,4 @@ export function ModeToggle() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   segment: { width: SEGMENT_WIDTH, height: SEGMENT_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  off: { opacity: OFF_OPACITY },
 });

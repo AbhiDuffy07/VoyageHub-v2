@@ -1,19 +1,22 @@
+import { CATEGORY_IDS, type CategoryKey } from '../../services/catalogue/categories';
 import type { CityFile, Photo } from '../../services/catalogue/types';
-import type { CategoryKey } from './interimCategory';
 import { buildShowcasePlaces, heroFor, type ShowcasePlace } from './showcasePlaces';
 
 /** Category rows and chips always come in this order (beaches first, as in the mockups); empty ones are left out. */
-export const CATEGORY_ORDER: readonly CategoryKey[] = [
-  'beaches',
-  'temples',
-  'mountains',
-  'forts',
-  'nature',
-  'museums',
-  'landmarks',
-  'markets',
-  'adventure',
-];
+export const CATEGORY_ORDER: readonly CategoryKey[] = CATEGORY_IDS;
+
+export interface CityPlaces {
+  /** Card-worthy places: their number is the one place count shown everywhere (Home card, City, Explore). */
+  shown: ShowcasePlace[];
+  /** The city's iconic place, or null. */
+  hero: ShowcasePlace | null;
+}
+
+/** The one rule for which of a city's places the app shows, shared by Home, Explore and City. */
+export function cityPlaces(file: CityFile): CityPlaces {
+  const places = buildShowcasePlaces(file);
+  return { shown: places.filter(p => p.cardWorthy), hero: heroFor(file, places) };
+}
 
 export interface ShowcaseCategory {
   key: CategoryKey;
@@ -62,9 +65,7 @@ export function buildShowcase(files: CityFile[]): Showcase {
   const cities: ShowcaseCity[] = [];
   const cards: ShowcasePlace[] = [];
   for (const file of files) {
-    const places = buildShowcasePlaces(file);
-    const shown = places.filter(p => p.cardWorthy);
-    const hero = heroFor(file, places);
+    const { shown, hero } = cityPlaces(file);
     if (hero) {
       heroes.push(hero);
     }

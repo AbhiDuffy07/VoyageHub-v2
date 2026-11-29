@@ -1,21 +1,9 @@
-// TEMPORARY: replace with the catalogue's per-place category field (DESIGN.md follow-up 2) once the pipeline
-// publishes one. Until then places are sorted by keywords in their real names, ported from the mockups'
-// owner-reviewed rules (_design-mockups-v2/scripts/fetch_data.py, 2026-11-28). Summaries are not used: they misfile places.
+// TEMPORARY fallback: used only for city files published before the catalogue's per-place `category` field
+// (showcasePlaces reads that field first). Delete once every published city file carries it. Places are sorted by
+// keywords in their real names, ported from the mockups' owner-reviewed rules (_design-mockups-v2/scripts/fetch_data.py,
+// 2026-11-28), into the catalogue's own category ids. Summaries are not used: they misfile places.
 
-export type CategoryKey = 'landmarks' | 'beaches' | 'mountains' | 'nature' | 'temples' | 'forts' | 'museums' | 'markets' | 'adventure';
-
-export const CATEGORY_LABELS: Record<CategoryKey, string> = {
-  landmarks: 'Landmarks',
-  beaches: 'Beaches & islands',
-  mountains: 'Mountains & hikes',
-  // Interim name until Track 3 finalises categories.
-  nature: 'Nature & parks',
-  temples: 'Temples & sacred sites',
-  forts: 'Forts & palaces',
-  museums: 'Museums & art',
-  markets: 'Markets & food',
-  adventure: 'Adventure & water sports',
-};
+import type { CategoryKey } from '../../services/catalogue/categories';
 
 // JavaScript's \b only knows ASCII letters, so names are folded to ASCII first ("Église" -> "eglise").
 const FOLD: Record<string, string> = {
@@ -27,24 +15,24 @@ const fold = (text: string): string => text.toLowerCase().replace(/[^ -~]/g, ch 
 
 // Owner fixes by name (folded): checked before the keyword rules.
 const OVERRIDES: [string, CategoryKey][] = [
-  ['fushimi inari', 'temples'],
-  ['galtaji', 'temples'],
-  ['galta ji', 'temples'],
+  ['fushimi inari', 'religious'],
+  ['galtaji', 'religious'],
+  ['galta ji', 'religious'],
   ["trajan's markets", 'landmarks'], // ancient ruins, not a food market
   ['mercat del born', 'landmarks'], // cultural centre in an old market hall
   ['studio park', 'landmarks'],
-  ['notre-dame', 'temples'],
-  ['notre dame', 'temples'],
-  ['sacre-coeur', 'temples'],
+  ['notre-dame', 'religious'],
+  ['notre dame', 'religious'],
+  ['sacre-coeur', 'religious'],
   ['chapel bridge', 'landmarks'], // Lucerne's covered bridge, not a chapel
 ];
 
 // First match wins. Beaches come first: "Fort Kochi Beach" is a beach.
 const RULES: [CategoryKey, RegExp][] = [
   ['beaches', /\b(beach|island|islands|lagoon|grotto)\b/],
-  ['forts', /\b(fort|forts|palace|palais|palazzo|castle|mahal|citadel|haveli|chateau|qila)\b/],
+  ['castles_palaces', /\b(fort|forts|palace|palais|palazzo|castle|mahal|citadel|haveli|chateau|qila)\b/],
   [
-    'temples',
+    'religious',
     /\b(temple|mosque|church|cathedral|monastery|shrine|basilica|gompa|dargah|mandir|ghat|ghats|synagogue|chapel|stupa|gurudwara|abbey|ji|cami|camii|taisha|jingu|dera|masjid|pura|eglise|mosquee|kirche|chiesa|duomo|igreja)\b/,
   ],
   ['museums', /\b(museum|museo|musee|gallery|galleria)\b/],

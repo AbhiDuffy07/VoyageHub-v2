@@ -25,3 +25,14 @@ const HERO_STOPS: readonly [alpha: number, at: string][] = [
 export function heroFade(surfaceHex: string): string {
   return `linear-gradient(to bottom, ${HERO_STOPS.map(([alpha, at]) => `${withAlpha(surfaceHex, alpha)} ${at}`).join(', ')})`;
 }
+
+// DESIGN.md Layout: photo heroes run under the status bar "with a soft top gradient behind the status icons".
+const STATUS_STOPS: readonly [alpha: number, at: string][] = [
+  [0.45, '0%'],
+  [0, '22%'],
+];
+
+/** The light-mode hero's top fade, from ink (`on-surface`), so white status icons and glass buttons read on a pale sky. */
+export function statusFade(inkHex: string): string {
+  return `linear-gradient(to bottom, ${STATUS_STOPS.map(([alpha, at]) => `${withAlpha(inkHex, alpha)} ${at}`).join(', ')})`;
+}

@@ -103,6 +103,41 @@ describe('parseCity', () => {
     expect(second).toMatchObject({ lat: null, long: null, kind: null });
   });
 
+  describe('place category (published after the Track 3 world run)', () => {
+    const withCategories = (category: unknown, secondary?: unknown) => {
+      const raw = clone(jaipur);
+      raw.places[0].category = category;
+      if (secondary !== undefined) {
+        raw.places[0].category_secondary = secondary;
+      }
+      return parseCity(raw, 'jaipur').places[0];
+    };
+
+    test('reads a published category and its secondary one', () => {
+      expect(withCategories('castles_palaces', 'museums')).toMatchObject({ category: 'castles_palaces', category_secondary: 'museums' });
+    });
+
+    test('reads "activities" and "adventure" as the same category', () => {
+      expect(withCategories('activities').category).toBe('adventure');
+      expect(withCategories('adventure').category).toBe('adventure');
+    });
+
+    test('a file without the field leaves the category undecided, so the app sorts the place itself', () => {
+      const place = parseCity(jaipur, 'jaipur').places[0];
+
+      expect(place.category).toBeUndefined();
+      expect(place.category_secondary).toBeNull();
+    });
+
+    test('a published null means the place has no category', () => {
+      expect(withCategories(null).category).toBeNull();
+    });
+
+    test('an id this app does not know yet is treated as undecided, never shown raw', () => {
+      expect(withCategories('spaceports', 'spaceports')).toMatchObject({ category: undefined, category_secondary: null });
+    });
+  });
+
   test('refuses a file for a different city than the one asked for', () => {
     expect(() => parseCity(jaipur, 'agra')).toThrow('slug');
   });

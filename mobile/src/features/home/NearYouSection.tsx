@@ -5,7 +5,7 @@ import { SectionHeader } from '../../components/SectionHeader';
 import { Text } from '../../components/Text';
 import { elevation } from '../../theme/elevation';
 import { useTheme } from '../../theme/useTheme';
-import { CATEGORY_LABELS } from '../catalogue/interimCategory';
+import { CATEGORY_LABELS } from '../catalogue/categoryDisplay';
 import { PlaceCard } from '../catalogue/PlaceCard';
 import { distanceText } from '../catalogue/placeText';
 import type { NearbyPlace } from '../catalogue/showcasePlaces';

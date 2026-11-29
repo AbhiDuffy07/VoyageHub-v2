@@ -1,10 +1,12 @@
 // TEMPORARY rules (with interimCategory.ts): turns a published city file into the places Home and Explore show.
 // Ported from the mockups' owner-reviewed builder (_design-mockups-v2/scripts/fetch_data.py, 2026-11-28).
-// Replace with catalogue fields (category, hero, cleaned names, deduplicated places) once Track 3 publishes them.
+// The catalogue's own category is used when the file has one; replace the rest (hero, cleaned names, deduplicated
+// places) once Track 3 publishes them.
 
+import type { CategoryKey } from '../../services/catalogue/categories';
 import type { CityFile, Photo, Place } from '../../services/catalogue/types';
 import { HERO_FALLBACK, HERO_PICKS } from './featuredCities';
-import { categorise, cleanName, isCardWorthy, isExcludedPlace, type CategoryKey } from './interimCategory';
+import { categorise, cleanName, isCardWorthy, isExcludedPlace } from './interimCategory';
 
 /** Two catalogue entries closer than this are one place listed twice. */
 const SAME_PLACE_METRES = 150;
@@ -13,6 +15,8 @@ export interface ShowcasePlace {
   key: string;
   name: string;
   category: CategoryKey;
+  /** The catalogue's second category for the place (a palace with a museum inside); null when none. */
+  secondaryCategory: CategoryKey | null;
   citySlug: string;
   cityTitle: string;
   countryName: string | null;
@@ -51,6 +55,7 @@ function toShowcase(city: CityFile, place: Place, photo: Photo, name: string, ca
     key: place.key,
     name,
     category,
+    secondaryCategory: place.category_secondary ?? null,
     citySlug: city.slug,
     cityTitle: city.title,
     countryName: city.country_name,
@@ -72,7 +77,8 @@ export function buildShowcasePlaces(city: CityFile): ShowcasePlace[] {
     if (!name || isExcludedPlace(name, place.photo.credit.source_url)) {
       continue;
     }
-    const category = categorise(name, place.kind ?? '', city.slug);
+    // undefined: an older file without the field, so the keywords decide. null: the catalogue says "no category".
+    const category = place.category === undefined ? categorise(name, place.kind ?? '', city.slug) : place.category;
     if (category) {
       candidates.push(toShowcase(city, place, place.photo, name, category));
     }

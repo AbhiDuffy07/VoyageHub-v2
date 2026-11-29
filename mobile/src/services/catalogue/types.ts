@@ -2,6 +2,8 @@
 // pipeline repo's schemas/city.schema.json and schemas/index.schema.json; fields the app does not
 // read yet (time zone, days, block costs, place summaries) are left out on purpose.
 
+import type { CategoryKey } from './categories';
+
 export type Tier = 'plannable' | 'browse_only' | 'not_ready';
 
 export interface Credit {
@@ -49,6 +51,13 @@ export interface Place {
   lat: number | null;
   long: number | null;
   photo: Photo | null;
+  /**
+   * The catalogue's category. undefined: the file has no such field (or an id this app doesn't know), so the
+   * app sorts the place itself (interimCategory). null: the catalogue says the place has no category.
+   */
+  category?: CategoryKey | null;
+  /** A second category the place also belongs to (a palace with a museum inside); null when none. */
+  category_secondary?: CategoryKey | null;
 }
 
 export interface Block {

@@ -13,19 +13,21 @@ import { elevation } from '../../theme/elevation';
 import { useTheme } from '../../theme/useTheme';
 import { CategoryChips, type CategoryFilter } from '../catalogue/CategoryChips';
 import { useShowcase } from '../catalogue/useShowcase';
+import { ExploreMap } from './ExploreMap';
 import { ExploreSearch } from './ExploreSearch';
-import { ModeToggle } from './ModeToggle';
+import { ModeToggle, type ExploreMode } from './ModeToggle';
 import { SwipeDeck } from './SwipeDeck';
 
 const STACK_SKELETON = 462;
 
-/** S07 Explore: a swipeable stack of real places by category, and search for cities and places. */
+/** S07 Explore: real places by category as a swipeable stack or a map preview, and search for cities and places. */
 export function ExploreScreen({ route, navigation }: BottomTabScreenProps<MainTabParamList, 'Explore'>) {
   const { colors, rounded, spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { showcase, data, isError, isLoading, refetch } = useShowcase();
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [searching, setSearching] = useState(false);
+  const [mode, setMode] = useState<ExploreMode>('cards');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
 
   // From Home: the search box opens search; a row's "See all" opens that category. Cleared once used.
@@ -78,7 +80,7 @@ export function ExploreScreen({ route, navigation }: BottomTabScreenProps<MainTa
           onSelect={setCategory}
           selectedCount={deck.length}
         />
-        <SwipeDeck places={deck} deckKey={category} />
+        {mode === 'map' ? <ExploreMap places={deck} /> : <SwipeDeck places={deck} deckKey={category} />}
       </>
     );
   }
@@ -113,7 +115,13 @@ export function ExploreScreen({ route, navigation }: BottomTabScreenProps<MainTa
             onPress={() => setSearching(open => !open)}
           />
         </View>
-        <ModeToggle />
+        <ModeToggle
+          mode={mode}
+          onChange={next => {
+            setSearching(false);
+            setMode(next);
+          }}
+        />
       </View>
       {body}
     </View>

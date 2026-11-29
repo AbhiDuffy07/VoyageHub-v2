@@ -21,7 +21,7 @@ const photo: Photo = {
 };
 
 function hero(key: string, name: string): ShowcasePlace {
-  return { key, name, category: 'landmarks', citySlug: 'paris', cityTitle: 'Paris', countryName: 'France', lat: 1, long: 1, photo, wikidataQid: null, cardWorthy: true };
+  return { key, name, category: 'landmarks', secondaryCategory: null, citySlug: 'paris', cityTitle: 'Paris', countryName: 'France', lat: 1, long: 1, photo, wikidataQid: null, cardWorthy: true };
 }
 
 const heroes = [hero('see:a', 'Eiffel Tower'), hero('see:b', 'Louvre')];
