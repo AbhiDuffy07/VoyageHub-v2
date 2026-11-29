@@ -3,6 +3,7 @@
 // initializer under the React Native Jest preset and throws ("setCSSEventHandler is not available in
 // JSReanimated"). Only what the app uses is here: animations finish at once and call their callback, so a
 // swipe's "done" step runs in tests exactly as it does after the animation on a device.
+const { useRef } = require('react');
 const { View, Text, Image, ScrollView } = require('react-native');
 
 const finish = (toValue, _config, callback) => {
@@ -26,7 +27,8 @@ module.exports = {
   __esModule: true,
   default: Animated,
   ...Animated,
-  useSharedValue: initial => ({ value: initial }),
+  // The same object for the component's whole life, as in Reanimated (effects may depend on it).
+  useSharedValue: initial => useRef({ value: initial }).current,
   useAnimatedStyle: worklet => worklet(),
   withTiming: finish,
   withSpring: finish,

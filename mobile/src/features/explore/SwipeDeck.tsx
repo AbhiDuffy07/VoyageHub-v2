@@ -115,10 +115,14 @@ export function SwipeDeck({ places, deckKey }: SwipeDeckProps) {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const fade = useSharedValue(1);
+  // True from the moment a card starts leaving until the next one is in front. Swipes and button presses made
+  // meanwhile are ignored, so one action moves exactly one card (and saves at most one place).
+  const leaving = useSharedValue(false);
 
   useEffect(() => {
     setPosition(0);
-  }, [deckKey]);
+    leaving.value = false;
+  }, [deckKey, leaving]);
 
   const current = places[position];
   const saved = useSavedPlace(current ? toPlaceRef(current) : { citySlug: '', key: '', wikidataQid: null, name: '' });
@@ -136,48 +140,67 @@ export function SwipeDeck({ places, deckKey }: SwipeDeckProps) {
       x.value = 0;
       y.value = 0;
       setPosition(p => p + 1);
+      leaving.value = false;
     },
-    [current, saved, x, y],
+    [current, leaving, saved, x, y],
+  );
+
+  // An animation that was interrupted (done = false) leaves the card where it is, ready again.
+  const flyOut = useCallback(
+    (direction: Direction) => {
+      'worklet';
+      x.value = withTiming((direction === 'right' ? 1 : -1) * windowWidth * 1.5, { duration: FLY_MS }, done => {
+        if (done) {
+          runOnJS(advance)(direction);
+        } else {
+          leaving.value = false;
+        }
+      });
+    },
+    [advance, leaving, windowWidth, x],
   );
 
   const dismiss = useCallback(
     (direction: Direction) => {
+      if (leaving.value) {
+        return; // the previous card is still on its way out
+      }
+      leaving.value = true;
       if (reduceMotion) {
         // Reduced motion: a short cross-fade instead of flying the card away (DESIGN.md Motion).
         fade.value = withTiming(0, { duration: FADE_MS }, done => {
           if (done) {
             runOnJS(advance)(direction);
-            fade.value = withTiming(1, { duration: FADE_MS });
+          } else {
+            leaving.value = false;
           }
+          fade.value = withTiming(1, { duration: FADE_MS });
         });
         return;
       }
-      const target = (direction === 'right' ? 1 : -1) * windowWidth * 1.5;
-      x.value = withTiming(target, { duration: FLY_MS }, done => {
-        if (done) {
-          runOnJS(advance)(direction);
-        }
-      });
+      flyOut(direction);
     },
-    [advance, fade, reduceMotion, windowWidth, x],
+    [advance, fade, flyOut, leaving, reduceMotion],
   );
 
   const pan = Gesture.Pan()
     .enabled(!reduceMotion && Boolean(current))
     .onUpdate(event => {
+      if (leaving.value) {
+        return; // a finger on the next card while this one is still leaving
+      }
       x.value = event.translationX;
       y.value = event.translationY * 0.2;
     })
     .onEnd(event => {
+      if (leaving.value) {
+        return;
+      }
       const far = Math.abs(event.translationX) > area.width * DISMISS_SHARE;
       const fast = Math.abs(event.velocityX) > DISMISS_VELOCITY;
       if (far || fast) {
-        const direction: Direction = event.translationX > 0 ? 'right' : 'left';
-        x.value = withTiming((direction === 'right' ? 1 : -1) * windowWidth * 1.5, { duration: FLY_MS }, done => {
-          if (done) {
-            runOnJS(advance)(direction);
-          }
-        });
+        leaving.value = true;
+        flyOut(event.translationX > 0 ? 'right' : 'left');
       } else {
         x.value = withSpring(0, SPRING);
         y.value = withSpring(0, SPRING);
