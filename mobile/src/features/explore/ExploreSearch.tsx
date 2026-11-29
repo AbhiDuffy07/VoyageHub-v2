@@ -12,7 +12,7 @@ import { useGetCitiesQuery } from '../../services/catalogueApi';
 import { useTheme } from '../../theme/useTheme';
 import { CityCard, CityListSkeleton } from '../catalogue/CityCard';
 import { placeSubtitle } from '../catalogue/placeText';
-import { searchCities } from '../catalogue/search';
+import { searchCities, searchPlaces } from '../catalogue/search';
 import type { ShowcasePlace } from '../catalogue/showcasePlaces';
 import { useOpenCity } from '../catalogue/useOpenCity';
 
@@ -26,10 +26,6 @@ const THUMB = 56;
 const THUMB_RATIO = 1;
 
 type Row = { kind: 'city'; city: IndexCity } | { kind: 'place'; place: ShowcasePlace } | { kind: 'heading'; text: string };
-
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
 
 function PlaceResult({ place }: { place: ShowcasePlace }) {
   const { spacing } = useTheme();
@@ -62,13 +58,7 @@ export const ExploreSearch = forwardRef<ComponentRef<typeof TextInput>, ExploreS
 
   const rows = useMemo<Row[]>(() => {
     const cityRows: Row[] = searchCities(cities ?? [], deferred).map(city => ({ kind: 'city', city }));
-    const wanted = fold(deferred.trim());
-    const placeRows: Row[] = wanted
-      ? places
-          .filter(place => fold(place.name).includes(wanted))
-          .slice(0, PLACE_RESULTS)
-          .map(place => ({ kind: 'place', place }))
-      : [];
+    const placeRows: Row[] = searchPlaces(places, deferred, PLACE_RESULTS).map(place => ({ kind: 'place', place }));
     return [
       ...(placeRows.length ? [{ kind: 'heading', text: 'Places' } as Row, ...placeRows] : []),
       ...(cityRows.length && placeRows.length ? [{ kind: 'heading', text: 'Cities' } as Row] : []),

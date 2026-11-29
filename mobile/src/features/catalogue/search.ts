@@ -13,6 +13,12 @@ function fold(text: string): string {
 
 const byTitle = (a: IndexCity, b: IndexCity) => a.title.localeCompare(b.title);
 
+/** Loaded places whose name contains the query (accents and case ignored), in their given order. Empty query: none. */
+export function searchPlaces<T extends { name: string }>(places: readonly T[], query: string, limit: number): T[] {
+  const wanted = fold(query.trim());
+  return wanted ? places.filter(place => fold(place.name).includes(wanted)).slice(0, limit) : [];
+}
+
 /** Names starting with the query first, then names containing it; each group A to Z. Empty query: all, A to Z. */
 export function searchCities(cities: readonly IndexCity[], query: string): IndexCity[] {
   const wanted = fold(query.trim());
