@@ -32,6 +32,7 @@ describe('categorise', () => {
     ['Château de Vincennes', 'see', 'paris', 'forts'],
     ['Amber Fort', 'see', 'jaipur', 'forts'],
     ['Sugar Loaf Mountain', 'see', 'rio-de-janeiro', 'mountains'],
+    ['The Chapel Bridge', 'see', 'lucerne', 'landmarks'], // a bridge, not a chapel (seen on the emulator)
   ])('%s (%s, %s) is %s', (name, kind, slug, expected) => {
     expect(categorise(name, kind, slug)).toBe(expected);
   });

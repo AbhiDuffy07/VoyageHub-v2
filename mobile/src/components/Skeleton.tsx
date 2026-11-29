@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, type DimensionValue } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, type DimensionValue } from 'react-native';
+import { useReduceMotion } from '../theme/useReduceMotion';
 import { useTheme } from '../theme/useTheme';
 
 interface SkeletonProps {
@@ -10,24 +11,6 @@ interface SkeletonProps {
 
 const PULSE_LOW = 0.5;
 const PULSE_MS = 800;
-
-/** null until the system setting has been read, so nothing animates before we know it is allowed. */
-function useReduceMotion(): boolean | null {
-  const [reduce, setReduce] = useState<boolean | null>(null);
-  useEffect(() => {
-    let active = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(enabled => active && setReduce(enabled))
-      // If the setting can't be read, stay still: the safe choice for people who need less motion.
-      .catch(() => active && setReduce(true));
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-  return reduce;
-}
 
 /** A block shaped like the final content, in surface-container. Pulses unless the user has reduced motion on. */
 export function Skeleton({ width = '100%', height, testID }: SkeletonProps) {

@@ -36,6 +36,7 @@ const OVERRIDES: [string, CategoryKey][] = [
   ['notre-dame', 'temples'],
   ['notre dame', 'temples'],
   ['sacre-coeur', 'temples'],
+  ['chapel bridge', 'landmarks'], // Lucerne's covered bridge, not a chapel
 ];
 
 // First match wins. Beaches come first: "Fort Kochi Beach" is a beach.

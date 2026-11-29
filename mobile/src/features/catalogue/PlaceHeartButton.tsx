@@ -16,7 +16,7 @@ export function PlaceHeartButton({ place, onPhoto = true }: PlaceHeartButtonProp
       icon={IconHeart}
       selectedIcon={IconHeartFilled}
       label={saved ? `Remove ${place.name} from saved places` : `Save ${place.name}`}
-      onPress={() => void setSaved(!saved)}
+      onPress={() => setSaved(!saved)}
       selected={saved}
       onPhoto={onPhoto}
     />

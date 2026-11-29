@@ -42,7 +42,7 @@ describe('App shell', () => {
       expect(tab(name)).toBeOnTheScreen();
     }
     expect(tab('Home')).toBeSelected();
-    expect(screen.getByRole('header', { name: 'Home' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Where to today?' })).toBeOnTheScreen();
   });
 
   test('opens Trips when its tab is pressed', async () => {

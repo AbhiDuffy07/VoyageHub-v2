@@ -1,4 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { CategoryFilter } from '../features/catalogue/CategoryChips';
 import type { PlanDraftRequest } from '../services/backendTypes';
 
 /** What Save needs beyond the draft's four inputs (api-contract.md: POST /v1/plans). */
@@ -12,7 +13,8 @@ export interface PlanSettings {
 
 export type MainTabParamList = {
   Home: undefined;
-  Explore: { focusSearch?: boolean } | undefined; // focusSearch: Home's search box puts the keyboard up
+  // focusSearch: Home's search box opens search with the keyboard up. category: a Home row's "See all".
+  Explore: { focusSearch?: boolean; category?: CategoryFilter } | undefined;
   Plan: undefined; // never shown: pressing it opens the Planner in the root stack
   Trips: undefined;
   Profile: undefined;
