@@ -20,7 +20,7 @@ import { useShowcase } from '../catalogue/useShowcase';
 import { CityPhotoCard } from './CityPhotoCard';
 import { HeroCarousel } from './HeroCarousel';
 import { HomeHeader } from './HomeHeader';
-import { chooseNearYou } from './nearYou';
+import { chooseNearYou, placeId } from './nearYou';
 import { NearYouSection } from './NearYouSection';
 import { SearchPill } from './SearchPill';
 import { useDeviceLocation } from './useDeviceLocation';
@@ -48,7 +48,11 @@ export function HomeScreen() {
   const immersive = scheme === 'dark';
 
   const heroes = useMemo(() => showcase.heroes.slice(0, HERO_COUNT), [showcase.heroes]);
-  const nearYou = useMemo(() => chooseNearYou(showcase.allPlaces, EXAMPLE_CITY, location.location), [showcase.allPlaces, location.location]);
+  const heroIds = useMemo(() => new Set(showcase.heroes.map(placeId)), [showcase.heroes]);
+  const nearYou = useMemo(
+    () => chooseNearYou(showcase.allPlaces, EXAMPLE_CITY, location.location, heroIds),
+    [showcase.allPlaces, location.location, heroIds],
+  );
   const example = showcase.cities.find(city => city.slug === EXAMPLE_CITY);
   const exampleTitle = example?.title ?? 'Mysore';
   const exampleLine = example?.countryName ? `${exampleTitle}, ${example.countryName}` : exampleTitle;

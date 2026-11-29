@@ -25,6 +25,16 @@ describe('useDeviceLocation', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  test('an automatic try that gets no fix stays quiet (no error the user did not ask for)', async () => {
+    jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+    getCurrentPosition.mockImplementation((_success, failure) => failure({ code: 2, message: 'no provider' }));
+    const { result } = await renderHook(() => useDeviceLocation());
+
+    await act(async () => {});
+
+    expect(result.current).toMatchObject({ status: 'idle', location: null });
+  });
+
   test('starts with no location and asks for nothing until the user taps', async () => {
     jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
     const request = jest.spyOn(PermissionsAndroid, 'request');

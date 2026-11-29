@@ -74,6 +74,24 @@ describe('chooseNearYou', () => {
     expect(result.places.map(p => p.place.key)).toEqual(['mysore-palace', 'railway-museum', 'chamundi']);
   });
 
+  it("within 2 km, the city's iconic sight (its hero) leads the other strong sights", () => {
+    const big = { ...photo, width: 4000 };
+    const cathedral = { ...place('cathedral', 'mysore', 12.31, 76.645), category: 'temples' as const, photo: big };
+    const palace = { ...place('palace', 'mysore', 12.3052, 76.6552), category: 'forts' as const, photo: big };
+    const from = { lat: 12.31, long: 76.646 };
+    const heroes = new Set(['mysore/palace']);
+    const result = chooseNearYou([cathedral, palace], 'mysore', from, heroes);
+    expect(result.places.map(p => p.place.key)).toEqual(['palace', 'cathedral']);
+  });
+
+  it('a hero more than 2 km away is sorted by distance like any other place', () => {
+    const big = { ...photo, width: 4000 };
+    const cathedral = { ...place('cathedral', 'mysore', 12.31, 76.645), category: 'temples' as const, photo: big };
+    const palace = { ...place('palace', 'mysore', 12.35, 76.6552), category: 'forts' as const, photo: big }; // ~4.5 km
+    const result = chooseNearYou([cathedral, palace], 'mysore', { lat: 12.31, long: 76.646 }, new Set(['mysore/palace']));
+    expect(result.places.map(p => p.place.key)).toEqual(['cathedral', 'palace']);
+  });
+
   it('a strong category with a small or unknown photo does not jump the queue', () => {
     const museum = { ...place('museum', 'mysore', 12.31, 76.645), category: 'museums' as const };
     const fort = { ...place('fort', 'mysore', 12.3052, 76.6552), category: 'forts' as const }; // photo width unknown

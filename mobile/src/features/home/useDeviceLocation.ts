@@ -37,10 +37,15 @@ export function useDeviceLocation() {
   const [status, setStatus] = useState<LocationStatus>('idle');
   const [location, setLocation] = useState<LatLong | null>(null);
 
-  const locate = useCallback(async () => {
+  // quiet: the app tried on its own, so a missing fix is not reported as an error.
+  const locate = useCallback(async (quiet: boolean) => {
     const fix = await currentPosition();
     setLocation(fix);
-    setStatus(fix ? 'located' : 'unavailable');
+    if (fix) {
+      setStatus('located');
+    } else {
+      setStatus(quiet ? 'idle' : 'unavailable');
+    }
   }, []);
 
   const request = useCallback(async () => {
@@ -49,7 +54,7 @@ export function useDeviceLocation() {
       setStatus('denied');
       return;
     }
-    await locate();
+    await locate(false);
   }, [locate]);
 
   // Allowed on an earlier visit: use it straight away, with no new prompt.
@@ -57,7 +62,7 @@ export function useDeviceLocation() {
     let active = true;
     if (Platform.OS === 'android') {
       PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION)
-        .then(granted => (granted && active ? locate() : undefined))
+        .then(granted => (granted && active ? locate(true) : undefined))
         .catch(() => undefined); // checking is best-effort: the button still works
     }
     return () => {
