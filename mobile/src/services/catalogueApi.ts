@@ -14,6 +14,34 @@ function formatError(error: unknown): { error: FetchBaseQueryError } {
   return { error: { status: 'CUSTOM_ERROR', error: error instanceof Error ? error.message : 'unreadable catalogue file' } };
 }
 
+type CatalogueBaseQuery = (path: string) => PromiseLike<{ data?: unknown; error?: FetchBaseQueryError }> | { data?: unknown; error?: FetchBaseQueryError };
+
+async function fetchCity(slug: string, baseQuery: CatalogueBaseQuery): Promise<Result<CityFile>> {
+  if (!SLUG.test(slug)) {
+    return { error: { status: 404, data: null } }; // not a catalogue slug, so no such city
+  }
+  const result = await baseQuery(`v1/cities/${slug}.json`);
+  if (result.error) {
+    return { error: result.error };
+  }
+  if (typeof result.data === 'string') {
+    // Cloudflare Pages answers a missing file with 200 and the site's HTML landing page.
+    return { error: { status: 404, data: null } };
+  }
+  try {
+    return { data: parseCity(result.data, slug) };
+  } catch (error) {
+    return formatError(error);
+  }
+}
+
+export interface FeaturedCities {
+  /** In the order asked for. */
+  cities: CityFile[];
+  /** Slugs that did not load (unpublished, unreadable or offline); the screen shows the rest. */
+  missing: string[];
+}
+
 /**
  * The public static catalogue (Cloudflare Pages). Its own API, separate from the backend one, so the
  * user's sign-in token is never sent here. Files are read only when a screen needs them, then cached.
@@ -65,29 +93,27 @@ export const catalogueApi = createApi({
     }),
     getCity: build.query<CityFile, string>({
       keepUnusedDataFor: CITY_CACHE_SECONDS,
-      async queryFn(slug, _api, _extra, baseQuery): Promise<Result<CityFile>> {
-        if (!SLUG.test(slug)) {
-          return { error: { status: 404, data: null } }; // not a catalogue slug, so no such city
+      queryFn: (slug, _api, _extra, baseQuery) => fetchCity(slug, baseQuery),
+    }),
+    // Home and Explore: the featured cities, all at once (about 163 KB gzipped for 12). One city failing
+    // doesn't hide the others; nothing loading at all is an error, so the screen can offer a retry.
+    getFeaturedCities: build.query<FeaturedCities, readonly string[]>({
+      keepUnusedDataFor: CITY_CACHE_SECONDS,
+      async queryFn(slugs, _api, _extra, baseQuery): Promise<Result<FeaturedCities>> {
+        const results = await Promise.all(slugs.map(slug => fetchCity(slug, baseQuery)));
+        const cities = results.flatMap(result => ('data' in result ? [result.data] : []));
+        const missing = slugs.filter((_slug, i) => 'error' in results[i]);
+        const firstError = results.find(result => 'error' in result);
+        if (cities.length === 0 && firstError && 'error' in firstError) {
+          return { error: firstError.error };
         }
-        const result = await baseQuery(`v1/cities/${slug}.json`);
-        if (result.error) {
-          return { error: result.error };
-        }
-        if (typeof result.data === 'string') {
-          // Cloudflare Pages answers a missing file with 200 and the site's HTML landing page.
-          return { error: { status: 404, data: null } };
-        }
-        try {
-          return { data: parseCity(result.data, slug) };
-        } catch (error) {
-          return formatError(error);
-        }
+        return { data: { cities, missing } };
       },
     }),
   }),
 });
 
-export const { useGetCitiesQuery, useGetCityQuery } = catalogueApi;
+export const { useGetCitiesQuery, useGetCityQuery, useGetFeaturedCitiesQuery } = catalogueApi;
 
 export function isNotFound(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'status' in error && error.status === 404;

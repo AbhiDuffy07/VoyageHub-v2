@@ -66,11 +66,13 @@ const NOT_FOR_CARDS = /cemetery|cimetiere|zoo\b|zoologic|aquarium|studio park|se
 
 /** "[[Paris/7th#Q1|Eiffel Tower]]" -> "Eiffel Tower": the catalogue still carries some wiki markup in names. */
 export function cleanName(raw: string): string {
-  return raw
+  const name = raw
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
     .replace(/''/g, '')
-    .replace(/\s+/g, ' ')
     .trim();
+  // "[[Paris/Louvre]]" leaves "Paris/Louvre": a link path, so keep its last part. "Bar / Café" has spaces: a real name.
+  const last = name.split('/').pop() ?? name;
+  return (name.includes('/') && !last.includes(' ') ? last : name).replace(/\s+/g, ' ');
 }
 
 /** The interim category of a place, from its name and catalogue kind; null when nothing fits. */
