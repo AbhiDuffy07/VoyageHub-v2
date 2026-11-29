@@ -19,7 +19,8 @@ def _migration(version: str, sql: str = "select 1;") -> Migration:
 
 
 # Applied to the dev project: 1–8 on 2026-11-09, 9 confirmed by the owner on 2026-11-10,
-# 10 on 2026-11-26. Applied files are frozen: change them only with a new migration
+# 10 on 2026-11-26, 11 on 2026-11-27, 12 on 2026-11-29. Applied files are frozen: change them
+# only with a new migration
 # (db_apply would refuse a changed file anyway; this catches it before then).
 FROZEN_CHECKSUMS = {
     "20261109120100": "a2969bbb9551d5be356179ab06b14555eddab8386be798f0b2535625358eb7c0",
@@ -32,6 +33,8 @@ FROZEN_CHECKSUMS = {
     "20261109150000": "6cac25056efb38e21128a26cfeb32bf1e74056470f4173e07e3480c7dfff93e3",
     "20261109180000": "f23cadd1f6b4fa6b8eba72bfebc0588a8471677fa29e7efb1bfe66b5669bbbff",
     "20261124120000": "1b485e9a8cf28c26a50a04746ff53bc49f25dfe1c9987ab948cfe7a0a53e503d",
+    "20261126120000": "ce86cf9ba7e3a24206504447efeb2d8d7a2189cf8edb30511f7c8ed873d08c45",
+    "20261129120000": "cc7119b77ed51811077bd51c9ff60298f16d5ad63ad83b5e2c527aedcd6a0c8a",
 }
 
 

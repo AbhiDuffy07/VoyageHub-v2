@@ -12,7 +12,7 @@ from app.db import Database
 from app.errors import register_error_handlers
 from app.limits import PlanLimits
 from app.planner.service import PlannerService
-from app.routers import account, favourites, health, plans, trips
+from app.routers import account, favourite_places, favourites, health, plans, trips
 from app.settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -65,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(plans.router, prefix="/v1")
     app.include_router(trips.router, prefix="/v1")
     app.include_router(favourites.router, prefix="/v1")
+    app.include_router(favourite_places.router, prefix="/v1")
     app.include_router(account.router, prefix="/v1")
     return app
 

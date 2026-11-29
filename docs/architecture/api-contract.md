@@ -122,6 +122,17 @@ Owner only. Days and activities go with it. `200 {"data": {"deleted": true}}`; `
 - `DELETE`: idempotent (also for a city that has left the catalogue). `200 {"data": {"city_slug": "jaipur", "favourite": false}}`.
 - A slug that fails the pattern is `422` before anything is read.
 
+### `GET` / `PUT` / `DELETE /v1/favourite-places` 🔒 (Home, Explore, City; migration 12, owner decision 2026-11-29)
+
+A saved **place** (a sight in a city), not a city. Stored by city slug and the catalogue's place key, plus the place's Wikidata QID when the catalogue gives one, plus the place's name **as the catalogue showed it when it was saved**.
+
+- **Why the QID and the name snapshot:** the catalogue is about to clean place names and merge duplicates (Track 3), and a place key can change when that happens. The app matches a saved place to the catalogue by QID first and key second; if neither matches, it shows the saved name as "no longer available" instead of failing. The catalogue publishes no per-place QID yet: until it does, the backend takes it from the place's name markup (`#Q243` in `[[Paris/7th arrondissement#Q243|Eiffel Tower]]`), which covers only some places. **Dependency:** Track 3 should publish a `wikidata` field per place and keep a `previous_keys` list when it renames one.
+- `GET`: `{"data": {"places": [ {"city_slug": "paris", "place_key": "see:…-eiffel-tower", "wikidata_qid": "Q243" | null, "place_name": "Eiffel Tower", "created_at": "…"} ]}}`, newest first (at most 500).
+- `PUT` body `{"city_slug": "paris", "place_key": "see:…"}` (unknown fields refused). The backend reads the published city file: the city and a place with that exact key must exist, else `404 not_found` and nothing is written. The QID and the name are taken from the catalogue, never from the request. Idempotent: the same place saved again (same key, or the same QID under a new key in the same city; enforced by a unique index) changes nothing. A user with 500 saved places gets `409 favourite_limit_reached` (saving a place that is already saved still succeeds). `200 {"data": {"city_slug", "place_key", "wikidata_qid", "favourite": true}}`: `place_key` and `wikidata_qid` are those of the **row that is saved**. When the same place was already saved under another key (same QID in this city), `place_key` is that stored key, not the one in the request, so the app should reconcile to it. The same key saved again keeps its stored QID.
+- `DELETE ?city_slug=paris&place_key=…` with optional `&wikidata_qid=Q243`: removes the user's rows for that city with that key, or with that QID when it is given (so a place whose key has since changed can still be removed). Idempotent, no catalogue check (a place that has left the catalogue can be removed). `200 {"data": {"city_slug", "place_key", "favourite": false}}`.
+- The catalogue's own key and name are checked against the same rules before saving; a place whose key breaks them is `404 not_found` (a malformed catalogue entry is never a 500). Names are cut to 2000 characters before the markup is read, then to 200 when saved. Validation before anything is read: `city_slug` matches the slug pattern; `place_key` is 1–200 characters with no control characters and no `/`; `wikidata_qid` matches `^Q[1-9][0-9]{0,11}$`. Anything else is `422`.
+- Deleting the account (`DELETE /v1/me`) deletes the user's saved places too (foreign key to `auth.users`, on delete cascade).
+
 ### `POST /v1/plans/draft` 🔒 (built 2026-11-23; not saved)
 
 Request (unknown fields are refused):
