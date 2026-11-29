@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Photo } from '../services/catalogue/types';
 import { elevation } from '../theme/elevation';
 import { useTheme } from '../theme/useTheme';
@@ -37,6 +37,9 @@ const DEFAULT_WIDTH = 168;
 const DEFAULT_HEIGHT = 236;
 const SUBTITLE_ICON_SIZE = 14;
 const SUBTITLE_OPACITY = 0.72;
+// Large text (DESIGN.md: layouts hold at 200%): the card grows with the font, up to 1.5x, so names still fit
+// in two lines and the label doesn't cover the whole photo. Beyond that the row scrolls sideways anyway.
+const MAX_GROW = 1.5;
 
 /** A photo card: the photo, a heart, an (i) credit button, and the name on a glass label. */
 export function PhotoCard({
@@ -54,8 +57,10 @@ export function PhotoCard({
   height = DEFAULT_HEIGHT,
 }: PhotoCardProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const [creditOpen, setCreditOpen] = useState(false);
   const SubtitleIcon = subtitleIcon;
+  const grow = Math.min(Math.max(fontScale, 1), MAX_GROW);
   let heartButton: ReactNode = heart ?? null;
   if (!heart && onToggleFavourite) {
     heartButton = (
@@ -71,7 +76,7 @@ export function PhotoCard({
   }
   return (
     // The background is what lets Android draw the card's shadow.
-    <View style={[{ width, height, borderRadius: rounded.photo, backgroundColor: colors.photoPlaceholder }, elevation(scheme, 1)]}>
+    <View style={[{ width: width * grow, height: height * grow, borderRadius: rounded.photo, backgroundColor: colors.photoPlaceholder }, elevation(scheme, 1)]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${subtitle}`}
