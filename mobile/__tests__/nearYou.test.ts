@@ -61,6 +61,26 @@ describe('chooseNearYou', () => {
     expect(chooseNearYou(all, 'mysore', justInside).mode).toBe('located');
   });
 
+  it('within 2 km, a strong sight with a good photo leads a weaker place that is closer', () => {
+    const museum = { ...place('railway-museum', 'mysore', 12.31, 76.645), category: 'museums' as const };
+    const palace = {
+      ...place('mysore-palace', 'mysore', 12.3052, 76.6552),
+      category: 'forts' as const,
+      photo: { ...photo, width: 4000 },
+    };
+    const far = { ...place('chamundi', 'mysore', 12.2725, 76.6714), category: 'temples' as const, photo: { ...photo, width: 4000 } };
+    const from = { lat: 12.31, long: 76.646 }; // ~110 m from the museum, ~1.2 km from the palace, ~4.5 km from Chamundi
+    const result = chooseNearYou([museum, palace, far], 'mysore', from);
+    expect(result.places.map(p => p.place.key)).toEqual(['mysore-palace', 'railway-museum', 'chamundi']);
+  });
+
+  it('a strong category with a small or unknown photo does not jump the queue', () => {
+    const museum = { ...place('museum', 'mysore', 12.31, 76.645), category: 'museums' as const };
+    const fort = { ...place('fort', 'mysore', 12.3052, 76.6552), category: 'forts' as const }; // photo width unknown
+    const result = chooseNearYou([museum, fort], 'mysore', { lat: 12.31, long: 76.646 });
+    expect(result.places.map(p => p.place.key)).toEqual(['museum', 'fort']);
+  });
+
   it('has no places at all when nothing loaded', () => {
     expect(chooseNearYou([], 'mysore', null)).toEqual({ mode: 'example', places: [] });
   });

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { elevation } from '../theme/elevation';
 import { useTheme } from '../theme/useTheme';
 import { IconChevronRight, strokeFor, type AppIcon } from './icons';
@@ -16,10 +16,15 @@ const BADGE = 36;
 const BADGE_ICON = 18;
 const CHEVRON = 18;
 const TARGET = 48;
+const LARGE_TEXT_SCALE = 1.3;
+// A long title may shrink to 80% before it wraps past two lines: still well above body size at any scale.
+const MIN_TITLE_SCALE = 0.8;
 
 /** A section title on the page ("Beaches & islands", "Cities to explore"), with an optional "See all". */
 export function SectionHeader({ title, icon: Icon, onSeeAll }: SectionHeaderProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
+  // Large text (DESIGN.md: hold at 200%): "See all" becomes its chevron, so the title keeps the width.
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   return (
     <View style={[styles.row, { gap: spacing[3], paddingHorizontal: spacing.gutter }]}>
       {Icon ? (
@@ -34,7 +39,14 @@ export function SectionHeader({ title, icon: Icon, onSeeAll }: SectionHeaderProp
           <Icon size={BADGE_ICON} strokeWidth={strokeFor(BADGE_ICON)} color={colors.onSurface} />
         </View>
       ) : null}
-      <Text variant="titleLarge" accessibilityRole="header" style={styles.title}>
+      <Text
+        variant="titleLarge"
+        accessibilityRole="header"
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={MIN_TITLE_SCALE}
+        style={styles.title}
+      >
         {title}
       </Text>
       {onSeeAll ? (
@@ -44,9 +56,11 @@ export function SectionHeader({ title, icon: Icon, onSeeAll }: SectionHeaderProp
           onPress={onSeeAll}
           style={[styles.seeAll, { gap: spacing[1] }]}
         >
-          <Text variant="labelLarge" color="onSurfaceVariant">
-            See all
-          </Text>
+          {largeText ? null : (
+            <Text variant="labelLarge" color="onSurfaceVariant">
+              See all
+            </Text>
+          )}
           <IconChevronRight size={CHEVRON} strokeWidth={strokeFor(CHEVRON)} color={colors.onSurfaceVariant} />
         </Pressable>
       ) : null}
@@ -58,5 +72,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   badge: { width: BADGE, height: BADGE, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1 },
-  seeAll: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center' },
+  seeAll: { minHeight: TARGET, minWidth: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
 });
