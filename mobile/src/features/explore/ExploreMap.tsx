@@ -62,8 +62,8 @@ export function ExploreMap({ places }: { places: ShowcasePlace[] }) {
           {cities.map(c => (
             <Chip
               key={c.slug}
+              // No count here: it would be the pins only (places with coordinates), not the city's one place count.
               label={c.title}
-              count={c.places.length}
               selected={c.slug === city.slug}
               onPress={() => {
                 setCitySlug(c.slug);

@@ -118,12 +118,14 @@ function CityPage({ city, onPlan }: { city: CityFile; onPlan: () => void }) {
   // Dark mode: the sheet takes the page colour, so the hero fades into it with no edge (DESIGN.md City).
   const sheet = scheme === 'dark' ? colors.surface : colors.surfaceContainerLowest;
 
+  // The scroll offset at which the sheet's top edge meets the status bar: from here on the page is under the icons.
+  const sheetAtTop = heroHeight - spacing.sheetOverlap - insets.top;
   const openAttractions = useCallback((next: CategoryFilter) => {
     setFilter(next);
     setTab('attractions');
-    list.current?.scrollToOffset({ offset: heroHeight - spacing.sheetOverlap, animated: true });
-  }, [heroHeight, spacing.sheetOverlap]);
-  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => setPastHero(event.nativeEvent.contentOffset.y > heroHeight - insets.top);
+    list.current?.scrollToOffset({ offset: sheetAtTop, animated: true });
+  }, [sheetAtTop]);
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => setPastHero(event.nativeEvent.contentOffset.y >= sheetAtTop - 1);
   const renderItem = useCallback(({ item }: { item: ShowcasePlace }) => <GridPlaceCard place={item} width={cardWidth} showCategory />, [cardWidth]);
 
   const header = (
@@ -141,7 +143,8 @@ function CityPage({ city, onPlan }: { city: CityFile; onPlan: () => void }) {
     </>
   );
   const footer = (
-    <View style={{ paddingBottom: STICKY_SPACE + insets.bottom + spacing[4] }}>
+    // At least a screen tall, so switching to a shorter tab never pulls the page back under the hero.
+    <View style={{ minHeight: tab === 'attractions' ? undefined : height, paddingBottom: STICKY_SPACE + insets.bottom + spacing[4] }}>
       {tab === 'overview' ? <CityOverview city={city} view={view} onOpenCategory={(key: CategoryKey) => openAttractions(key)} /> : null}
       {tab === 'map' ? <CityMap view={view} /> : null}
     </View>
@@ -164,6 +167,8 @@ function CityPage({ city, onPlan }: { city: CityFile; onPlan: () => void }) {
         scrollEventThrottle={100}
         style={styles.fill}
       />
+      {/* Past the hero, the page scrolls under the status bar: give the icons the page colour behind them. */}
+      {pastHero ? <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: sheet }]} /> : null}
       <View pointerEvents="box-none" style={[styles.sticky, { left: spacing.gutter, right: spacing.gutter, bottom: insets.bottom + spacing[4] }]}>
         <Button label="Plan a trip here" onPress={onPlan} />
       </View>
@@ -208,5 +213,6 @@ const styles = StyleSheet.create({
   grabber: { width: GRABBER_WIDTH, height: GRABBER_HEIGHT, alignSelf: 'center' },
   tab: { minHeight: TAB_HEIGHT, justifyContent: 'center' },
   sticky: { position: 'absolute' },
+  statusBar: { position: 'absolute', top: 0, left: 0, right: 0 },
   back: { position: 'absolute' },
 });

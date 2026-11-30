@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CatalogueImage } from '../../components/CatalogueImage';
 import { CreditSheet } from '../../components/CreditSheet';
@@ -28,6 +28,10 @@ const THUMB = 62;
 const TILE_HEIGHT = 78;
 const THUMB_BORDER = 2;
 const FACT_ICON = 16;
+// The tile is a fixed 62 dp square: its words may grow a little, and the info bar (which grows freely) repeats the count.
+const TILE_TEXT_GROWTH = 1.2;
+// Large text makes the info bar taller; one thumbnail fewer keeps the column clear of it.
+const LARGE_TEXT_SCALE = 1.3;
 
 const placesText = (count: number) => (count === 1 ? 'place' : 'places');
 
@@ -50,7 +54,9 @@ export function CityHero({ city, view, height, onOpenGallery }: CityHeroProps) {
   const navigation = useNavigation();
   // One credit sheet for the hero and the thumbnails: small photos show their credit here (DESIGN.md "Photo credit").
   const [credit, setCredit] = useState<{ photo: Photo; name: string } | null>(null);
-  const { hero, thumbs, placeCount, topCategories } = view;
+  const { hero, placeCount, topCategories } = view;
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
+  const thumbs = largeText ? view.thumbs.slice(0, view.thumbs.length - 1) : view.thumbs;
   const TopIcon = topCategories[0] ? CATEGORY_ICONS[topCategories[0]] : IconBuildingMonument;
 
   return (
@@ -85,10 +91,10 @@ export function CityHero({ city, view, height, onOpenGallery }: CityHeroProps) {
           {placeCount > 0 ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`All ${placeCount} ${placesText(placeCount)}`} onPress={onOpenGallery}>
               <GlassView tone="ink" radius="md" style={[styles.tile, styles.centre]}>
-                <Text variant="titleMedium" color="onGlassInk" style={styles.tabular}>
+                <Text variant="titleMedium" color="onGlassInk" maxFontSizeMultiplier={TILE_TEXT_GROWTH} style={styles.tabular}>
                   {placeCount}
                 </Text>
-                <Text variant="labelMedium" color="onGlassInk">
+                <Text variant="labelMedium" color="onGlassInk" maxFontSizeMultiplier={TILE_TEXT_GROWTH}>
                   {placesText(placeCount)}
                 </Text>
               </GlassView>

@@ -1,4 +1,4 @@
-import { CLUSTER_DISTANCE, layoutMap, MAP_PADDING } from '../src/features/catalogue/mapLayout';
+import { CLUSTER_DISTANCE, layoutMap, MAP_PADDING, SELECTED_CLEARANCE } from '../src/features/catalogue/mapLayout';
 
 const SIZE = { width: 300, height: 300 };
 const at = (key: string, lat: number | null, long: number | null) => ({ key, lat, long });
@@ -66,5 +66,54 @@ describe('layoutMap', () => {
 
   test('pins merge when they are closer than a pin is wide', () => {
     expect(CLUSTER_DISTANCE).toBeGreaterThanOrEqual(52); // DESIGN.md: 52 dp bubbles and photo pins
+  });
+
+  // A dense city centre (like Paris): a grid of places about 300 m apart, plus a wider ring.
+  const dense = [
+    ...Array.from({ length: 60 }, (_, i) => at(`c${i}`, 48.85 + (i % 8) * 0.0027, 2.33 + Math.floor(i / 8) * 0.004)),
+    ...Array.from({ length: 12 }, (_, i) => at(`r${i}`, 48.86 + 0.05 * Math.sin(i), 2.35 + 0.07 * Math.cos(i))),
+  ];
+  const BIG = { width: 340, height: 440 };
+  const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  test('no two markers overlap, even in a dense centre', () => {
+    const { markers } = layoutMap(dense, BIG, null);
+    for (const [i, a] of markers.entries()) {
+      for (const b of markers.slice(i + 1)) {
+        expect(distance(a, b)).toBeGreaterThanOrEqual(CLUSTER_DISTANCE);
+      }
+    }
+  });
+
+  test('every place is still on the map exactly once', () => {
+    const { markers } = layoutMap(dense, BIG, 'c20');
+    const keys = markers.flatMap(m => (m.kind === 'pin' ? [m.item.key] : m.items.map(i => i.key)));
+    expect(keys.sort()).toEqual(dense.map(p => p.key).sort());
+  });
+
+  test('markers stand clear of the larger selected pin, which keeps its real position', () => {
+    const plain = layoutMap(dense, BIG, null);
+    const { markers } = layoutMap(dense, BIG, 'c20');
+    const selected = markers.find(m => m.kind === 'pin' && m.item.key === 'c20');
+    const before = plain.markers.flatMap(m => (m.kind === 'pin' ? [m] : [])).find(m => m.item.key === 'c20');
+    expect(selected).toBeDefined();
+    if (before) {
+      expect(selected).toMatchObject({ x: before.x, y: before.y });
+    }
+    for (const m of markers) {
+      if (m !== selected) {
+        expect(distance(m, selected!)).toBeGreaterThanOrEqual(SELECTED_CLEARANCE);
+      }
+    }
+  });
+
+  test('markers stay inside the frame', () => {
+    const { markers } = layoutMap(dense, BIG, 'c20');
+    for (const m of markers) {
+      expect(m.x).toBeGreaterThanOrEqual(CLUSTER_DISTANCE / 2);
+      expect(m.x).toBeLessThanOrEqual(BIG.width - CLUSTER_DISTANCE / 2);
+      expect(m.y).toBeGreaterThanOrEqual(CLUSTER_DISTANCE / 2);
+      expect(m.y).toBeLessThanOrEqual(BIG.height - CLUSTER_DISTANCE / 2);
+    }
   });
 });
