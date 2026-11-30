@@ -7,6 +7,11 @@ import { metresBetween } from './showcasePlaces';
 export const CLUSTER_DISTANCE = 52;
 /** The selected pin is 68 dp: other markers keep their centres this far from it (half of each, side by side). */
 export const SELECTED_CLEARANCE = (68 + CLUSTER_DISTANCE) / 2;
+/**
+ * The selected pin's name label, relative to the pin's centre: below the 68 dp pin and its pointer, up to 200 dp
+ * wide (MapPreview draws it from these). Its real width depends on the name, so the widest is kept clear.
+ */
+export const SELECTED_LABEL = { top: 68 / 2 + 5, height: 36, width: 200 };
 /** Keeps a whole pin (and its pointer) inside the frame. */
 export const MAP_PADDING = 44;
 /** A place further from the middle than this many "typical" distances is a day trip: counted, not drawn. */
@@ -53,34 +58,51 @@ interface Group {
 
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Merges the closest pair of groups closer than a pin is wide, until no two overlap. */
-function mergeOverlaps(groups: Group[]): boolean {
+/**
+ * One greedy pass: each group joins the first earlier group it overlaps. A grid of pin-sized cells means only
+ * neighbouring cells are compared, so a pass is about linear in the number of places.
+ */
+function mergePass(groups: Group[]): { groups: Group[]; merged: boolean } {
+  const cellOf = (g: Group) => [Math.floor(g.x / CLUSTER_DISTANCE), Math.floor(g.y / CLUSTER_DISTANCE)];
+  const grid = new Map<string, Group[]>();
+  const kept: Group[] = [];
   let merged = false;
-  for (;;) {
-    let best: [number, number] | null = null;
-    let bestDistance = CLUSTER_DISTANCE;
-    for (let i = 0; i < groups.length; i++) {
-      for (let j = i + 1; j < groups.length; j++) {
-        const d = apart(groups[i], groups[j]);
-        if (d < bestDistance) {
-          best = [i, j];
-          bestDistance = d;
-        }
+  for (const group of groups) {
+    const [cx, cy] = cellOf(group);
+    let target: Group | undefined;
+    for (let dx = -1; dx <= 1 && !target; dx++) {
+      for (let dy = -1; dy <= 1 && !target; dy++) {
+        target = grid.get(`${cx + dx},${cy + dy}`)?.find(other => apart(other, group) < CLUSTER_DISTANCE);
       }
     }
-    if (!best) {
-      return merged;
+    if (target) {
+      // Weighted by size, so a big bubble barely moves when one more place joins it. (Its grid cell may now be
+      // stale; that only matters within this pass, and a pass with no merges moves nothing, so its check is exact.)
+      const total = target.members.length + group.members.length;
+      target.x = (target.x * target.members.length + group.x * group.members.length) / total;
+      target.y = (target.y * target.members.length + group.y * group.members.length) / total;
+      target.members = [...target.members, ...group.members].sort((m, n) => m - n);
+      merged = true;
+      continue;
     }
-    const [a, b] = [groups[best[0]], groups[best[1]]];
-    const total = a.members.length + b.members.length;
-    // Weighted by size, so a big bubble barely moves when one more place joins it.
-    groups[best[0]] = {
-      members: [...a.members, ...b.members].sort((m, n) => m - n),
-      x: (a.x * a.members.length + b.x * b.members.length) / total,
-      y: (a.y * a.members.length + b.y * b.members.length) / total,
-    };
-    groups.splice(best[1], 1);
-    merged = true;
+    kept.push(group);
+    const key = `${cx},${cy}`;
+    grid.set(key, [...(grid.get(key) ?? []), group]);
+  }
+  return { groups: kept, merged };
+}
+
+/** Merges groups closer than a pin is wide until no two overlap. */
+function mergeOverlaps(groups: Group[]): { groups: Group[]; merged: boolean } {
+  let current = groups;
+  let mergedAny = false;
+  for (;;) {
+    const pass = mergePass(current);
+    current = pass.groups;
+    if (!pass.merged) {
+      return { groups: current, merged: mergedAny };
+    }
+    mergedAny = true;
   }
 }
 
@@ -96,6 +118,14 @@ function makeRoom(groups: Group[], selected: { x: number; y: number } | null, si
       const [ux, uy] = d === 0 ? [0, -1] : [(x - selected.x) / d, (y - selected.y) / d];
       x = selected.x + ux * SELECTED_CLEARANCE;
       y = selected.y + uy * SELECTED_CLEARANCE;
+    }
+    if (selected) {
+      // Under the name label: move below it, so the label never hides a marker.
+      const labelTop = selected.y + SELECTED_LABEL.top - half;
+      const labelBottom = selected.y + SELECTED_LABEL.top + SELECTED_LABEL.height + half;
+      if (Math.abs(x - selected.x) < SELECTED_LABEL.width / 2 + half && y > labelTop && y < labelBottom) {
+        y = labelBottom;
+      }
     }
     x = Math.min(Math.max(x, half), size.width - half);
     y = Math.min(Math.max(y, half), size.height - half);
@@ -119,9 +149,12 @@ function cluster<T extends Located>(
   // The selected place stays alone and where it really is, so it never disappears into a bubble.
   const selectedIndex = points.findIndex(p => p.item.key === selectedKey);
   const selected = selectedIndex >= 0 ? points[selectedIndex] : null;
-  const groups: Group[] = points.flatMap((p, i) => (i === selectedIndex ? [] : [{ members: [i], x: p.x, y: p.y }]));
+  let groups: Group[] = points.flatMap((p, i) => (i === selectedIndex ? [] : [{ members: [i], x: p.x, y: p.y }]));
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const merged = mergeOverlaps(groups);
+    const result = mergeOverlaps(groups);
+    groups = result.groups;
+    const merged = result.merged;
+    // shortcut: a pushed-aside marker can sit up to ~60 dp from its true spot; only the selected pin is exact.
     const moved = makeRoom(groups, selected, size);
     if (!merged && !moved) {
       break;
@@ -136,6 +169,16 @@ function cluster<T extends Located>(
     );
   }
   return markers;
+}
+
+/**
+ * Which place a tap on a bubble selects: the first one after the current selection (in the places' own order),
+ * wrapping round. Always picking the first member would bounce between two places and never reach the rest.
+ */
+export function nextInCluster<T extends Located>(members: T[], places: T[], selectedKey: string | null): string {
+  const order = (key: string | null) => places.findIndex(p => p.key === key);
+  const current = order(selectedKey);
+  return (members.find(m => order(m.key) > current) ?? members[0]).key;
 }
 
 /** Projects places with real coordinates into a width × height frame, north up, keeping true proportions. */

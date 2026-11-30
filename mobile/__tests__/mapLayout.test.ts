@@ -1,4 +1,4 @@
-import { CLUSTER_DISTANCE, layoutMap, MAP_PADDING, SELECTED_CLEARANCE } from '../src/features/catalogue/mapLayout';
+import { CLUSTER_DISTANCE, layoutMap, MAP_PADDING, nextInCluster, SELECTED_CLEARANCE, SELECTED_LABEL, type Marker } from '../src/features/catalogue/mapLayout';
 
 const SIZE = { width: 300, height: 300 };
 const at = (key: string, lat: number | null, long: number | null) => ({ key, lat, long });
@@ -102,9 +102,48 @@ describe('layoutMap', () => {
     }
     for (const m of markers) {
       if (m !== selected) {
-        expect(distance(m, selected!)).toBeGreaterThanOrEqual(SELECTED_CLEARANCE);
+        expect(distance(m, selected!)).toBeGreaterThanOrEqual(SELECTED_CLEARANCE - 1e-9); // floating-point slack
       }
     }
+  });
+
+  test("markers never sit under the selected pin's name label", () => {
+    const { markers } = layoutMap(dense, BIG, 'c20');
+    const selected = markers.find(m => m.kind === 'pin' && m.item.key === 'c20')!;
+    const half = CLUSTER_DISTANCE / 2;
+    for (const m of markers) {
+      if (m === selected) {
+        continue;
+      }
+      const besideLabel = Math.abs(m.x - selected.x) >= SELECTED_LABEL.width / 2 + half;
+      const clearVertically = m.y <= selected.y + SELECTED_LABEL.top - half || m.y >= selected.y + SELECTED_LABEL.top + SELECTED_LABEL.height + half;
+      expect(besideLabel || clearVertically).toBe(true);
+    }
+  });
+
+  test('tapping a bubble again and again reaches every place in it', () => {
+    const close = [at('a', 48.86, 2.35), at('b', 48.86001, 2.35001), at('c', 48.86002, 2.35), at('far', 48.9, 2.4)];
+    let selected: string | null = 'far';
+    const seen = new Set<string>();
+    for (let tap = 0; tap < 6; tap++) {
+      const bubble: Marker<ReturnType<typeof at>> | undefined = layoutMap(close, SIZE, selected).markers.find(m => m.kind === 'cluster');
+      if (bubble?.kind !== 'cluster') {
+        break; // the last two are now a pin each side of the selected one
+      }
+      selected = nextInCluster(bubble.items, close, selected);
+      seen.add(selected);
+    }
+    expect([...seen].sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  test('lays out a big city quickly enough to re-run on every pin tap', () => {
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const many = Array.from({ length: 400 }, (_, i) => at(`p${i}`, 48.82 + random() * 0.08, 2.25 + random() * 0.17));
+    const started = Date.now();
+    const { markers } = layoutMap(many, BIG, 'p7');
+    expect(Date.now() - started).toBeLessThan(150); // was about 1.7 s with the closest-pair search
+    expect(markers.flatMap(m => (m.kind === 'pin' ? [m.item] : m.items))).toHaveLength(400);
   });
 
   test('markers stay inside the frame', () => {

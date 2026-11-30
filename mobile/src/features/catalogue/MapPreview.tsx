@@ -6,7 +6,7 @@ import { IconInfoCircle, strokeFor } from '../../components/icons';
 import { Text } from '../../components/Text';
 import { elevation } from '../../theme/elevation';
 import { useTheme } from '../../theme/useTheme';
-import { layoutMap, type Marker } from './mapLayout';
+import { layoutMap, nextInCluster, SELECTED_LABEL, type Marker } from './mapLayout';
 import type { ShowcasePlace } from './showcasePlaces';
 
 interface MapPreviewProps {
@@ -24,7 +24,8 @@ const SELECTED = 68;
 const RING = 3;
 const POINTER = 10;
 const LABEL_ICON = 16;
-const LABEL_WIDTH = 200;
+// The layout keeps other markers out of this label's way, so both read the same numbers.
+const LABEL_WIDTH = SELECTED_LABEL.width;
 
 function PinMarker({ marker, selected, onSelect }: { marker: Extract<Marker<ShowcasePlace>, { kind: 'pin' }>; selected: boolean; onSelect: () => void }) {
   const { colors, rounded, spacing, scheme } = useTheme();
@@ -49,7 +50,7 @@ function PinMarker({ marker, selected, onSelect }: { marker: Extract<Marker<Show
       <View style={[styles.pointer, { backgroundColor: selected ? colors.onAccent : colors.mapPin }]} />
       {selected ? (
         // Absolute and centred under the pin, so a long name never moves the pin off its real point.
-        <View pointerEvents="none" style={[styles.labelSlot, { top: size + POINTER / 2, left: (size - LABEL_WIDTH) / 2 }]}>
+        <View pointerEvents="none" style={[styles.labelSlot, { top: size / 2 + SELECTED_LABEL.top, left: (size - LABEL_WIDTH) / 2 }]}>
           <View style={[{ borderRadius: rounded.pill, backgroundColor: colors.surfaceContainerLowest, paddingHorizontal: spacing[3], paddingVertical: spacing[1] }, elevation(scheme, 1)]}>
             <Text variant="titleSmall" numberOfLines={1}>
               {item.name}
@@ -110,7 +111,7 @@ export function MapPreview({ places, selectedKey, onSelect, style }: MapPreviewP
             marker.kind === 'pin' ? (
               <PinMarker key={marker.item.key} marker={marker} selected={marker.item.key === selectedKey} onSelect={() => onSelect(marker.item.key)} />
             ) : (
-              <ClusterMarker key={marker.items.map(i => i.key).join('|')} marker={marker} onSelect={() => onSelect(marker.items[0].key)} />
+              <ClusterMarker key={marker.items.map(i => i.key).join('|')} marker={marker} onSelect={() => onSelect(nextInCluster(marker.items, places, selectedKey))} />
             ),
           )
         : null}

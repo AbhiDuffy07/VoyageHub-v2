@@ -170,7 +170,8 @@ function CityPage({ city, onPlan }: { city: CityFile; onPlan: () => void }) {
       {/* Past the hero, the page scrolls under the status bar: give the icons the page colour behind them. */}
       {pastHero ? <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: sheet }]} /> : null}
       <View pointerEvents="box-none" style={[styles.sticky, { left: spacing.gutter, right: spacing.gutter, bottom: insets.bottom + spacing[4] }]}>
-        <Button label="Plan a trip here" onPress={onPlan} />
+        {/* The Planner only offers plannable cities: from any other, it would open with nothing chosen. */}
+        {city.tier === 'plannable' ? <Button label="Plan a trip here" onPress={onPlan} /> : <Button label="AI plans not ready for this city yet" onPress={onPlan} disabled />}
       </View>
     </View>
   );
@@ -211,7 +212,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   row: { flexDirection: 'row' },
   grabber: { width: GRABBER_WIDTH, height: GRABBER_HEIGHT, alignSelf: 'center' },
-  tab: { minHeight: TAB_HEIGHT, justifyContent: 'center' },
+  tab: { minHeight: TAB_HEIGHT, minWidth: TAB_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   sticky: { position: 'absolute' },
   statusBar: { position: 'absolute', top: 0, left: 0, right: 0 },
   back: { position: 'absolute' },

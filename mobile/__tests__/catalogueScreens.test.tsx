@@ -302,6 +302,13 @@ describe('City', () => {
     expect(await screen.findByRole('button', { name: 'Change destination' })).toBeOnTheScreen();
   });
 
+  test('a browse-only city says AI plans are not ready instead of opening an empty planner', async () => {
+    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, tier: 'browse_only' } } });
+
+    expect(await screen.findByRole('button', { name: 'AI plans not ready for this city yet' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Plan a trip here' })).toBeNull();
+  });
+
   test('has a heart on its hero that, signed out, opens sign-in', async () => {
     const user = await openCity(JAIPUR);
 
