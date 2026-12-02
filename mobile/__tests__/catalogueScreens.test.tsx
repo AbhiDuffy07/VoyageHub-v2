@@ -142,12 +142,18 @@ describe('Explore', () => {
     expect(await screen.findByTestId('screen-login')).toBeOnTheScreen();
   });
 
-  test('the map view is shown as coming soon, not as a dead button', async () => {
+  test('the map view shows the same places on a labelled map preview, with a card to open the city', async () => {
     mockCatalogue({ ...INDEX, ...JAIPUR });
+    const user = userEvent.setup();
     await render(<App />);
-    await userEvent.setup().press(tab('Explore'));
+    await user.press(tab('Explore'));
 
-    expect(await screen.findByRole('tab', { name: 'Map, coming soon' })).toBeDisabled();
+    await user.press(await screen.findByRole('tab', { name: 'Map' }));
+
+    expect(screen.getByRole('tab', { name: 'Map' })).toBeSelected();
+    expect(screen.getByText('Map preview')).toBeOnTheScreen();
+    await user.press(within(screen.getByTestId('map-place-card')).getByRole('button', { name: 'Open Jaipur' }));
+    expect(await screen.findByRole('header', { name: 'Jaipur' })).toBeOnTheScreen();
   });
 
   test('search filters cities by name and counts them, and finds loaded places too', async () => {
@@ -175,61 +181,155 @@ describe('Explore', () => {
 });
 
 describe('City', () => {
+  const tabButton = (name: string) => screen.getByRole('tab', { name });
+
   // Home and Explore load the 12 featured city files up front (about 163 KB); other cities load when opened.
-  test('shows every section of a city, with its credits', async () => {
+  test('shows the hero, the info bar and the summary, with its credit', async () => {
     await openCity(JAIPUR);
 
-    expect(await screen.findByText(/capital and largest city/)).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'Jaipur' })).toBeOnTheScreen();
-    expect(screen.getByText(/Photo of Jagat Shiromani Temple/)).toBeOnTheScreen();
-    expect(screen.getByText('Amber Fort')).toBeOnTheScreen();
-    expect(screen.getByText('Afternoon around Hawa Mahal')).toBeOnTheScreen();
-    expect(screen.getByText('Sights · Foreign visitors')).toBeOnTheScreen();
-    expect(screen.getByText('approximately ₹100–₹200')).toBeOnTheScreen();
-    expect(screen.getByText(/Check on the official site/)).toBeOnTheScreen();
-    expect(screen.getByText(/By RTDC bus/)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Uber' })).toBeOnTheScreen();
-    expect(screen.getByText('Availability varies by city.')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Jaipur' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Photo of Jagat Shiromani Temple')).toBeOnTheScreen();
+    expect(screen.getByText(/capital and largest city/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Read more' })).toBeOnTheScreen();
+    expect(screen.getByText('Based on Wikipedia · CC BY-SA 4.0')).toBeOnTheScreen();
+    expect(tabButton('Overview')).toBeSelected();
   });
 
-  test('has a heart in its header that, signed out, opens sign-in', async () => {
-    const user = await openCity({ 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
+  test('one place count everywhere: info bar, gallery tile and the "All" chip', async () => {
+    const user = await openCity(JAIPUR);
+
+    expect(await screen.findByText('2 places')).toBeOnTheScreen(); // info bar
+    await user.press(screen.getByRole('button', { name: 'All 2 places' })); // gallery tile opens Attractions
+
+    expect(tabButton('Attractions')).toBeSelected();
+    const all = screen.getByRole('button', { name: 'All' });
+    expect(all).toBeSelected();
+    expect(within(all).getByText('2')).toBeOnTheScreen();
+  });
+
+  test('shows square units as people read them, the first two sentences, and "Read more" opens the full text', async () => {
+    const summary = { ...jaipur.summary, text: 'One covers 467 km2. Two is short. Three is hidden.' };
+    const user = await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, summary } } });
+
+    expect(await screen.findByText('One covers 467 km². Two is short.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Three is hidden/)).not.toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Read more' }));
+    expect(screen.getByText('One covers 467 km². Two is short. Three is hidden.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  test('has no "Read more" when the whole summary is already shown', async () => {
+    const summary = { ...jaipur.summary, text: 'Only one short sentence.' };
+    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, summary } } });
+
+    expect(await screen.findByText('Only one short sentence.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Read more' })).not.toBeOnTheScreen();
+  });
+
+  test('never shows ready-made plans or prices', async () => {
+    await openCity(JAIPUR);
+    await screen.findByRole('header', { name: 'Jaipur' });
+
+    expect(screen.queryByText('Afternoon around Hawa Mahal')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/approximately/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(/Ready-made plans|Approximate prices/)).not.toBeOnTheScreen();
+  });
+
+  test('keeps getting around, compact, when the catalogue has it', async () => {
+    await openCity(JAIPUR);
+
+    expect(await screen.findByRole('header', { name: 'Getting around' })).toBeOnTheScreen();
+    expect(screen.getByText(/By RTDC bus/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Uber' })).toBeOnTheScreen();
+  });
+
+  test('leaves getting around out when there is none', async () => {
+    const none = { ...jaipur, getting_around: { excerpt: null, ride_apps: null } };
+    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: none } });
+    await screen.findByRole('header', { name: 'Jaipur' });
+
+    expect(screen.queryByRole('header', { name: 'Getting around' })).not.toBeOnTheScreen();
+  });
+
+  test('Attractions: chips with real counts, and a grid where every photo has its credit and heart', async () => {
+    const user = await openCity(JAIPUR);
+    await user.press(await screen.findByRole('tab', { name: 'Attractions' }));
+
+    const forts = screen.getByRole('button', { name: 'Forts & palaces' });
+    expect(within(forts).getByText('1')).toBeOnTheScreen();
+    for (const name of ['Amber Fort', 'Dalaram Bagh']) {
+      expect(screen.getByRole('button', { name: `Photo credit for ${name}` })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: `Save ${name}` })).toBeOnTheScreen();
+    }
+
+    await user.press(forts);
+    expect(screen.queryByRole('button', { name: 'Save Dalaram Bagh' })).not.toBeOnTheScreen();
+  });
+
+  test("reads the catalogue's own category when the file has one", async () => {
+    const raw = JSON.parse(JSON.stringify(jaipur));
+    raw.places[1].category = 'parks_gardens';
+    const user = await openCity({ 'v1/cities/jaipur.json': { status: 200, body: raw } });
+    await user.press(await screen.findByRole('tab', { name: 'Attractions' }));
+
+    expect(screen.getByRole('button', { name: 'Parks & gardens' })).toBeOnTheScreen();
+  });
+
+  test('a photo credit opens its source page', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const user = await openCity(JAIPUR);
+    await user.press(await screen.findByRole('tab', { name: 'Attractions' }));
+
+    await user.press(screen.getByRole('button', { name: 'Photo credit for Amber Fort' }));
+    await user.press(await screen.findByRole('button', { name: 'View on Wikimedia Commons' }));
+
+    expect(openURL).toHaveBeenCalledWith('https://commons.wikimedia.org/wiki/File:Jaipur_03-2016_04_Amber_Fort.jpg');
+    openURL.mockRestore();
+  });
+
+  test('Map: real places on a labelled map preview; a pin selects its place', async () => {
+    const user = await openCity(JAIPUR);
+    await user.press(await screen.findByRole('tab', { name: 'Map' }));
+    const map = screen.getByTestId('map-preview');
+    await act(async () => {
+      map.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 440 } } });
+    });
+
+    expect(within(map).getByText('Map preview')).toBeOnTheScreen();
+    await user.press(within(map).getByRole('button', { name: 'Dalaram Bagh' }));
+
+    expect(within(map).getByRole('button', { name: 'Dalaram Bagh' })).toBeSelected();
+    expect(within(screen.getByTestId('map-place-card')).getByText('Dalaram Bagh')).toBeOnTheScreen();
+  });
+
+  test('"Plan a trip here" opens the planner with the city filled in', async () => {
+    const user = await openCity(JAIPUR);
+
+    await user.press(await screen.findByRole('button', { name: 'Plan a trip here' }));
+
+    expect(await screen.findByRole('button', { name: 'Change destination' })).toBeOnTheScreen();
+  });
+
+  test('a browse-only city says AI plans are not ready instead of opening an empty planner', async () => {
+    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, tier: 'browse_only' } } });
+
+    expect(await screen.findByRole('button', { name: 'AI plans not ready for this city yet' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Plan a trip here' })).toBeNull();
+  });
+
+  test('has a heart on its hero that, signed out, opens sign-in', async () => {
+    const user = await openCity(JAIPUR);
 
     await user.press(await screen.findByRole('button', { name: 'Save Jaipur to favourites' }));
 
     expect(await screen.findByTestId('screen-login')).toBeOnTheScreen();
   });
 
-  test('a credit opens its source page', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    const user = await openCity({ 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
-
-    await user.press(await screen.findByRole('link', { name: /Amber Fort.*Opens the source page/ }));
-
-    expect(openURL).toHaveBeenCalledWith('https://commons.wikimedia.org/wiki/File:Jaipur_03-2016_04_Amber_Fort.jpg');
-    openURL.mockRestore();
-  });
-
-  test('says when a section has no data instead of hiding it', async () => {
-    const empty = { ...jaipur, price_bands: [], blocks: [] };
-    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: empty } });
-
-    expect(await screen.findByText('No price info yet.')).toBeOnTheScreen();
-    expect(screen.getByText('No ready-made plans yet.')).toBeOnTheScreen();
-  });
-
-  test('a single-price band reads as one amount, not "X to X"', async () => {
-    const one = { ...jaipur, price_bands: [{ ...jaipur.price_bands[0], low_minor: 5000, high_minor: 5000 }] };
-    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: one } });
-
-    expect(await screen.findByText('approximately ₹50')).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^approximately /).props.accessibilityLabel).not.toMatch(/ to /);
-  });
-
-  test('a city the pipeline has not finished checking says so', async () => {
+  test('a city the pipeline has not finished checking says so, and Back is still there', async () => {
     await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, tier: 'not_ready' } } });
 
     expect(await screen.findByText('Not enough checked info yet for this city.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
   });
 
   test('a city file that is not published says the same, not "error"', async () => {
@@ -246,6 +346,6 @@ describe('City', () => {
     mockCatalogue({ ...INDEX, 'v1/cities/jaipur.json': { status: 200, body: jaipur } });
     await user.press(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('Amber Fort')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Jaipur' })).toBeOnTheScreen();
   });
 });

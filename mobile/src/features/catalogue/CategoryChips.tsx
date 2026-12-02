@@ -2,9 +2,9 @@ import { useEffect, useRef, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Chip } from '../../components/Chip';
 import { IconCompass } from '../../components/icons';
+import type { CategoryKey } from '../../services/catalogue/categories';
 import { useTheme } from '../../theme/useTheme';
-import { CATEGORY_ICONS } from './categoryIcons';
-import { CATEGORY_LABELS, type CategoryKey } from './interimCategory';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from './categoryDisplay';
 
 export type CategoryFilter = CategoryKey | 'all';
 
@@ -18,10 +18,12 @@ interface CategoryChipsProps {
   onSelect: (filter: CategoryFilter) => void;
   /** The real number of places behind the selected chip (Explore's deck size). Left out on Home. */
   selectedCount?: number;
+  /** A real count on every chip (City's Attractions, where the whole city is loaded). Wins over selectedCount. */
+  counts?: ReadonlyMap<CategoryFilter, number>;
 }
 
 /** "All" plus one chip per category, in one scrolling row. One chip is always selected, and kept in view. */
-export function CategoryChips({ categories, selected, onSelect, selectedCount }: CategoryChipsProps) {
+export function CategoryChips({ categories, selected, onSelect, selectedCount, counts }: CategoryChipsProps) {
   const { spacing } = useTheme();
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef(new Map<CategoryFilter, number>());
@@ -44,7 +46,7 @@ export function CategoryChips({ categories, selected, onSelect, selectedCount }:
         label={label}
         icon={icon}
         selected={selected === key}
-        count={selected === key ? selectedCount : undefined}
+        count={counts ? counts.get(key) : selected === key ? selectedCount : undefined}
         onPress={() => onSelect(key)}
       />
     </View>

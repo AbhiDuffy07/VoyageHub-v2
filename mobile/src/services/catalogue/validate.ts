@@ -11,6 +11,7 @@ import type {
   RideApp,
   Tier,
 } from './types';
+import { readCategory } from './categories';
 
 // The catalogue is our own pipeline's output, but it reaches the app over the network: everything is
 // checked here before a screen sees it. A broken file throws; a broken item inside a list is dropped;
@@ -154,7 +155,16 @@ function readPlace(raw: unknown): Place | null {
   if (!isObject(raw) || !isText(raw.key) || !isText(raw.name)) {
     return null;
   }
-  return { key: raw.key, name: raw.name, kind: textOrNull(raw.kind), ...readCoordinates(raw.lat, raw.long), photo: readPhoto(raw.photo) };
+  return {
+    key: raw.key,
+    name: raw.name,
+    kind: textOrNull(raw.kind),
+    ...readCoordinates(raw.lat, raw.long),
+    photo: readPhoto(raw.photo),
+    // A published null is a real answer ("no category"); a missing field or an unknown id is not, so the app decides.
+    category: raw.category === null ? null : readCategory(raw.category),
+    category_secondary: readCategory(raw.category_secondary) ?? null,
+  };
 }
 
 function readBlock(raw: unknown): Block | null {

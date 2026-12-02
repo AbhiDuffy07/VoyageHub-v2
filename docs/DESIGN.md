@@ -560,19 +560,24 @@ Motion is quick and physical, and nothing important exists only in motion.
 
 The active tab is a pill with icon and label: an ink pill with a lime icon and label in light mode, and a lime pill with ink in dark mode. Inactive tabs show the icon only and carry accessibility labels.
 
-**Categories** (interim list; a chip shows only when real places exist):
-| Category | Icon |
-|---|---|
-| Landmarks | `building-monument` |
-| Beaches & islands | `beach` |
-| Mountains & hikes | `mountain` |
-| Nature & parks (interim name until Track 3 finalises categories) | `trees` |
-| Temples & sacred sites | `building-pavilion` (chosen over a church icon to stay faith-neutral) |
-| Forts & palaces | `building-castle` |
-| Museums & art | `palette` (Tabler has no museum icon) |
-| Markets & food | `tools-kitchen-2` (hidden for now: 0 real places) |
-| Adventure & water sports | `kayak` |
-| All | `compass` |
+**Categories** (the catalogue's category ids, in display order; a chip shows only when real places exist). The app maps ids to these labels in one place, `mobile/src/features/catalogue/categoryDisplay.ts`:
+| Catalogue id | Label | Icon |
+|---|---|---|
+| `beaches` | Beaches & coast | `beach` |
+| `religious` | Temples & sacred sites | `building-pavilion` (chosen over a church icon to stay faith-neutral) |
+| `mountains` | Mountains & hikes | `mountain` |
+| `castles_palaces` | Forts & palaces | `building-castle` |
+| `nature` | Nature & wildlife | `trees` |
+| `parks_gardens` | Parks & gardens | `plant-2` |
+| `museums` | Museums & art | `palette` (Tabler has no museum icon) |
+| `historic_sites` | Historic sites | `building-arch` |
+| `landmarks` | Landmarks | `building-monument` |
+| `viewpoints` | Viewpoints | `binoculars` |
+| `markets` | Markets & bazaars | `building-store` |
+| `adventure` (also read as `activities`) | Adventure & activities | `kayak` |
+| `performing_arts` | Theatres & shows | `masks-theater` |
+| `entertainment` | Zoos & theme parks | `rollercoaster` |
+| All | All | `compass` |
 
 **Actions:** `search`, `adjustments-horizontal` (filters), `heart` / `heart-filled`, `info-circle` (photo credit), `map-pin`, `location` (my or example location), `share`, `dots-vertical`, `arrow-left`, `arrow-up-right` (open), `arrow-right`, `chevron-right`, `x`, `plus`, `minus`, `calendar`, `users`, `wallet`, `walk`, `clock`, `layout-cards` / `map-2` (Explore modes), `currency-rupee`, `sun`, `cloud`, `cloud-rain`, `cloud-fog`, `snowflake` (weather), `photo`, `shield-lock`, `help-circle`, `logout`, `trash`.
 
@@ -727,7 +732,7 @@ Wide photo cards (268 × 188) with the name, "{distance} km away · {category}" 
 - Counts (places, photos, cards in a category) are real numbers from the data.
 - "Near you" without location permission shows an example city, labelled "example location", with a "Use my location" button.
 - Maps show only real coordinates. A place without coordinates is a card without a pin.
-- **Categories (interim):** places are sorted by keywords in their real names; anything unmatched becomes Landmarks only if its catalogue kind is "see". This is a stopgap (see Follow-ups).
+- **Categories:** each place uses the catalogue's own `category` (and `category_secondary`, which also counts in that category's chip). A published `null` means no category, so the place is not a card. Only city files published before the field fall back to the interim keyword sorting (anything unmatched becomes Landmarks only if its catalogue kind is "see").
 - No place appears twice on one screen, gallery thumbnails included.
 
 ## v1 → v2 token migration
@@ -781,7 +786,7 @@ Screens that use removed roles (`headerBand`, ticket components, the serif) had 
 
 1. **Icons:** done in the apply-v2 foundation PR (Lucide replaced by Tabler, owner-approved 2026-11-28).
 2. **Catalogue pipeline:**
-   - add a real category field per place (to replace the keyword sorting);
+   - add a real category field per place (done in the pipeline; published after the Track 3 world run, and read by the app since the City v2 PR);
    - strip wiki markup from place names;
    - fix the Lucerne summary (vandalised Wikipedia text);
    - add a Taj Mahal place photo.

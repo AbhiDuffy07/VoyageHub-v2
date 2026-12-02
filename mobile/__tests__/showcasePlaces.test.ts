@@ -128,6 +128,22 @@ describe('buildShowcasePlaces', () => {
     expect(zoo.cardWorthy).toBe(false);
   });
 
+  it("uses the catalogue's category, and its secondary one, when the file publishes them", () => {
+    const [palace] = buildShowcasePlaces(
+      cityFile([place('see:a', 'Mysore Palace', { category: 'museums', category_secondary: 'castles_palaces' })]),
+    );
+    expect(palace).toMatchObject({ category: 'museums', secondaryCategory: 'castles_palaces' });
+  });
+
+  it('a place the catalogue gives no category is not a card, even if its name would match a keyword', () => {
+    expect(buildShowcasePlaces(cityFile([place('see:a', 'Mysore Palace', { category: null })]))).toEqual([]);
+  });
+
+  it('falls back to keywords only when the file has no category field', () => {
+    const [palace] = buildShowcasePlaces(cityFile([place('see:a', 'Mysore Palace')]));
+    expect(palace).toMatchObject({ category: 'castles_palaces', secondaryCategory: null });
+  });
+
   it('keeps a place with no coordinates (a card, never a map pin)', () => {
     const places = buildShowcasePlaces(cityFile([place('see:a', 'Mysore Palace', { lat: null, long: null })]));
     expect(places).toHaveLength(1);
