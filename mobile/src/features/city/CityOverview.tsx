@@ -9,7 +9,7 @@ import { useTheme } from '../../theme/useTheme';
 import { CATEGORY_ICONS, CATEGORY_LABELS } from '../catalogue/categoryDisplay';
 import { GridPlaceCard } from '../catalogue/GridPlaceCard';
 import { GettingAround } from './CitySections';
-import { creditLine, readableText, type CityView } from './cityView';
+import { creditLine, leadSentences, readableText, type CityView } from './cityView';
 
 interface CityOverviewProps {
   city: CityFile;
@@ -18,8 +18,6 @@ interface CityOverviewProps {
   onOpenCategory: (key: CategoryKey) => void;
 }
 
-// DESIGN.md City: a 2–3 line summary, then "Read more".
-const SUMMARY_LINES = 3;
 const ROW_CARD = 168;
 const ROW_LIMIT = 10;
 // A one-line link is 20 dp tall; this brings its touch target to 48 dp.
@@ -35,19 +33,22 @@ function Summary({ city }: { city: CityFile }) {
       </Text>
     );
   }
-  const { text, credit } = city.summary;
+  const { credit } = city.summary;
+  const full = readableText(city.summary.text);
+  const lead = leadSentences(full);
+  const canExpand = lead.length < full.length;
   return (
     <View style={{ gap: spacing[2], paddingHorizontal: spacing.gutter }}>
-      {/* The credited source text itself, shortened on screen: nothing is reworded or added. */}
-      <Text variant="bodyLarge" numberOfLines={open ? undefined : SUMMARY_LINES}>
-        {readableText(text)}
-      </Text>
+      {/* The credited source text itself, shortened on screen to its first sentences: nothing is reworded or added. */}
+      <Text variant="bodyLarge">{open || !canExpand ? full : lead}</Text>
       <View style={[styles.row, styles.wrap, { columnGap: spacing[4], rowGap: spacing[1] }]}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={LINK_SLOP} onPress={() => setOpen(value => !value)}>
-          <Text variant="labelLarge" style={styles.underline}>
-            {open ? 'Show less' : 'Read more'}
-          </Text>
-        </Pressable>
+        {canExpand ? (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={LINK_SLOP} onPress={() => setOpen(value => !value)}>
+            <Text variant="labelLarge" style={styles.underline}>
+              {open ? 'Show less' : 'Read more'}
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={`Summary: ${credit.attribution}. Opens the source page.`}

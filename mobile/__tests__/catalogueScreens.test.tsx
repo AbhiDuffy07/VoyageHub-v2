@@ -207,15 +207,23 @@ describe('City', () => {
     expect(within(all).getByText('2')).toBeOnTheScreen();
   });
 
-  test('shows square units as people read them, and "Read more" opens the full text', async () => {
-    const summary = { ...jaipur.summary, text: 'Jaipur covers 467 km2. '.repeat(20) };
+  test('shows square units as people read them, the first two sentences, and "Read more" opens the full text', async () => {
+    const summary = { ...jaipur.summary, text: 'One covers 467 km2. Two is short. Three is hidden.' };
     const user = await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, summary } } });
 
-    const text = await screen.findByText(/467 km²/);
-    expect(text).toHaveProp('numberOfLines', 3);
+    expect(await screen.findByText('One covers 467 km². Two is short.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Three is hidden/)).not.toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Read more' }));
-    expect(screen.getByText(/467 km²/).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('One covers 467 km². Two is short. Three is hidden.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  test('has no "Read more" when the whole summary is already shown', async () => {
+    const summary = { ...jaipur.summary, text: 'Only one short sentence.' };
+    await openCity({ 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, summary } } });
+
+    expect(await screen.findByText('Only one short sentence.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Read more' })).not.toBeOnTheScreen();
   });
 
   test('never shows ready-made plans or prices', async () => {

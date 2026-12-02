@@ -30,16 +30,16 @@ export interface CityView {
   thumbs: ShowcasePlace[];
   /** For the info bar ("Most: museums, landmarks"), by main category. */
   topCategories: CategoryKey[];
-  /** Places per category, main or secondary. Only categories with places are in it. */
+  /** Places per category, by main category only. Only categories with places are in it. */
   categoryCounts: Map<CategoryKey, number>;
   /** Categories with places, in the app's order: the Attractions chips. */
   categories: CategoryKey[];
   overviewRows: OverviewRow[];
 }
 
-/** A place belongs to a chip by its main or its secondary category. */
+/** A place belongs to a chip by its main category only, so every count in the app agrees. */
 export function inCategory(place: ShowcasePlace, filter: CategoryFilter): boolean {
-  return filter === 'all' || place.category === filter || place.secondaryCategory === filter;
+  return filter === 'all' || place.category === filter;
 }
 
 function heroOf(file: CityFile, hero: ShowcasePlace | null, shown: ShowcasePlace[]): CityHero | null {
@@ -60,19 +60,13 @@ export function buildCityView(file: CityFile): CityView {
   const onTop = new Set([hero?.key, ...thumbs.map(p => p.key)]);
 
   const categoryCounts = new Map<CategoryKey, number>();
-  const mainCounts = new Map<CategoryKey, number>();
   for (const place of shown) {
-    mainCounts.set(place.category, (mainCounts.get(place.category) ?? 0) + 1);
-    for (const key of new Set([place.category, place.secondaryCategory])) {
-      if (key) {
-        categoryCounts.set(key, (categoryCounts.get(key) ?? 0) + 1);
-      }
-    }
+    categoryCounts.set(place.category, (categoryCounts.get(place.category) ?? 0) + 1);
   }
   const categories = CATEGORY_ORDER.filter(key => categoryCounts.has(key));
   // Ties keep the app's category order (sort is stable).
-  const topCategories = CATEGORY_ORDER.filter(key => mainCounts.has(key))
-    .sort((a, b) => (mainCounts.get(b) ?? 0) - (mainCounts.get(a) ?? 0))
+  const topCategories = CATEGORY_ORDER.filter(key => categoryCounts.has(key))
+    .sort((a, b) => (categoryCounts.get(b) ?? 0) - (categoryCounts.get(a) ?? 0))
     .slice(0, TOP_CATEGORIES);
   const overviewRows = categories
     .map(key => ({ key, places: shown.filter(p => p.category === key && !onTop.has(p.key)), count: categoryCounts.get(key) ?? 0 }))
@@ -84,6 +78,27 @@ export function buildCityView(file: CityFile): CityView {
 /** Source text as people read it: "105.4 km2" → "105.4 km²". Only after a number, so names are left alone. */
 export function readableText(text: string): string {
   return text.replace(/(\d\s?(?:sq\s)?)(km|mi|m)2\b/g, '$1$2²');
+}
+
+const LEAD_SENTENCES = 2;
+const LEAD_MAX_CHARS = 320;
+
+/**
+ * The first one or two complete sentences (two only if they stay short), for the collapsed summary.
+ * shortcut: a full stop after a 1–2 letter word ("St.", "Dr.") is not treated as a sentence end; other abbreviations may split early.
+ */
+export function leadSentences(text: string): string {
+  const ends: number[] = [];
+  const stop = /[.!?]["')\]]*\s+(?=[A-Z"'(])/g;
+  for (let m = stop.exec(text); m; m = stop.exec(text)) {
+    const word = /(\S+)$/.exec(text.slice(0, m.index))?.[1] ?? '';
+    if (!/^[A-Za-z]{1,2}$/.test(word)) {
+      ends.push(m.index + m[0].trimEnd().length);
+    }
+  }
+  const fits = ends.filter((end, i) => i < LEAD_SENTENCES && (i === 0 || end <= LEAD_MAX_CHARS));
+  const end = fits.length ? fits[fits.length - 1] : text.length;
+  return text.slice(0, end);
 }
 
 /** "Based on Wikipedia · CC BY-SA 4.0"; any other source keeps its full attribution. */

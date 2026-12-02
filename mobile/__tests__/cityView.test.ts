@@ -1,4 +1,4 @@
-import { buildCityView, creditLine, inCategory, readableText } from '../src/features/city/cityView';
+import { buildCityView, creditLine, inCategory, leadSentences, readableText } from '../src/features/city/cityView';
 import { buildShowcase } from '../src/features/catalogue/showcase';
 import type { CategoryKey } from '../src/services/catalogue/categories';
 import type { CityFile, Credit, Photo, Place } from '../src/services/catalogue/types';
@@ -76,9 +76,9 @@ describe('buildCityView', () => {
     expect(view.topCategories).toEqual(['museums', 'landmarks']);
   });
 
-  test('a category counts places filed under it as main or secondary category', () => {
-    expect(view.categoryCounts.get('landmarks')).toBe(3); // Eiffel, Arc, and Opéra's secondary
-    expect(view.categoryCounts.get('castles_palaces')).toBe(2);
+  test('a category counts places by their main category only', () => {
+    expect(view.categoryCounts.get('landmarks')).toBe(2); // Eiffel, Arc; Opéra's secondary does not count
+    expect(view.categoryCounts.get('castles_palaces')).toBe(1); // Louvre's secondary does not count
     expect(view.categoryCounts.get('entertainment')).toBeUndefined(); // the zoo is not shown
     expect(view.categories).toEqual(['castles_palaces', 'museums', 'landmarks', 'performing_arts']);
   });
@@ -90,7 +90,7 @@ describe('buildCityView', () => {
       ['museums', ['see:rodin', 'see:louvre']],
     ]);
     const counts = Object.fromEntries(view.overviewRows.map(row => [row.key, row.count]));
-    expect(counts).toEqual({ castles_palaces: 2, museums: 3 }); // the row header still shows the full count
+    expect(counts).toEqual({ castles_palaces: 1, museums: 3 }); // the row header still shows the full count
   });
 
   test('a city with no shown places has no hero from places, no thumbs and a zero count', () => {
@@ -100,10 +100,10 @@ describe('buildCityView', () => {
 });
 
 describe('inCategory', () => {
-  test('matches the main or the secondary category; "all" matches everything', () => {
+  test('matches the main category only; "all" matches everything', () => {
     const [opera] = buildCityView(city('x', [place('see:opera', 'Opéra Garnier', 'performing_arts', 'landmarks')])).places;
     expect(inCategory(opera, 'performing_arts')).toBe(true);
-    expect(inCategory(opera, 'landmarks')).toBe(true);
+    expect(inCategory(opera, 'landmarks')).toBe(false);
     expect(inCategory(opera, 'museums')).toBe(false);
     expect(inCategory(opera, 'all')).toBe(true);
   });
@@ -127,5 +127,25 @@ describe('creditLine', () => {
 
   test('any other source keeps its full attribution', () => {
     expect(creditLine(credit('https://example.org/paris'))).toBe('From the article');
+  });
+});
+
+describe('leadSentences', () => {
+  test('keeps the first two complete sentences', () => {
+    expect(leadSentences('One. Two! Three? Four.')).toBe('One. Two!');
+  });
+
+  test('keeps only the first when two would be too long', () => {
+    const long = 'A'.repeat(200) + '. ' + 'B'.repeat(200) + '. Tail.';
+    expect(leadSentences(long)).toBe('A'.repeat(200) + '.');
+  });
+
+  test('returns the whole text when it is one sentence or has no sentence end', () => {
+    expect(leadSentences('Just one sentence.')).toBe('Just one sentence.');
+    expect(leadSentences('No end')).toBe('No end');
+  });
+
+  test('does not split inside numbers or after St.', () => {
+    expect(leadSentences('It covers 105.4 km². Saint St. Denis is north. More.')).toBe('It covers 105.4 km². Saint St. Denis is north.');
   });
 });
