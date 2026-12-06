@@ -22,6 +22,8 @@ interface RouteLayerProps {
 // DESIGN.md Motion: route-draw is 900 ms, ease-in-out. Reduced motion: no drawing, the line just appears.
 const DRAW_MS = 900;
 const LINE = 4;
+// The number sits in a fixed circle: it grows with the user's font size only a little.
+const PIN_TEXT_GROWTH = 1.2;
 const CASING = 8;
 const PIN = 28;
 const DOT = 16;
@@ -44,9 +46,13 @@ export function RouteLayer({ stops, size, drawn, pins = 'numbered' }: RouteLayer
   const legs = Math.min(drawn ?? points.length - 1, Math.max(points.length - 1, 0));
   const target = lengths[legs] ?? 0;
 
-  const shown = useSharedValue(reduceMotion === false ? 0 : target);
+  // Start empty until the setting is known (null), so the first draw animates from nothing; reduced motion jumps.
+  const shown = useSharedValue(reduceMotion === true ? target : 0);
   useEffect(() => {
-    shown.value = reduceMotion === false ? withTiming(target, { duration: DRAW_MS, easing: Easing.inOut(Easing.cubic) }) : target;
+    if (reduceMotion === null) {
+      return;
+    }
+    shown.value = reduceMotion ? target : withTiming(target, { duration: DRAW_MS, easing: Easing.inOut(Easing.cubic) });
   }, [shown, target, reduceMotion]);
   // The dash is the whole line; sliding its offset reveals it from the first stop on.
   const dash = useAnimatedProps(() => ({ strokeDashoffset: total - shown.value }));
@@ -90,7 +96,7 @@ export function RouteLayer({ stops, size, drawn, pins = 'numbered' }: RouteLayer
               elevation(scheme, 1),
             ]}
           >
-            <Text variant="labelMedium" color="onMapPin" style={styles.tabular}>
+            <Text variant="labelMedium" color="onMapPin" style={styles.tabular} maxFontSizeMultiplier={PIN_TEXT_GROWTH}>
               {index + 1}
             </Text>
           </View>

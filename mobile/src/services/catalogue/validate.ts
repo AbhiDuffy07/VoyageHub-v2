@@ -172,7 +172,8 @@ function readBlock(raw: unknown): Block | null {
     return null;
   }
   const stops = each(raw.stops, stop => (isObject(stop) && isText(stop.name) ? { name: stop.name } : null));
-  return { id: raw.id, slot: raw.slot, title: textOrNull(raw.title), intro: textOrNull(raw.intro), stops };
+  const minutes = typeof raw.minutes === 'number' && Number.isFinite(raw.minutes) && raw.minutes > 0 ? raw.minutes : null;
+  return { id: raw.id, slot: raw.slot, minutes, title: textOrNull(raw.title), intro: textOrNull(raw.intro), stops };
 }
 
 function readPriceBand(raw: unknown): PriceBand | null {

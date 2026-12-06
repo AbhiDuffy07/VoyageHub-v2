@@ -12,6 +12,8 @@ interface SegmentedControlProps<T extends string> {
 
 // DESIGN.md: pills, and every target at least 48dp.
 const MIN_HEIGHT = 48;
+// Three labels share one pill: they grow with the user's font size only so far (like the tab bar), so counts stay visible.
+const LABEL_MAX_SCALE = 1.3;
 
 /** A pill with one choice always selected, such as Upcoming · Past · Saved. */
 export function SegmentedControl<T extends string>({ label, options, value, onChange }: SegmentedControlProps<T>) {
@@ -31,9 +33,9 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, { borderRadius: rounded.pill, backgroundColor: selected ? colors.primary : undefined }]}
+            style={[styles.segment, { paddingHorizontal: spacing[3], borderRadius: rounded.pill, backgroundColor: selected ? colors.primary : undefined }]}
           >
-            <Text variant="labelLarge" color={selected ? 'onPrimary' : 'onSurface'}>
+            <Text variant="labelLarge" color={selected ? 'onPrimary' : 'onSurface'} numberOfLines={1} maxFontSizeMultiplier={LABEL_MAX_SCALE}>
               {option.label}
             </Text>
           </Pressable>
@@ -45,5 +47,6 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
-  segment: { flex: 1, minHeight: MIN_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  // Sized by the label, then sharing what is left: a long label (large text) is never broken mid-word.
+  segment: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: MIN_HEIGHT, alignItems: 'center', justifyContent: 'center' },
 });

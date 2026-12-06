@@ -65,6 +65,7 @@ describe('toIsoDate', () => {
 describe('countdown', () => {
   test.each([
     ['2027-03-12', 4, '2026-11-28', 'In 104 days'],
+    ['2100-12-31', 1, '2026-12-06', 'In 27,053 days'], // the latest start date the server takes
     ['2026-11-29', 2, '2026-11-28', 'Tomorrow'],
     ['2026-11-28', 2, '2026-11-28', 'Today'],
     ['2026-11-27', 2, '2026-11-28', 'On now'], // its last day

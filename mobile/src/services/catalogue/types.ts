@@ -63,6 +63,8 @@ export interface Place {
 export interface Block {
   id: string;
   slot: string;
+  /** The block's length; null when the file has none (the planner skips such a block). */
+  minutes: number | null;
   title: string | null;
   intro: string | null;
   stops: { name: string }[];

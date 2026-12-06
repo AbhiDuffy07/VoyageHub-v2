@@ -1,6 +1,8 @@
 // Trip dates are calendar days ("2026-03-12"), not moments: they are worked out in UTC so a phone's
 // time zone or daylight saving can never move a day.
 
+import { formatCount } from '../../components/formatCount';
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_MS = 86_400_000;
@@ -74,7 +76,7 @@ export function countdown(startIso: string | null, days: number, todayIso: strin
   }
   const until = Math.round((toUtc(parse(startIso)) - toUtc(parse(todayIso))) / DAY_MS);
   if (until > 1) {
-    return `In ${until} days`;
+    return `In ${formatCount(until)} days`;
   }
   if (until === 1) {
     return 'Tomorrow';

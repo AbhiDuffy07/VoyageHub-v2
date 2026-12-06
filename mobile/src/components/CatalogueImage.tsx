@@ -10,6 +10,8 @@ import { Text } from './Text';
 export const PHOTO_USER_AGENT = 'VoyageHub/0.1 (Android app; https://github.com/AbhiDuffy07/voyagehub-catalogue)';
 
 const ICON_SIZE = 24;
+// The words fit an 88 dp thumbnail: they grow with the user's font size only a little.
+const PLACEHOLDER_TEXT_GROWTH = 1.2;
 
 interface CatalogueImageProps {
   photo: Photo | null;
@@ -35,7 +37,7 @@ export function CatalogueImage({ photo, aspectRatio = 1, width, accessibilityLab
     return (
       <View style={[frame, styles.centre, { backgroundColor: colors.photoPlaceholder, gap: spacing[1] }]}>
         <IconPhotoOff size={ICON_SIZE} color={colors.onPhotoPlaceholder} />
-        <Text variant="bodySmall" color="onPhotoPlaceholder">
+        <Text variant="bodySmall" color="onPhotoPlaceholder" numberOfLines={2} maxFontSizeMultiplier={PLACEHOLDER_TEXT_GROWTH} style={styles.centreText}>
           {photo ? 'Photo unavailable' : 'No photo yet'}
         </Text>
       </View>
@@ -55,4 +57,4 @@ export function CatalogueImage({ photo, aspectRatio = 1, width, accessibilityLab
   );
 }
 
-const styles = StyleSheet.create({ centre: { alignItems: 'center', justifyContent: 'center' } });
+const styles = StyleSheet.create({ centre: { alignItems: 'center', justifyContent: 'center' }, centreText: { textAlign: 'center' } });

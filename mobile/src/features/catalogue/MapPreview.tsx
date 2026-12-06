@@ -38,6 +38,8 @@ const LABEL_ICON = 16;
 const LABEL_WIDTH = SELECTED_LABEL.width;
 // Height of the bottom strip that holds the badge and action pill: route stops are laid out above it.
 const BADGE_STRIP = 56;
+// Fixed-size chrome: its words grow with the user's font size only so far (like the tab bar), so they never overlap.
+const CHROME_TEXT_GROWTH = 1.3;
 
 function PinMarker({ marker, selected, onSelect }: { marker: Extract<Marker<ShowcasePlace>, { kind: 'pin' }>; selected: boolean; onSelect: () => void }) {
   const { colors, rounded, spacing, scheme } = useTheme();
@@ -111,7 +113,8 @@ export function MapPreview({ places, selectedKey, onSelect, style, route, drawn,
   };
   const routeSize = useMemo(() => ({ width: size.width, height: Math.max(size.height - BADGE_STRIP, 0) }), [size]);
   const shownItems: Located[] = route ?? places;
-  const offMap = route ? layoutRoute(route, routeSize).offMap : layout.offMap;
+  const routeOffMap = useMemo(() => (route ? layoutRoute(route, routeSize).offMap : 0), [route, routeSize]);
+  const offMap = route ? routeOffMap : layout.offMap;
   const pinned = shownItems.length - offMap - shownItems.filter(p => p.lat === null || p.long === null).length;
   const noun = route ? ['stop', 'stops'] : ['place', 'places'];
 
@@ -122,7 +125,7 @@ export function MapPreview({ places, selectedKey, onSelect, style, route, drawn,
       accessibilityLabel={`Map preview with ${pinned} ${pinned === 1 ? noun[0] : noun[1]}`}
       style={[styles.clip, { backgroundColor: colors.map, borderRadius: rounded.card }, style]}
     >
-      {route && routeSize.width > 0 && routeSize.height > 0 ? <RouteLayer stops={route} size={routeSize}drawn={drawn} pins={routePins} /> : null}
+      {route && routeSize.width > 0 && routeSize.height > 0 ? <RouteLayer stops={route} size={routeSize} drawn={drawn} pins={routePins} /> : null}
       {size.width > 0 && size.height > 0
         ? layout.markers.map(marker =>
             marker.kind === 'pin' ? (
@@ -134,7 +137,7 @@ export function MapPreview({ places, selectedKey, onSelect, style, route, drawn,
         : null}
       <GlassView radius="pill" style={[styles.badge, { left: spacing[3], bottom: spacing[3], paddingHorizontal: spacing[3], paddingVertical: spacing[2], gap: spacing[2] }]}>
         <IconInfoCircle size={LABEL_ICON} strokeWidth={strokeFor(LABEL_ICON)} color={colors.onGlass} />
-        <Text variant="labelLarge" color="onGlass">
+        <Text variant="labelLarge" color="onGlass" numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_GROWTH}>
           {label ?? (offMap > 0 ? `Map preview · ${offMap} further out` : 'Map preview')}
         </Text>
       </GlassView>

@@ -63,7 +63,7 @@ export function PhotoCard({
   height = DEFAULT_HEIGHT,
 }: PhotoCardProps) {
   const { colors, rounded, spacing, scheme } = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
   const [creditOpen, setCreditOpen] = useState(false);
   const SubtitleIcon = subtitleIcon;
   const grow = Math.min(Math.max(fontScale, 1), MAX_GROW);
@@ -82,7 +82,7 @@ export function PhotoCard({
   }
   return (
     // The background is what lets Android draw the card's shadow.
-    <View style={[{ width: width * grow, height: height * grow, borderRadius: rounded.photo, backgroundColor: colors.photoPlaceholder }, elevation(scheme, 1)]}>
+    <View style={[{ width: Math.min(width * grow, windowWidth - 2 * spacing.gutter), height: height * grow, borderRadius: rounded.photo, backgroundColor: colors.photoPlaceholder }, elevation(scheme, 1)]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? `${title}, ${subtitle}`}

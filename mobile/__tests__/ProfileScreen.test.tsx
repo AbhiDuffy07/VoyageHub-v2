@@ -71,9 +71,9 @@ describe('ProfileScreen', () => {
   test('three real counts: trips, saved places and saved cities', async () => {
     await renderProfile({ userId: 'u1', email: 'a@b.co' });
 
-    expect(await screen.findByLabelText('3 Trips')).toBeOnTheScreen();
-    expect(await screen.findByLabelText('14 Saved places')).toBeOnTheScreen();
-    expect(await screen.findByLabelText('1 Saved cities')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Trips: 3')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Saved places: 14')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Saved cities: 1')).toBeOnTheScreen(); // not "1 Saved cities"
   });
 
   test('a count that fails to load is a dash, never 0', async () => {
@@ -86,7 +86,7 @@ describe('ProfileScreen', () => {
     const page = Array.from({ length: 20 }, (_, i) => trip(`t${i}`));
     await renderProfile({ userId: 'u1', email: 'a@b.co' }, { ...BACKEND, 'GET /v1/trips?limit=20': ok({ trips: page, next_cursor: 'next' }) });
 
-    expect(await screen.findByLabelText('20+ Trips')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Trips: 20+')).toBeOnTheScreen();
   });
 
   test('no Notifications or Language rows; the theme follows the system', async () => {
@@ -138,5 +138,12 @@ describe('initial', () => {
     expect(initial('asha', 'z@b.co')).toBe('A');
     expect(initial(null, 'zoe@b.co')).toBe('Z');
     expect(initial(null, null)).toBe('?');
+  });
+
+  test('skips an emoji or symbol in front, never half a character', () => {
+    expect(initial('🌍 Wanderer', null)).toBe('W');
+    expect(initial('  ', 'émile@b.co')).toBe('É');
+    expect(initial('✈️✈️', null)).toBe('?');
+    expect(initial('अनन्या', null)).toBe('अ');
   });
 });

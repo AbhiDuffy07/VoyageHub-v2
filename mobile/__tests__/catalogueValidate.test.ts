@@ -80,8 +80,17 @@ describe('parseCity', () => {
     expect(city.title).toBe('Jaipur');
     expect(city.places.map(p => p.name)).toEqual(['Amber Fort', 'Dalaram Bagh']);
     expect(city.blocks).toHaveLength(1);
+    expect(city.blocks[0].minutes).toBe(207);
     expect(city.price_bands).toHaveLength(2);
     expect(city.getting_around.ride_apps?.apps.map(a => a.name)).toContain('Uber');
+  });
+
+  test('a block length that is missing, zero or not a number is null (the planner skips that block)', () => {
+    const raw = clone(jaipur);
+    for (const bad of [undefined, 0, -5, '207']) {
+      raw.blocks[0].minutes = bad;
+      expect(parseCity(raw, 'jaipur').blocks[0].minutes).toBeNull();
+    }
   });
 
   test('reads each place kind and its real coordinates', () => {

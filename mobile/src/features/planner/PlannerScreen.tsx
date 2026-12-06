@@ -14,7 +14,7 @@ import { Text } from '../../components/Text';
 import { TextField } from '../../components/TextField';
 import type { RootStackParamList } from '../../navigation/types';
 import { INTERESTS, type Interest, type Pace } from '../../services/backendTypes';
-import { useGetCitiesQuery } from '../../services/catalogueApi';
+import { useGetCitiesQuery, useGetCityQuery } from '../../services/catalogueApi';
 import type { IndexCity } from '../../services/catalogue/types';
 import { useAppSelector } from '../../store';
 import { elevation } from '../../theme/elevation';
@@ -22,6 +22,7 @@ import { useTheme } from '../../theme/useTheme';
 import { countryName, searchCities } from '../catalogue/search';
 import { formatTripDates, fromIsoDate, toIsoDate } from '../trips/dates';
 import { CURRENCIES, parseBudget } from './budget';
+import { checkedPlanDays } from './cityDays';
 import { BigStepper, DestinationCard, PlannerHeader, Question, STEP_COUNT, UpcomingSteps } from './PlannerParts';
 
 const MAX_DAYS = 14;
@@ -96,6 +97,8 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
 
   const plannable = (cities ?? []).filter(city => city.tier === 'plannable');
   const chosen = plannable.find(city => city.slug === chosenSlug) ?? null;
+  const { data: cityFile } = useGetCityQuery(chosen?.slug ?? '', { skip: !chosen });
+  const planDays = cityFile && cityFile.slug === chosen?.slug ? checkedPlanDays(cityFile.blocks) : 0;
   const results = query.trim() ? searchCities(plannable, query).slice(0, MAX_RESULTS) : [];
   const budget = parseBudget(budgetText, currency);
   const cityError = tried === 1 && !chosen ? 'Choose a city to plan.' : null;
@@ -154,7 +157,13 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
   }
 
   function handleContinue() {
-    if ((step === 1 && !chosen) || (step === 4 && !budget.ok)) {
+    if (!chosen) {
+      // Also past step 1: a city passed in from elsewhere may not be plannable.
+      setStep(1);
+      setTried(1);
+      return;
+    }
+    if (step === 4 && !budget.ok) {
       setTried(step);
       return;
     }
@@ -201,6 +210,9 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
       case 2:
         return (
           <Question title="How long is the trip?" hint="Count the first and last day. You can add dates later.">
+            {planDays > 0 ? (
+              <Text color="onSurfaceVariant">{`This city has plans for up to ${planDays} ${planDays === 1 ? 'day' : 'days'}. Longer trips get free days.`}</Text>
+            ) : null}
             <BigStepper noun="days" singular="day" value={days} min={MIN_DAYS} max={MAX_DAYS} onChange={setDays} />
             <View style={[styles.wrap, { gap: spacing[2] }]}>
               {QUICK_DAYS.map(quick => (

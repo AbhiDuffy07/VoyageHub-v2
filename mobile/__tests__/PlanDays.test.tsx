@@ -9,6 +9,8 @@ import jaipur from './fixtures/city-jaipur.json';
 
 jest.mock('../src/services/openLink', () => ({ openLink: jest.fn() }));
 
+const photoCredit = { author: 'B. Snapper', licence: 'CC BY 4.0', licence_url: null, attribution: 'Photo: B. Snapper, CC BY 4.0', source_url: 'https://commons.example/b' };
+const photo = { thumb_url: 'https://upload.example/amber.jpg', width: 800, height: 600, credit: photoCredit, caption: null };
 const credit = { author: 'A. Writer', licence: 'CC BY-SA 4.0', licence_url: null, attribution: 'Photo: A. Writer, CC BY-SA 4.0', source_url: 'https://commons.example/a' };
 
 const block = (overrides: Partial<PlanBlock> = {}): PlanBlock => ({
@@ -46,7 +48,7 @@ const WEATHER = {
 };
 const WEATHER_ROUTE = 'GET /v1/weather?lat=26.9850&lon=75.8510&dates=2099-03-12';
 
-async function renderDays(days: PlanDay[], { provider = 'groq', backend = {} as Record<string, BackendRoute>, saved = [] as string[] } = {}) {
+async function renderDays(days: PlanDay[], { provider = 'groq', backend = {} as Record<string, BackendRoute>, saved = [] as string[], credits = [credit] as (typeof credit)[] } = {}) {
   const mock = mockApp(
     { 'GET /v1/favourite-places': ok({ places: saved.map(key => ({ city_slug: 'jaipur', place_key: key, wikidata_qid: null, place_name: key, created_at: '2026-11-01T10:00:00Z' })) }), ...backend },
     { 'v1/cities/jaipur.json': { status: 200, body: jaipur } },
@@ -56,7 +58,7 @@ async function renderDays(days: PlanDay[], { provider = 'groq', backend = {} as 
       <PlanDays
         days={days}
         disclaimer="Costs are approximate catalogue estimates."
-        credits={[credit]}
+        credits={credits}
         provider={provider}
         citySlug="jaipur"
         countryIso="IN"
@@ -95,27 +97,41 @@ describe('PlanDays', () => {
     expect(screen.getByText(/km apart, too far to walk/)).toBeOnTheScreen();
   });
 
-  test('every stop of an AI plan is an AI suggestion, unless the user saved that place', async () => {
-    await renderDays([day()], { saved: ['see:amber-fort'] });
+  test('a saved place is tagged; stops and AI day titles carry no AI badge without a tip (owner: empty "AI suggestion")', async () => {
+    await renderDays([day({ title_from_ai: true })], { saved: ['see:amber-fort'] });
 
     expect(await screen.findByLabelText('From your saved places')).toBeOnTheScreen();
-    expect(screen.getAllByLabelText('AI suggestion')).toHaveLength(1); // Jal Mahal only
+    expect(screen.queryByLabelText('AI tip')).toBeNull();
+    expect(screen.queryByLabelText('AI suggestion')).toBeNull();
   });
 
-  test('a catalogue (rules) plan shows no AI tag at all, and says AI was not used', async () => {
-    await renderDays([day({ title_from_ai: false })], { provider: 'rules' });
+  test('a catalogue (rules) plan says AI was not used', async () => {
+    await renderDays([day()], { provider: 'rules' });
 
-    expect(screen.queryByLabelText('AI suggestion')).toBeNull();
     expect(screen.getByText('Made from checked catalogue plans (AI not used)')).toBeOnTheScreen();
   });
 
-  test('an AI note keeps its tag; a catalogue note has none', async () => {
-    await renderDays([day({ blocks: [block({ note: 'Go before 9 am.', note_from_ai: true, stops: [] }), block({ id: 'b2', note: 'Closed Mondays.', stops: [] })] })], {
-      provider: 'rules',
-    });
+  test('an AI note shows "AI tip" with the note itself; a catalogue note has no badge', async () => {
+    await renderDays([day({ blocks: [block({ note: 'Go before 9 am.', note_from_ai: true, stops: [] }), block({ id: 'b2', note: 'Closed Mondays.', stops: [] })] })]);
 
-    expect(screen.getAllByLabelText('AI suggestion')).toHaveLength(1);
+    expect(screen.getAllByLabelText('AI tip')).toHaveLength(1);
+    expect(screen.getByText('Go before 9 am.')).toBeOnTheScreen();
     expect(screen.getByText('Closed Mondays.')).toBeOnTheScreen();
+  });
+
+  test('a blank AI note shows no badge', async () => {
+    await renderDays([day({ blocks: [block({ note: '   ', note_from_ai: true, stops: [] })] })]);
+
+    expect(screen.queryByLabelText('AI tip')).toBeNull();
+  });
+
+  test('a stop photo has its own credit behind the (i)', async () => {
+    const stops = [{ name: 'Amber Fort', lat: 26.985, long: 75.851, minutes_min: 90, minutes_max: 120, photo }];
+    await renderDays([day({ blocks: [block({ stops })] })]);
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Photo credit for Amber Fort' }));
+
+    expect(screen.getByText('Photo by B. Snapper')).toBeOnTheScreen();
   });
 
   test('a dated trip gets a weather chip, the caption and the linked Open-Meteo credit', async () => {
@@ -180,11 +196,21 @@ describe('PlanDays', () => {
     expect(screen.getByText(/90–120 min/)).toBeOnTheScreen();
   });
 
-  test('ends with the budget card, the disclaimer and every credit', async () => {
+  test('ends with the budget card (disclaimer inside, once) and one "Photo credits" row that opens the list', async () => {
     await renderDays([day()]);
 
-    expect(screen.getByTestId('budget-card')).toBeOnTheScreen();
-    expect(screen.getByText('Costs are approximate catalogue estimates.')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('budget-card')).getByText(/Costs are approximate catalogue estimates\./)).toBeOnTheScreen();
+    expect(screen.getAllByText(/Costs are approximate catalogue estimates\./)).toHaveLength(1);
+    expect(screen.queryByText('Photo: A. Writer, CC BY-SA 4.0')).toBeNull();
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Photo credits, 1 photo' }));
+
     expect(screen.getByText('Photo: A. Writer, CC BY-SA 4.0')).toBeOnTheScreen();
+  });
+
+  test('no credits, no "Photo credits" row', async () => {
+    await renderDays([day()], { credits: [] });
+
+    expect(screen.queryByRole('button', { name: /Photo credits/ })).toBeNull();
   });
 });

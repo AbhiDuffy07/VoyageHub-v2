@@ -73,6 +73,24 @@ describe('deviceRegion and defaultSide', () => {
 
 describe('budgetStatus', () => {
   const sum = (low: number, high: number, currency = 'INR'): TripEstimate => ({ kind: 'sum', currency, lowMinor: low, highMinor: high, partial: false });
+  const floor = (low: number, high: number): TripEstimate => ({ kind: 'sum', currency: 'INR', lowMinor: low, highMinor: high, partial: true });
+
+  test('owner emulator case: Jaipur, 2 people, ₹12,000, one day unpriced: the bar uses the "From" figure, no over claim', () => {
+    // Found on the emulator: "From ₹8,880 of ₹12,000", full red bar, "May go over budget by up to ₹7,400".
+    // The total showed the low end (₹4,440 × 2) but the bar and warning used the high end (₹9,700 × 2 = ₹19,400).
+    const estimate = tripEstimate([day(1, side(444000, 970000)), day(2, null)], 'resident', 2);
+    expect(estimate).toEqual({ kind: 'sum', currency: 'INR', lowMinor: 888000, highMinor: 1940000, partial: true });
+    expect(budgetStatus(estimate, 1200000, 'INR')).toEqual({ kind: 'compared', state: 'unknown', share: 0.74 });
+  });
+
+  test('with prices missing, a floor inside the budget makes no claim, even when the high end is above it', () => {
+    expect(budgetStatus(floor(400, 500), 1000, 'INR')).toEqual({ kind: 'compared', state: 'unknown', share: 0.4 });
+    expect(budgetStatus(floor(800, 1200), 1000, 'INR')).toEqual({ kind: 'compared', state: 'unknown', share: 0.8 });
+  });
+
+  test('with prices missing, over only when the known prices alone are over, and then "at least"', () => {
+    expect(budgetStatus(floor(1100, 1200), 1000, 'INR')).toEqual({ kind: 'compared', state: 'over', overMinor: 100, atLeast: true, share: 1 });
+  });
 
   test('within budget, with what is left', () => {
     expect(budgetStatus(sum(400, 500), 1000, 'INR')).toEqual({ kind: 'compared', state: 'within', leftMinor: 500, share: 0.5 });
@@ -84,7 +102,7 @@ describe('budgetStatus', () => {
 
   test('over by the low end above the budget, the amount that is sure', () => {
     // Found on the emulator: "From ₹6,760 … Over budget by ₹11,550" used the high end.
-    expect(budgetStatus(sum(1100, 1600), 1000, 'INR')).toEqual({ kind: 'compared', state: 'over', overMinor: 100, share: 1 });
+    expect(budgetStatus(sum(1100, 1600), 1000, 'INR')).toEqual({ kind: 'compared', state: 'over', overMinor: 100, atLeast: false, share: 1 });
   });
 
   test('different currencies are never compared', () => {

@@ -46,6 +46,7 @@ export { default as IconMasksTheater } from '@tabler/icons-react-native/IconMask
 export { default as IconMinus } from '@tabler/icons-react-native/IconMinus';
 export { default as IconMountain } from '@tabler/icons-react-native/IconMountain';
 export { default as IconPalette } from '@tabler/icons-react-native/IconPalette';
+export { default as IconPhoto } from '@tabler/icons-react-native/IconPhoto';
 export { default as IconPhotoOff } from '@tabler/icons-react-native/IconPhotoOff';
 export { default as IconPlaneDeparture } from '@tabler/icons-react-native/IconPlaneDeparture';
 export { default as IconPlant2 } from '@tabler/icons-react-native/IconPlant2';

@@ -68,8 +68,6 @@ export const CONDITION_WORDS: Record<Condition, string> = {
   thunderstorm: 'Thunderstorm',
 };
 
-export type StopSource = 'saved' | 'ai' | null;
-
 const normalise = (name: string) => name.trim().toLowerCase();
 
 /**
@@ -84,12 +82,9 @@ export function savedStopNames(city: CityFile | undefined, saved: readonly Saved
   return new Set(city.places.filter(p => keys.has(p.key)).map(p => normalise(cleanName(p.name))));
 }
 
-/** "saved" when the user saved this place; otherwise "ai" when an AI made the plan; null for the rules plans. */
-export function stopSource(stopName: string, savedNames: ReadonlySet<string>, provider: string): StopSource {
-  if (savedNames.has(normalise(stopName))) {
-    return 'saved';
-  }
-  return provider === 'rules' ? null : 'ai';
+/** Whether the user saved this stop's place (names cleaned the same way as `savedStopNames`). */
+export function isSavedStop(stopName: string, savedNames: ReadonlySet<string>): boolean {
+  return savedNames.has(normalise(cleanName(stopName)));
 }
 
 /** Each place's category by its cleaned name, for the stop cards (the catalogue's own, or the interim sorting). */

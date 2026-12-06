@@ -169,6 +169,13 @@ describe('layoutRoute', () => {
     expect(Math.hypot(stops[0].x - stops[1].x, stops[0].y - stops[1].y)).toBeGreaterThanOrEqual(STOP_SPACING - 0.5);
   });
 
+  test('a far-away stop stays on the route, so pin numbers match the stop list (review finding)', () => {
+    const near = [at('a', 48.86, 2.35), at('b', 48.861, 2.351), at('c', 48.862, 2.352), at('d', 48.863, 2.353)];
+    const { stops, offMap } = layoutRoute([...near, at('far', 49.4, 2.8)], SIZE);
+    expect(stops.map(s => s.item.key)).toEqual(['a', 'b', 'c', 'd', 'far']);
+    expect(offMap).toBe(0);
+  });
+
   test('stops with no location are left out, and none is clustered', () => {
     const { stops, offMap } = layoutRoute([at('a', 48.86, 2.35), at('x', null, null), at('b', 48.87, 2.36)], SIZE);
     expect(stops).toHaveLength(2);

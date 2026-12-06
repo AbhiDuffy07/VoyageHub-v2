@@ -15,6 +15,8 @@ interface BudgetCardProps {
   budgetCurrency: string;
   /** The destination's ISO country, to choose local or visitor prices. */
   countryIso: string | null;
+  /** The plan's cost disclaimer from the server; shown once, here. */
+  disclaimer: string;
 }
 
 const ICON = 22;
@@ -66,22 +68,25 @@ function Warning({ children }: { children: ReactNode }) {
  * is no conversion yet); a total with missing prices is a floor ("From"). Tap the prices label to switch between
  * local and visitor prices (not saved).
  */
-export function BudgetCard({ days, travellers, budgetMinor, budgetCurrency, countryIso }: BudgetCardProps) {
+export function BudgetCard({ days, travellers, budgetMinor, budgetCurrency, countryIso, disclaimer }: BudgetCardProps) {
   const { colors, rounded, spacing } = useTheme();
-  const [side, setSide] = useState<PriceSide>(() => defaultSide(deviceRegion(), countryIso));
+  // Derived each render, so a country that arrives after the city file loads still picks the default.
+  const [userSide, setSide] = useState<PriceSide | null>(null);
+  const side = userSide ?? defaultSide(deviceRegion(), countryIso);
   const estimate = tripEstimate(days, side, travellers);
   const status = budgetStatus(estimate, budgetMinor, budgetCurrency);
   const other: PriceSide = side === 'resident' ? 'foreigner' : 'resident';
   const who = `${plural(travellers, 'person', 'people')}, ${plural(days.length, 'day', 'days')}`;
-  const over = status.kind === 'compared' && status.state !== 'within';
+  const over = status.kind === 'compared' && (status.state === 'over' || status.state === 'may-go-over');
   const budget = <MoneyText amountMinor={budgetMinor} currency={budgetCurrency} variant="titleMedium" />;
 
   return (
     <Card testID="budget-card">
       <View style={{ gap: spacing[3] }}>
-        <View style={[styles.row, { gap: spacing[2] }]}>
+        {/* Wraps: with large text the prices pill drops below the title instead of breaking "Budget" mid-word. */}
+        <View style={[styles.row, styles.wrap, { gap: spacing[2] }]}>
           <IconWallet size={ICON} strokeWidth={strokeFor(ICON)} color={colors.onSurface} />
-          <Text variant="titleMedium" accessibilityRole="header" style={styles.fill}>
+          <Text variant="titleMedium" accessibilityRole="header" style={styles.grow}>
             Budget
           </Text>
           <Pressable
@@ -119,13 +124,13 @@ export function BudgetCard({ days, travellers, budgetMinor, budgetCurrency, coun
             testID="budget-bar"
             style={[styles.bar, { height: BAR_HEIGHT, borderRadius: rounded.pill, backgroundColor: colors.surfaceContainerHigh }]}
           >
-            <View style={{ width: `${status.share * 100}%`, borderRadius: rounded.pill, backgroundColor: over ? colors.overBudget : colors.primary }} />
+            <View testID="budget-bar-fill" style={{ width: `${status.share * 100}%`, borderRadius: rounded.pill, backgroundColor: over ? colors.overBudget : colors.primary }} />
           </View>
         ) : null}
 
         {status.kind === 'compared' && status.state === 'over' ? (
           <Warning>
-            <Text color="overBudget">Over budget by </Text>
+            <Text color="overBudget">{status.atLeast ? 'Over budget by at least ' : 'Over budget by '}</Text>
             <MoneyText amountMinor={status.overMinor} currency={budgetCurrency} variant="bodyMedium" color="overBudget" />
           </Warning>
         ) : null}
@@ -144,10 +149,10 @@ export function BudgetCard({ days, travellers, budgetMinor, budgetCurrency, coun
         {status.kind === 'other-currency' ? <Text color="onSurfaceVariant">Different currencies, can&apos;t compare.</Text> : null}
         {status.kind === 'mixed-days' ? <Text color="onSurfaceVariant">The days are priced in different currencies, so there is no total.</Text> : null}
         {status.kind === 'no-estimate' ? <Text color="onSurfaceVariant">No price estimate for this plan yet.</Text> : null}
-        {estimate.kind === 'sum' && estimate.partial ? <Text color="onSurfaceVariant">Some prices missing.</Text> : null}
+        {estimate.kind === 'sum' && estimate.partial ? <Text color="onSurfaceVariant">Some prices missing; estimate may be higher.</Text> : null}
 
         <Text variant="bodySmall" color="onSurfaceVariant">
-          {`${who} · entry tickets and meals only, no stays or transport · estimate from your plan, so check prices before you book`}
+          {`${who} · entry tickets and meals only, no stays or transport. ${disclaimer}`}
         </Text>
       </View>
     </Card>
@@ -159,5 +164,6 @@ const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
   between: { justifyContent: 'space-between' },
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
   bar: { overflow: 'hidden', flexDirection: 'row' },
 });

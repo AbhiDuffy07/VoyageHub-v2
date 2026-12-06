@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
 import { Button } from '../../components/Button';
 import { CatalogueImage } from '../../components/CatalogueImage';
 import { IconButton } from '../../components/IconButton';
@@ -13,6 +13,8 @@ import { countryName } from '../catalogue/search';
 export const STEP_COUNT = 5;
 const SEGMENT_HEIGHT = 6;
 const THUMB = 56;
+// From this font scale "Change" moves under the city name, so "Destination" is never broken mid-word (as SectionHeader).
+const LARGE_TEXT_SCALE = 1.3;
 const BIG_BUTTON = 56;
 const BIG_ICON = 24;
 const ROW_ICON = 22;
@@ -49,6 +51,8 @@ export function PlannerHeader({ step, onClose }: { step: number; onClose: () => 
 export function DestinationCard({ city, onChange }: { city: IndexCity; onChange: () => void }) {
   const { colors, rounded, spacing, scheme } = useTheme();
   const country = countryName(city);
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
+  const change = <Button label="Change" variant="text" onPress={onChange} />;
   return (
     <View
       style={[
@@ -66,8 +70,9 @@ export function DestinationCard({ city, onChange }: { city: IndexCity; onChange:
           Destination
         </Text>
         <Text variant="titleMedium">{country ? `${city.title}, ${country}` : city.title}</Text>
+        {largeText ? <View style={styles.start}>{change}</View> : null}
       </View>
-      <Button label="Change" variant="text" onPress={onChange} />
+      {largeText ? null : change}
     </View>
   );
 }
@@ -178,6 +183,7 @@ export function Question({ title, hint, children }: { title: string; hint?: stri
 }
 
 const styles = StyleSheet.create({
+  start: { alignSelf: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
   centre: { alignItems: 'center', justifyContent: 'center' },

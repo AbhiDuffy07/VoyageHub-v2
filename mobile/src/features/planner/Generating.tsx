@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
@@ -26,6 +26,9 @@ interface GeneratingProps {
 
 const ROUTE_STOPS = 5;
 const MAP_HEIGHT = 300;
+// With large text the steps (the progress) would sit below the fold, so the map gives up some height.
+const LARGE_TEXT_SCALE = 1.3;
+const LARGE_TEXT_MAP_HEIGHT = 180;
 // The planner answers in one request, so the steps move on a clock; the last one waits for the real answer.
 const STEP_MS = 2400;
 const DISC = 28;
@@ -59,7 +62,7 @@ function StepRow({ state, text }: { state: StepState; text: string }) {
   })();
   const spoken = state === 'done' ? 'Done' : state === 'now' ? 'Now' : 'Next';
   return (
-    <View accessible accessibilityLabel={`${spoken}: ${text}`} style={[styles.row, { gap: spacing[4] }]}>
+    <View accessible accessibilityLabel={`${spoken}: ${text}`} accessibilityLiveRegion={state === 'now' ? 'polite' : 'none'} style={[styles.row, { gap: spacing[4] }]}>
       {disc}
       <Text color={state === 'todo' ? 'onSurfaceVariant' : 'onSurface'} style={styles.fill}>
         {text}
@@ -71,6 +74,7 @@ function StepRow({ state, text }: { state: StepState; text: string }) {
 /** Mockup 17: the map draws a route between real places while the plan is drafted. Nothing is saved yet. */
 export function Generating({ cityTitle, citySlug, days, interests, travellers, budgetMinor, currency, onStop }: GeneratingProps) {
   const { spacing } = useTheme();
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const { data: city } = useGetCityQuery(citySlug);
   const places = useMemo(() => (city ? buildShowcasePlaces(city) : []), [city]);
   const route = useMemo(() => generatingRoute(places, ROUTE_STOPS), [places]);
@@ -103,10 +107,10 @@ export function Generating({ cityTitle, citySlug, days, interests, travellers, b
           drawn={step}
           routePins="progress"
           label={`Map preview · places in ${cityTitle}`}
-          style={{ height: MAP_HEIGHT }}
+          style={{ height: largeText ? LARGE_TEXT_MAP_HEIGHT : MAP_HEIGHT }}
         />
         <View style={{ gap: spacing[2] }}>
-          <Text variant="headlineSmall" accessibilityRole="header" accessibilityLiveRegion="polite">
+          <Text variant="headlineSmall" accessibilityRole="header">
             {`Drafting your ${daysText} in ${cityTitle}`}
           </Text>
           <Text color="onSurfaceVariant">Picking real places and putting each day in one part of the city. This can take up to a minute.</Text>

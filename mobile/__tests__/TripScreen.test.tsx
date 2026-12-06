@@ -44,7 +44,9 @@ describe('TripScreen', () => {
     expect(screen.getByText('₹25,000')).toBeOnTheScreen();
     expect(screen.getByRole('tab', { name: /^Day 1, Thu 12 Mar/ })).toBeOnTheScreen();
     expect(screen.getByText('Day 1 · Forts and old streets')).toBeOnTheScreen();
-    expect(screen.getByText('Photo: A. Writer, CC BY-SA 4.0')).toBeOnTheScreen();
+    // Credits sit behind one "Photo credits" row (DESIGN-v2), not a plain list.
+    expect(screen.getByRole('button', { name: /^Photo credits, 1 photo/ })).toBeOnTheScreen();
+    expect(screen.queryByText('Photo: A. Writer, CC BY-SA 4.0')).toBeNull();
   });
 
   test('an undated trip says its dates are not set, and its tabs show only day numbers', async () => {

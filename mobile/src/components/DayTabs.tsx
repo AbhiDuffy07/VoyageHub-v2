@@ -26,6 +26,8 @@ const COLOUR_COUNT = 7;
 /** DESIGN.md Trip: up to 4 days share the width; longer trips scroll sideways. */
 const SHARED_WIDTH_MAX = 4;
 const SCROLL_TAB_WIDTH = 104;
+// Up to four tabs share one row: their words grow with the user's font size only so far, so dates are not cut.
+const TAB_TEXT_GROWTH = 1.3;
 const WEATHER_ICON = 16;
 const LOW_OPACITY = 0.6;
 
@@ -53,10 +55,10 @@ function WeatherChip({ weather, color }: { weather: WeatherDay; color: ColorName
   return (
     <View testID={`weather-${weather.date}`} style={[styles.row, { gap: spacing[1] }]}>
       {Icon ? <Icon size={WEATHER_ICON} strokeWidth={strokeFor(WEATHER_ICON)} color={colors[color]} /> : null}
-      <Text variant="labelMedium" color={color} style={styles.tabular}>
+      <Text variant="labelMedium" color={color} style={styles.tabular} maxFontSizeMultiplier={TAB_TEXT_GROWTH}>
         {degrees(weather.temp_max_c)}
       </Text>
-      <Text variant="labelMedium" color={color} style={[styles.tabular, { opacity: LOW_OPACITY }]}>
+      <Text variant="labelMedium" color={color} style={[styles.tabular, { opacity: LOW_OPACITY }]} maxFontSizeMultiplier={TAB_TEXT_GROWTH}>
         {`/${degrees(weather.temp_min_c)}`}
       </Text>
     </View>
@@ -106,9 +108,9 @@ export function DayTabs({ days, selected, onSelect, weather }: DayTabsProps) {
           elevation(scheme, 1),
         ]}
       >
-        <Text variant="titleMedium" color={text}>{`Day ${day}`}</Text>
+        <Text variant="titleMedium" color={text} maxFontSizeMultiplier={TAB_TEXT_GROWTH}>{`Day ${day}`}</Text>
         {weekdayDate ? (
-          <Text variant="bodySmall" color={subtext} numberOfLines={1}>
+          <Text variant="bodySmall" color={subtext} numberOfLines={1} maxFontSizeMultiplier={TAB_TEXT_GROWTH}>
             {weekdayDate}
           </Text>
         ) : null}

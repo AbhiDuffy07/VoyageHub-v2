@@ -51,13 +51,21 @@ export type BudgetStatus =
   | { kind: 'no-estimate' }
   | { kind: 'mixed-days' }
   | { kind: 'other-currency' }
-  /** Same currency, even the highest estimate fits: `leftMinor` is what stays unspent at worst. */
+  /** All prices known and even the highest estimate fits: `leftMinor` is what stays unspent at worst. */
   | { kind: 'compared'; state: 'within'; leftMinor: number; share: number }
-  /** `over`: even the lowest estimate is above the budget, by `overMinor` for sure. `may-go-over`: only the highest
-   * is, by up to `overMinor`. */
-  | { kind: 'compared'; state: 'may-go-over' | 'over'; overMinor: number; share: number };
+  /** All prices known, only the highest estimate is above the budget, by up to `overMinor`. */
+  | { kind: 'compared'; state: 'may-go-over'; overMinor: number; share: number }
+  /** Even the lowest known prices are above the budget, by `overMinor`; `atLeast` when some prices are missing. */
+  | { kind: 'compared'; state: 'over'; overMinor: number; atLeast: boolean; share: number }
+  /** Some prices missing and the known ones fit: no claim either way. */
+  | { kind: 'compared'; state: 'unknown'; share: number };
 
-/** Compares the estimate with the budget, only when both are in one currency (there is no conversion). */
+/**
+ * Compares the estimate with the budget, only when both are in one currency (there is no conversion).
+ * One base figure drives the bar, the colour and the message: the shown "From" amount (the low end) when prices are
+ * missing, else the high end (worst case). With prices missing, the missing days can only add, so the card never
+ * guesses "may go over" or "₹X left"; it says over only when the known prices alone are over.
+ */
 export function budgetStatus(estimate: TripEstimate, budgetMinor: number, budgetCurrency: string): BudgetStatus {
   if (estimate.kind === 'none') {
     return { kind: 'no-estimate' };
@@ -68,9 +76,13 @@ export function budgetStatus(estimate: TripEstimate, budgetMinor: number, budget
   if (estimate.currency !== budgetCurrency) {
     return { kind: 'other-currency' };
   }
-  const share = budgetMinor > 0 ? Math.min(estimate.highMinor / budgetMinor, 1) : 1;
+  const baseMinor = estimate.partial ? estimate.lowMinor : estimate.highMinor;
+  const share = budgetMinor > 0 ? Math.min(baseMinor / budgetMinor, 1) : 1;
   if (estimate.lowMinor > budgetMinor) {
-    return { kind: 'compared', state: 'over', overMinor: estimate.lowMinor - budgetMinor, share };
+    return { kind: 'compared', state: 'over', overMinor: estimate.lowMinor - budgetMinor, atLeast: estimate.partial, share };
+  }
+  if (estimate.partial) {
+    return { kind: 'compared', state: 'unknown', share };
   }
   if (estimate.highMinor > budgetMinor) {
     return { kind: 'compared', state: 'may-go-over', overMinor: estimate.highMinor - budgetMinor, share };

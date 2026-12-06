@@ -1,4 +1,4 @@
-import { daySummary, directionsUrl, planCentre, savedStopNames, stopCategories, stopSource, walkLegs, weatherCaption, weatherDates } from '../src/features/trips/dayView';
+import { daySummary, directionsUrl, planCentre, isSavedStop, savedStopNames, stopCategories, walkLegs, weatherCaption, weatherDates } from '../src/features/trips/dayView';
 import type { PlanStop, SavedPlace, WeatherDay } from '../src/services/backendTypes';
 import type { CityFile } from '../src/services/catalogue/types';
 
@@ -71,14 +71,11 @@ describe('stop sources', () => {
     { city_slug: 'lyon', place_key: 'p2' },
   ] as SavedPlace[];
 
-  test('a stop the user saved in this city is "saved", matched by the cleaned name', () => {
+  test('a stop the user saved in this city is saved, matched by the cleaned name on both sides', () => {
     const names = savedStopNames(city, saved);
-    expect(stopSource('Notre-Dame de Paris', names, 'groq')).toBe('saved');
-    expect(stopSource('Panthéon', names, 'groq')).toBe('ai'); // saved, but in another city
-  });
-
-  test('the rules plans are not AI suggestions', () => {
-    expect(stopSource('Panthéon', new Set(), 'rules')).toBeNull();
+    expect(isSavedStop('Notre-Dame de Paris', names)).toBe(true);
+    expect(isSavedStop("[[Paris#Q2981|Notre-Dame de Paris]]", names)).toBe(true); // a stop name still in wiki markup
+    expect(isSavedStop('Panthéon', names)).toBe(false); // saved, but in another city
   });
 
   test('nothing loaded yet means nothing is saved', () => {

@@ -199,7 +199,8 @@ export interface RouteLayout<T> {
 
 /** A day's stops for a route map: no clustering; pins pushed apart until no two are closer than STOP_SPACING. */
 export function layoutRoute<T extends Located>(items: T[], size: { width: number; height: number }): RouteLayout<T> {
-  const { points, offMap } = project(items, size);
+  // Every stop stays: the pins are numbered like the stop list, so dropping a far stop would shift the numbers.
+  const { points, offMap } = project(items, size, false);
   const half = STOP_SPACING / 2;
   const clamp = (v: number, max: number) => Math.min(Math.max(v, half), max - half);
   let pins = points.map(p => ({ x: p.x, y: p.y }));
@@ -227,9 +228,13 @@ export function layoutRoute<T extends Located>(items: T[], size: { width: number
   return { stops: points.map((p, i) => ({ item: p.item, x: pins[i].x, y: pins[i].y })), offMap };
 }
 
-function project<T extends Located>(items: T[], size: { width: number; height: number }): { points: { item: T; x: number; y: number }[]; offMap: number } {
+function project<T extends Located>(
+  items: T[],
+  size: { width: number; height: number },
+  dropOutliers = true,
+): { points: { item: T; x: number; y: number }[]; offMap: number } {
   const located = items.filter(i => i.lat !== null && i.long !== null);
-  const kept = withoutOutliers(located);
+  const kept = dropOutliers ? withoutOutliers(located) : located;
   if (kept.length === 0) {
     return { points: [], offMap: located.length };
   }

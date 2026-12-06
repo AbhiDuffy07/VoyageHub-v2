@@ -4,6 +4,7 @@ import { BackHandler } from 'react-native';
 import { Provider } from 'react-redux';
 import { PlannerScreen } from '../src/features/planner/PlannerScreen';
 import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
+import jaipur from './fixtures/city-jaipur.json';
 import index from './fixtures/index.json';
 
 jest.mock('@react-native-community/datetimepicker', () => ({ DateTimePickerAndroid: { open: jest.fn(), dismiss: jest.fn() } }));
@@ -15,8 +16,8 @@ const isFocused = jest.fn(() => true);
 const browseOnlyKochi = { ...index, cities: index.cities.map(c => (c.slug === 'kochi' ? { ...c, tier: 'browse_only' } : c)) };
 const CATALOGUE = { 'v1/index.json': { status: 200, body: browseOnlyKochi } };
 
-async function renderPlanner({ signedIn = true, city }: { signedIn?: boolean; city?: string } = {}) {
-  mockApp({}, CATALOGUE);
+async function renderPlanner({ signedIn = true, city, files = {} }: { signedIn?: boolean; city?: string; files?: Record<string, { status: number; body: unknown }> } = {}) {
+  mockApp({}, { ...CATALOGUE, ...files });
   const store = makeAppStore(signedIn);
   await render(
     <Provider store={store}>
@@ -220,6 +221,33 @@ describe('PlannerScreen', () => {
     await toggleDates(true);
 
     expect(screen.getByLabelText('I know my dates')).toHaveProp('value', false);
+  });
+
+  test('a city that cannot be planned, passed in from elsewhere, sends Continue back to step 1 with the error', async () => {
+    await renderPlanner({ city: 'kochi' }); // browse-only in this index
+
+    await next(userEvent.setup());
+
+    expect(await screen.findByText('Choose a city to plan.')).toBeOnTheScreen();
+    expect(screen.getByText('Step 1 of 5')).toBeOnTheScreen();
+  });
+
+  test('before the days are picked, says how many days the city has checked plans for', async () => {
+    const two = [
+      { ...jaipur.blocks[0], id: 'm1', slot: 'morning' },
+      { ...jaipur.blocks[0], id: 'a1' },
+      { ...jaipur.blocks[0], id: 'f1', slot: 'full_day' },
+    ];
+    await renderPlanner({ city: 'jaipur', files: { 'v1/cities/jaipur.json': { status: 200, body: { ...jaipur, blocks: two } } } });
+
+    expect(await screen.findByText('This city has plans for up to 2 days. Longer trips get free days.')).toBeOnTheScreen();
+  });
+
+  test('no hint while the city file is not there', async () => {
+    await renderPlanner({ city: 'jaipur', files: { 'v1/cities/jaipur.json': { status: 500, body: {} } } });
+
+    expect(await screen.findByText('How long is the trip?')).toBeOnTheScreen();
+    expect(screen.queryByText(/has plans for up to/)).toBeNull();
   });
 
   test('"Change" on the destination card goes back to step 1', async () => {

@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { CatalogueImage } from '../../components/CatalogueImage';
 import { DayTabs } from '../../components/DayTabs';
-import { IconBulb, IconExternalLink, IconHeart, IconMap2, IconWalk, strokeFor } from '../../components/icons';
-import { SourceCredit } from '../../components/SourceCredit';
+import { CreditSheet } from '../../components/CreditSheet';
+import { IconButton } from '../../components/IconButton';
+import { IconBulb, IconChevronRight, IconExternalLink, IconHeart, IconInfoCircle, IconMap2, IconPhoto, IconWalk, strokeFor } from '../../components/icons';
 import { Tag } from '../../components/Tag';
 import { Text } from '../../components/Text';
 import { TimelineStop } from '../../components/TimelineStop';
@@ -21,6 +22,7 @@ import { CATEGORY_ICONS, CATEGORY_LABELS } from '../catalogue/categoryDisplay';
 import { MapPreview } from '../catalogue/MapPreview';
 import { label, SLOT_LABELS } from '../city/CitySections';
 import { BudgetCard } from './BudgetCard';
+import { PhotoCreditsSheet } from './PhotoCreditsSheet';
 import { toIsoDate } from './dates';
 import {
   daySummary,
@@ -28,13 +30,12 @@ import {
   directionsUrl,
   planCentre,
   savedStopNames,
+  isSavedStop,
   stopCategories,
-  stopSource,
   walkLegs,
   weatherCaption,
   weatherDates,
   type Leg,
-  type StopSource,
 } from './dayView';
 
 interface PlanDaysProps {
@@ -51,12 +52,15 @@ interface PlanDaysProps {
   budgetCurrency: string;
 }
 
-const AI_TAG = 'AI suggestion';
+const AI_TAG = 'AI tip';
 const SAVED_TAG = 'From your saved places';
 const THUMB = 88;
 const MAP_HEIGHT = 260;
 const SMALL_ICON = 16;
 const HAIRLINE = 1;
+const TOUCH = 48;
+// Matches the map badge beside it (MapPreview): fixed-size map chrome grows only so far.
+const MAP_CHROME_TEXT_GROWTH = 1.3;
 
 function WeatherCredit({ caption, text, url }: { caption: string; text: string; url: string }) {
   const { colors, spacing } = useTheme();
@@ -72,10 +76,11 @@ function WeatherCredit({ caption, text, url }: { caption: string; text: string; 
         hitSlop={spacing[3]}
         style={[styles.row, styles.start, { gap: spacing[1] }]}
       >
-        <Text variant="labelMedium" color="onSurfaceVariant" style={styles.underline}>
+        {/* Icon first: when large text wraps the link, an icon after it would float at the far edge. */}
+        <IconExternalLink size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onSurfaceVariant} />
+        <Text variant="labelMedium" color="onSurfaceVariant" style={[styles.underline, styles.shrink]}>
           {text}
         </Text>
-        <IconExternalLink size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onSurfaceVariant} />
       </Pressable>
     </View>
   );
@@ -107,8 +112,9 @@ function stopMinutes(min: number | null, max: number | null): string | null {
   return low === high ? `${low} min` : `${low}–${high} min`;
 }
 
-function StopCard({ stop, category, source }: { stop: PlanStop; category: CategoryKey | undefined; source: StopSource }) {
+function StopCard({ stop, category, saved }: { stop: PlanStop; category: CategoryKey | undefined; saved: boolean }) {
   const { colors, rounded, spacing, scheme } = useTheme();
+  const [creditOpen, setCreditOpen] = useState(false);
   const CategoryIcon = category ? CATEGORY_ICONS[category] : null;
   const minutes = stopMinutes(stop.minutes_min, stop.minutes_max);
   const facts = [category ? CATEGORY_LABELS[category] : null, minutes].filter(Boolean).join(' · ');
@@ -123,6 +129,11 @@ function StopCard({ stop, category, source }: { stop: PlanStop; category: Catego
     >
       <View style={[styles.clip, { width: THUMB, height: THUMB, borderRadius: rounded.md }]}>
         <CatalogueImage photo={stop.photo} fill accessibilityLabel={stop.photo ? `Photo of ${stop.name}` : undefined} />
+        {stop.photo ? (
+          <View style={[styles.corner, { padding: spacing[1] }]}>
+            <IconButton compact onPhoto icon={IconInfoCircle} label={`Photo credit for ${stop.name}`} onPress={() => setCreditOpen(true)} />
+          </View>
+        ) : null}
       </View>
       <View style={[styles.fill, { gap: spacing[1] }]}>
         <Text variant="titleSmall">{stop.name}</Text>
@@ -134,9 +145,9 @@ function StopCard({ stop, category, source }: { stop: PlanStop; category: Catego
             </Text>
           </View>
         ) : null}
-        {source === 'saved' ? <Tag icon={IconHeart} label={SAVED_TAG} /> : null}
-        {source === 'ai' ? <Tag icon={IconBulb} label={AI_TAG} tone="ai" /> : null}
+        {saved ? <Tag icon={IconHeart} label={SAVED_TAG} /> : null}
       </View>
+      {stop.photo ? <CreditSheet visible={creditOpen} onClose={() => setCreditOpen(false)} photo={stop.photo} name={stop.name} /> : null}
     </View>
   );
 }
@@ -148,7 +159,7 @@ function BlockHeading({ block }: { block: PlanBlock }) {
       <Text variant="labelLarge" color="onSurfaceVariant">
         {block.title ? `${label(SLOT_LABELS, block.slot)} · ${block.title}` : label(SLOT_LABELS, block.slot)}
       </Text>
-      {block.note ? (
+      {block.note?.trim() ? (
         <View style={{ gap: spacing[1] }}>
           {block.note_from_ai ? <Tag icon={IconBulb} label={AI_TAG} tone="ai" /> : null}
           <Text variant="bodySmall">{block.note}</Text>
@@ -176,6 +187,7 @@ export function PlanDays({ days, disclaimer, credits, provider, citySlug, countr
   const { colors, rounded, spacing } = useTheme();
   const signedIn = useAppSelector(state => state.auth.status === 'signedIn');
   const [selected, setSelected] = useState(days[0]?.day ?? 1);
+  const [creditsOpen, setCreditsOpen] = useState(false);
   const weather = useTripWeather(days);
   const { data: city } = useGetCityQuery(citySlug);
   const { data: saved } = useGetFavouritePlacesQuery(undefined, { skip: !signedIn });
@@ -218,7 +230,7 @@ export function PlanDays({ days, disclaimer, credits, provider, citySlug, countr
                 style={[styles.row, { gap: spacing[2], paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: rounded.pill, backgroundColor: colors.glass }]}
               >
                 <IconMap2 size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onGlass} />
-                <Text variant="labelLarge" color="onGlass">
+                <Text variant="labelLarge" color="onGlass" maxFontSizeMultiplier={MAP_CHROME_TEXT_GROWTH}>
                   Open map
                 </Text>
               </Pressable>
@@ -231,7 +243,6 @@ export function PlanDays({ days, disclaimer, credits, provider, citySlug, countr
         <Text variant="titleLarge" accessibilityRole="header">
           {`Day ${current.day} · ${current.title}`}
         </Text>
-        {current.title_from_ai ? <Tag icon={IconBulb} label={AI_TAG} tone="ai" /> : null}
         {current.free_day ? null : <Text color="onSurfaceVariant">{summary}</Text>}
       </View>
 
@@ -249,7 +260,7 @@ export function PlanDays({ days, disclaimer, credits, provider, citySlug, countr
                 const hasLocation = stop.lat !== null && stop.long !== null;
                 return (
                   <TimelineStop key={`${block.id}-${stopIndex}`} number={hasLocation ? ++number : null} day={current.day} last={last}>
-                    <StopCard stop={stop} category={categories.get(stop.name.trim().toLowerCase())} source={stopSource(stop.name, savedNames, provider)} />
+                    <StopCard stop={stop} category={categories.get(stop.name.trim().toLowerCase())} saved={isSavedStop(stop.name, savedNames)} />
                     {last ? null : <LegLine leg={legs[stopIndex]} />}
                   </TimelineStop>
                 );
@@ -259,7 +270,7 @@ export function PlanDays({ days, disclaimer, credits, provider, citySlug, countr
         </View>
       )}
 
-      <BudgetCard days={days} travellers={travellers} budgetMinor={budgetMinor} budgetCurrency={budgetCurrency} countryIso={countryIso} />
+      <BudgetCard days={days} travellers={travellers} budgetMinor={budgetMinor} budgetCurrency={budgetCurrency} countryIso={countryIso} disclaimer={disclaimer} />
 
       <View style={{ gap: spacing[2] }}>
         {provider === 'rules' ? (
@@ -267,13 +278,22 @@ export function PlanDays({ days, disclaimer, credits, provider, citySlug, countr
             Made from checked catalogue plans (AI not used)
           </Text>
         ) : null}
-        <Text variant="bodySmall" color="onSurfaceVariant">
-          {disclaimer}
-        </Text>
-        {credits.map(credit => (
-          <SourceCredit key={credit.source_url} credit={credit} subject="Photo or text in this plan" />
-        ))}
+        {credits.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Photo credits, ${credits.length} ${credits.length === 1 ? 'photo' : 'photos'}`}
+            onPress={() => setCreditsOpen(true)}
+            style={[styles.row, { gap: spacing[2], minHeight: TOUCH }]}
+          >
+            <IconPhoto size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onSurfaceVariant} />
+            <Text variant="labelLarge" color="onSurfaceVariant" style={styles.fill}>
+              Photo credits
+            </Text>
+            <IconChevronRight size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onSurfaceVariant} />
+          </Pressable>
+        ) : null}
       </View>
+      <PhotoCreditsSheet visible={creditsOpen} onClose={() => setCreditsOpen(false)} credits={credits} />
     </View>
   );
 }
@@ -282,6 +302,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   start: { alignSelf: 'flex-start' },
   fill: { flex: 1 },
+  shrink: { flexShrink: 1 },
   clip: { overflow: 'hidden' },
+  corner: { position: 'absolute', top: 0, left: 0 },
   underline: { textDecorationLine: 'underline' },
 });

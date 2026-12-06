@@ -19,6 +19,8 @@ interface TimelineStopProps {
 const RAIL_WIDTH = 4;
 const RING_SIZE = 32;
 const RING_BORDER = 4;
+// The number sits in a fixed 32 dp ring: it grows with the user's font size only a little.
+const RING_TEXT_GROWTH = 1.2;
 const ICON_SIZE = 16;
 
 /**
@@ -50,7 +52,7 @@ export function TimelineStop({ number, day, last = false, children }: TimelineSt
           {number === null ? (
             <IconMapPinOff size={ICON_SIZE} color={colors.onSurface} />
           ) : (
-            <Text variant="labelMedium" style={styles.tabular}>
+            <Text variant="labelMedium" style={styles.tabular} maxFontSizeMultiplier={RING_TEXT_GROWTH}>
               {number}
             </Text>
           )}

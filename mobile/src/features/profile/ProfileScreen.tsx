@@ -6,6 +6,7 @@ import { Button } from '../../components/Button';
 import { IconChevronRight, IconLogout, IconSunMoon, IconTrash, strokeFor, type AppIcon } from '../../components/icons';
 import { Screen } from '../../components/Screen';
 import { Skeleton } from '../../components/Skeleton';
+import { formatCount } from '../../components/formatCount';
 import { Text } from '../../components/Text';
 import type { RootStackParamList } from '../../navigation/types';
 import { useGetFavouritesQuery, useGetTripsInfiniteQuery } from '../../services/backendApi';
@@ -24,8 +25,9 @@ const SIGN_IN_METHODS: Record<string, string> = { google: 'Signed in with Google
 
 /** The letter on the avatar: the name's first letter, or the email's; never a photo placeholder (DESIGN.md). */
 export function initial(name: string | null, email: string | null): string {
-  const source = (name ?? email ?? '').trim();
-  return source ? source.charAt(0).toLocaleUpperCase() : '?';
+  // The first letter of any script, so a leading emoji or symbol never leaves half a character.
+  const letter = /\p{L}/u.exec(name?.trim() || email || '')?.[0];
+  return letter ? letter.toLocaleUpperCase() : '?';
 }
 
 function Group({ children }: { children: ReactNode }) {
@@ -85,7 +87,7 @@ function Stat({ count, label, loading }: { count: string | null; label: string; 
   return (
     <View
       accessible
-      accessibilityLabel={count === null ? `${label}: not available` : `${count} ${label}`}
+      accessibilityLabel={`${label}: ${count ?? 'not available'}`}
       style={[
         styles.fill,
         { gap: spacing[1], padding: spacing[4], borderRadius: rounded.card, backgroundColor: colors.surfaceContainerLowest },
@@ -115,10 +117,10 @@ function Stats() {
   const cities = useGetFavouritesQuery();
   const tripCount = trips.data ? trips.data.pages.reduce((total, page) => total + page.trips.length, 0) : null;
   return (
-    <View style={[styles.row, { gap: spacing[3] }]}>
-      <Stat label="Trips" loading={trips.isLoading} count={tripCount === null ? null : `${tripCount}${trips.hasNextPage ? '+' : ''}`} />
-      <Stat label="Saved places" loading={places.isLoading} count={places.data ? String(places.data.length) : null} />
-      <Stat label="Saved cities" loading={cities.isLoading} count={cities.data ? String(cities.data.length) : null} />
+    <View style={[styles.stats, { gap: spacing[3] }]}>
+      <Stat label="Trips" loading={trips.isLoading} count={tripCount === null ? null : `${formatCount(tripCount)}${trips.hasNextPage ? '+' : ''}`} />
+      <Stat label="Saved places" loading={places.isLoading} count={places.data ? formatCount(places.data.length) : null} />
+      <Stat label="Saved cities" loading={cities.isLoading} count={cities.data ? formatCount(cities.data.length) : null} />
     </View>
   );
 }
@@ -157,11 +159,11 @@ export function ProfileScreen() {
                 </Text>
               </View>
               <View style={styles.fill}>
-                <Text variant="titleLarge" numberOfLines={1}>
+                <Text variant="titleLarge" numberOfLines={2}>
                   {name ?? email ?? 'Signed in'}
                 </Text>
                 {name && email ? (
-                  <Text color="onSurfaceVariant" numberOfLines={1}>
+                  <Text color="onSurfaceVariant" numberOfLines={1} ellipsizeMode="middle">
                     {email}
                   </Text>
                 ) : null}
@@ -199,6 +201,8 @@ export function ProfileScreen() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
+  // Stretch: with large text one label wraps and the others don't; the cards keep one height.
+  stats: { flexDirection: 'row', alignItems: 'stretch' },
   fill: { flex: 1 },
   centre: { alignItems: 'center', justifyContent: 'center' },
   clip: { overflow: 'hidden' },
