@@ -7,12 +7,13 @@ from fastapi import FastAPI
 
 from app.adapters.catalogue import CatalogueClient
 from app.adapters.supabase_auth import SupabaseAuthAdmin
+from app.adapters.weather import WeatherClient
 from app.ai.client import AiClient, providers_from
 from app.db import Database
 from app.errors import register_error_handlers
 from app.limits import PlanLimits
 from app.planner.service import PlannerService
-from app.routers import account, favourite_places, favourites, health, plans, trips
+from app.routers import account, favourite_places, favourites, health, plans, trips, weather
 from app.settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -43,11 +44,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else:
             logger.info("account deletion is off: SUPABASE_SERVICE_ROLE_KEY or URL not set")
         app.state.auth_admin = auth_admin
+        weather_client = WeatherClient()
+        app.state.weather = weather_client
         try:
             yield
         finally:
             catalogue.close()
             ai.close()
+            weather_client.close()
             if auth_admin is not None:
                 auth_admin.close()
             if db is not None:
@@ -66,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(trips.router, prefix="/v1")
     app.include_router(favourites.router, prefix="/v1")
     app.include_router(favourite_places.router, prefix="/v1")
+    app.include_router(weather.router, prefix="/v1")
     app.include_router(account.router, prefix="/v1")
     return app
 

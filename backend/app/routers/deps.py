@@ -3,6 +3,7 @@
 from fastapi import Depends, HTTPException, Request
 
 from app.adapters.catalogue import CatalogueClient
+from app.adapters.weather import WeatherClient
 from app.db import Database, get_db
 from app.favourite_places.store import SqlFavouritePlaceStore
 from app.favourites.store import SqlFavouriteStore
@@ -22,6 +23,13 @@ def get_catalogue(request: Request) -> CatalogueClient:
     if catalogue is None:
         raise HTTPException(503, "Destination details are not available right now.")
     return catalogue
+
+
+def get_weather(request: Request) -> WeatherClient:
+    weather = getattr(request.app.state, "weather", None)
+    if weather is None:
+        raise HTTPException(503, "Weather is not available right now.")
+    return weather
 
 
 def get_trip_store(db: Database = Depends(get_db)) -> SqlTripStore:
