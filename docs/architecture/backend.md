@@ -109,6 +109,7 @@ Lists use keyset pagination on `(created_at, id)` with an opaque base64 cursor, 
 | Flights | Travelpayouts Data API, behind `TRAVELPAYOUTS_TOKEN`; feature off until sign-up | `ext_cache` 24 h and never past the quote's `expires_at` | 8 s |
 | Booking links | fixed URL patterns in `planner/links.py` (site → template with city/date placeholders), hand-tested on a phone; never AI-made | — | — |
 
+- **Weather, v1 (owner decision 2026-12-06):** the trip forecast and "typical weather" come from **Open-Meteo only** (`GET /v1/weather`, see `api-contract.md`), with an **in-memory** cache (lost on restart; fine for v1). The MET Norway row above is the plan for "weather now" if the app ever earns money, when Open-Meteo's free non-commercial terms stop applying: then use MET Norway or a commercial Open-Meteo plan.
 - **Shared pieces:** `http.py` (one `httpx.AsyncClient`, the User-Agent `VoyageHub/<version> (<website>; <CONTACT_EMAIL>)`, timeouts always set), `cache.py` (`fetch_cached(key, ttl, fetcher)` over `ext_cache`; it survives Cloud Run scaling to zero), `breaker.py` (5 failures or timeouts in a row → skip that source for 3 minutes, then try once).
 - Wikipedia is not called by the API: the summary is stored at import time.
 
