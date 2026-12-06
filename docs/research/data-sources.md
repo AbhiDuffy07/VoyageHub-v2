@@ -215,6 +215,8 @@ The two sources agree within ~1 °C.
 
 **Decision:** **USE MET Norway**, because it stays legal when the app earns money. The backend turns the hourly series into "now" plus daily min/max. **Fallback:** Open-Meteo, **only while VoyageHub has no ads or subscriptions**; remove it, or buy the paid plan, before monetising. Then "Weather not available" (S11 already plans this).
 
+**Update 2026-12-06 (owner decision, supersedes the line above for v1):** the Trip screen needs forecast **and** typical weather for dates months ahead. MET Norway has no history, so v1 uses **Open-Meteo only** (forecast within 16 days, 10-year average beyond), through `GET /v1/weather` (`api-contract.md`). This is allowed because the app is free, with no ads and no revenue. **If the app ever earns money:** switch to MET Norway for forecasts, or buy a commercial Open-Meteo plan, before the first paid user. Attribution "Weather data by Open-Meteo.com" (CC BY 4.0) is shown on the Trip screen.
+
 ### 4.5 Currency rates
 
 | | Frankfurter | ExchangeRate-API (open endpoint) | ECB directly | fawazahmed0 |
