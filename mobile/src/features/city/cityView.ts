@@ -85,14 +85,16 @@ const LEAD_MAX_CHARS = 320;
 
 /**
  * The first one or two complete sentences (two only if they stay short), for the collapsed summary.
- * shortcut: a full stop after a 1–2 letter word ("St.", "Dr.") is not treated as a sentence end; other abbreviations may split early.
+ * A full stop after a 1–2 letter word ("St.", "Mt.", "Ft.", "No.", "vs.") or after "e.g." / "i.e." is not a sentence end.
+ * shortcut: other abbreviations ("Prof.", "approx.") may split early, and a real sentence ending in a 1–2 letter word ("…by us.") does not split; add to the list if it shows up in catalogue text.
  */
 export function leadSentences(text: string): string {
   const ends: number[] = [];
   const stop = /[.!?]["')\]]*\s+(?=[A-Z"'(])/g;
   for (let m = stop.exec(text); m; m = stop.exec(text)) {
-    const word = /(\S+)$/.exec(text.slice(0, m.index))?.[1] ?? '';
-    if (!/^[A-Za-z]{1,2}$/.test(word)) {
+    const before = text.slice(0, m.index);
+    const word = /(\S+)$/.exec(before)?.[1] ?? '';
+    if (!/^[A-Za-z]{1,2}$/.test(word) && !/(?:^|[\s(])(?:e\.g|i\.e)$/i.test(before)) {
       ends.push(m.index + m[0].trimEnd().length);
     }
   }

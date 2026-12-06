@@ -148,4 +148,23 @@ describe('leadSentences', () => {
   test('does not split inside numbers or after St.', () => {
     expect(leadSentences('It covers 105.4 km². Saint St. Denis is north. More.')).toBe('It covers 105.4 km². Saint St. Denis is north.');
   });
+
+  // The abbreviation sits in sentence one. Kept apart, the summary is "one + Then rest."; split
+  // wrongly, it would stop at "<abbreviation> <Name>." instead.
+  test.each([
+    ['Mt.', 'Climb Mt. Fuji at dawn.'],
+    ['Ft.', 'Walk to Ft. Worth gate.'],
+    ['No.', 'Take bus No. 12 to the fort.'],
+    ['vs.', 'Old town vs. New town is a short walk.'],
+    ['e.g.', 'Try local food, e.g. Dal Baati.'],
+    ['e.g.', 'Try local food (e.g. Dal Baati).'],
+    ['i.e.', 'It is small, i.e. Compact.'],
+    ['E.g.', 'E.g. Dal Baati is local.'],
+  ])('does not end the sentence after %s', (_abbreviation, first) => {
+    expect(leadSentences(`${first} Then rest. Last one.`)).toBe(`${first} Then rest.`);
+  });
+
+  test('still ends a sentence after a longer word before a capital', () => {
+    expect(leadSentences('The fort is old. Visit early. Then rest.')).toBe('The fort is old. Visit early.');
+  });
 });
