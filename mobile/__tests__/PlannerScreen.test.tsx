@@ -1,5 +1,6 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { act, cleanup, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { Provider } from 'react-redux';
 import { PlannerScreen } from '../src/features/planner/PlannerScreen';
 import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
@@ -9,6 +10,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ DateTimePickerAndro
 
 const open = DateTimePickerAndroid.open as jest.Mock;
 const navigate = jest.fn();
+const isFocused = jest.fn(() => true);
 
 const browseOnlyKochi = { ...index, cities: index.cities.map(c => (c.slug === 'kochi' ? { ...c, tier: 'browse_only' } : c)) };
 const CATALOGUE = { 'v1/index.json': { status: 200, body: browseOnlyKochi } };
@@ -18,7 +20,7 @@ async function renderPlanner({ signedIn = true, city }: { signedIn?: boolean; ci
   const store = makeAppStore(signedIn);
   await render(
     <Provider store={store}>
-      <PlannerScreen navigation={{ navigate } as never} route={{ key: 'p', name: 'Planner', params: city ? { city } : undefined }} />
+      <PlannerScreen navigation={{ navigate, isFocused } as never} route={{ key: 'p', name: 'Planner', params: city ? { city } : undefined }} />
     </Provider>,
   );
 }
@@ -55,6 +57,7 @@ async function goToStep(step: number, budget = '25000') {
 beforeEach(() => {
   // Not resetAllMocks: that would also wipe React Native's own AccessibilityInfo mock, which Skeleton reads.
   navigate.mockReset();
+  isFocused.mockReset().mockReturnValue(true);
   open.mockReset();
 });
 
@@ -225,5 +228,35 @@ describe('PlannerScreen', () => {
     await userEvent.setup().press(await screen.findByRole('button', { name: 'Change' }));
 
     expect(screen.getByText('Step 1 of 5')).toBeOnTheScreen();
+  });
+
+  describe('Android Back', () => {
+    // The newest listener is the planner's: RN calls listeners newest first.
+    const pressBack = () => {
+      const calls = (BackHandler.addEventListener as jest.Mock).mock.calls;
+      return act(() => calls[calls.length - 1][1]());
+    };
+
+    beforeEach(() => {
+      jest.spyOn(BackHandler, 'addEventListener');
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    test('goes to the previous step', async () => {
+      await renderPlanner();
+      await goToStep(2);
+
+      expect(await pressBack()).toBe(true);
+      expect(screen.getByText('Step 1 of 5')).toBeOnTheScreen();
+    });
+
+    test('is left alone while another screen covers the planner (found on the emulator: Back on a saved trip did nothing)', async () => {
+      await renderPlanner();
+      await goToStep(3);
+      isFocused.mockReturnValue(false);
+
+      expect(await pressBack()).toBe(false);
+      expect(screen.getByText('Step 3 of 5')).toBeOnTheScreen();
+    });
   });
 });

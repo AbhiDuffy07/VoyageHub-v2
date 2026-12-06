@@ -40,8 +40,8 @@ function StepRow({ state, text }: { state: StepState; text: string }) {
   const disc = (() => {
     if (state === 'done') {
       return (
-        <View style={[styles.disc, { width: DISC, height: DISC, borderRadius: DISC, backgroundColor: colors.primary }]}>
-          <IconCheck size={CHECK} strokeWidth={strokeFor(CHECK)} color={colors.accent} />
+        <View style={[styles.disc, { width: DISC, height: DISC, borderRadius: DISC, backgroundColor: colors.navActive }]}>
+          <IconCheck size={CHECK} strokeWidth={strokeFor(CHECK)} color={colors.onNavActive} />
         </View>
       );
     }

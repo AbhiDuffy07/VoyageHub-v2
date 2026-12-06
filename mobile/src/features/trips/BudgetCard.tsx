@@ -126,13 +126,13 @@ export function BudgetCard({ days, travellers, budgetMinor, budgetCurrency, coun
         {status.kind === 'compared' && status.state === 'over' ? (
           <Warning>
             <Text color="overBudget">Over budget by </Text>
-            <MoneyText amountMinor={-status.leftMinor} currency={budgetCurrency} variant="bodyMedium" color="overBudget" />
+            <MoneyText amountMinor={status.overMinor} currency={budgetCurrency} variant="bodyMedium" color="overBudget" />
           </Warning>
         ) : null}
         {status.kind === 'compared' && status.state === 'may-go-over' ? (
           <Warning>
             <Text color="overBudget">May go over budget by up to </Text>
-            <MoneyText amountMinor={-status.leftMinor} currency={budgetCurrency} variant="bodyMedium" color="overBudget" />
+            <MoneyText amountMinor={status.overMinor} currency={budgetCurrency} variant="bodyMedium" color="overBudget" />
           </Warning>
         ) : null}
         {status.kind === 'compared' && status.state === 'within' ? (

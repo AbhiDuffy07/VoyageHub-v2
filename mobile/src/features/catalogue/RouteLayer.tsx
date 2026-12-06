@@ -28,9 +28,12 @@ const DOT = 16;
 const RING = 3;
 const HALO = 12;
 
-const legLength = (a: { lineX: number; lineY: number }, b: { lineX: number; lineY: number }) => Math.hypot(b.lineX - a.lineX, b.lineY - a.lineY);
+const legLength = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(b.x - a.x, b.y - a.y);
 
-/** The day's route on the map preview: the line joins the real points; pins sit nudged apart so numbers never overlap. */
+/**
+ * The day's route on the map preview. Pins sit nudged apart so numbers never overlap, and the line joins the pins:
+ * joining the exact spots left stubs between pins that were nudged (seen on the emulator).
+ */
 export function RouteLayer({ stops, size, drawn, pins = 'numbered' }: RouteLayerProps) {
   const { colors, scheme } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -48,7 +51,7 @@ export function RouteLayer({ stops, size, drawn, pins = 'numbered' }: RouteLayer
   // The dash is the whole line; sliding its offset reveals it from the first stop on.
   const dash = useAnimatedProps(() => ({ strokeDashoffset: total - shown.value }));
 
-  const line = points.map(p => `${p.lineX},${p.lineY}`).join(' ');
+  const line = points.map(p => `${p.x},${p.y}`).join(' ');
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {points.length > 1 ? (

@@ -46,6 +46,13 @@ describe('BudgetCard', () => {
     expect(screen.getByText('₹20,000')).toBeOnTheScreen(); // ₹80,000 − ₹60,000
   });
 
+  test('over budget with a range counts from the low end, the amount that is sure', async () => {
+    await renderCard([day(1, null, side(4000000, 5000000))]); // ₹80,000–₹1,00,000 for 2
+
+    expect(screen.getByText(/Over budget by/)).toBeOnTheScreen();
+    expect(screen.getByText('₹20,000')).toBeOnTheScreen(); // not ₹40,000 from the high end
+  });
+
   test('a missing day makes it "From" with "Some prices missing"', async () => {
     await renderCard([day(1, side(1, 1), side(500000, 500000)), day(2, null, null)]);
 

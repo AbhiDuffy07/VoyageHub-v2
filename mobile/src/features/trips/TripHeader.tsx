@@ -22,8 +22,8 @@ interface TripHeaderProps {
   onBack: () => void;
 }
 
-// Mockup 18: the cover is about as tall as it is wide, and the title bar overlaps its bottom edge.
-export const COVER_RATIO = 1.05;
+// Mockup 18: the cover is about three quarters as tall as it is wide, and the title bar overlaps its bottom edge.
+export const COVER_RATIO = 1.3;
 const FACT_ICON = 18;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

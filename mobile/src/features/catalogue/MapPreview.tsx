@@ -36,6 +36,8 @@ const POINTER = 10;
 const LABEL_ICON = 16;
 // The layout keeps other markers out of this label's way, so both read the same numbers.
 const LABEL_WIDTH = SELECTED_LABEL.width;
+// Height of the bottom strip that holds the badge and action pill: route stops are laid out above it.
+const BADGE_STRIP = 56;
 
 function PinMarker({ marker, selected, onSelect }: { marker: Extract<Marker<ShowcasePlace>, { kind: 'pin' }>; selected: boolean; onSelect: () => void }) {
   const { colors, rounded, spacing, scheme } = useTheme();
@@ -107,8 +109,9 @@ export function MapPreview({ places, selectedKey, onSelect, style, route, drawn,
     const { width, height } = event.nativeEvent.layout;
     setSize(old => (old.width === width && old.height === height ? old : { width, height }));
   };
+  const routeSize = useMemo(() => ({ width: size.width, height: Math.max(size.height - BADGE_STRIP, 0) }), [size]);
   const shownItems: Located[] = route ?? places;
-  const offMap = route ? layoutRoute(route, size).offMap : layout.offMap;
+  const offMap = route ? layoutRoute(route, routeSize).offMap : layout.offMap;
   const pinned = shownItems.length - offMap - shownItems.filter(p => p.lat === null || p.long === null).length;
   const noun = route ? ['stop', 'stops'] : ['place', 'places'];
 
@@ -119,7 +122,7 @@ export function MapPreview({ places, selectedKey, onSelect, style, route, drawn,
       accessibilityLabel={`Map preview with ${pinned} ${pinned === 1 ? noun[0] : noun[1]}`}
       style={[styles.clip, { backgroundColor: colors.map, borderRadius: rounded.card }, style]}
     >
-      {route && size.width > 0 && size.height > 0 ? <RouteLayer stops={route} size={size} drawn={drawn} pins={routePins} /> : null}
+      {route && routeSize.width > 0 && routeSize.height > 0 ? <RouteLayer stops={route} size={routeSize}drawn={drawn} pins={routePins} /> : null}
       {size.width > 0 && size.height > 0
         ? layout.markers.map(marker =>
             marker.kind === 'pin' ? (

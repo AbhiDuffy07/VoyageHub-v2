@@ -158,16 +158,15 @@ describe('layoutMap', () => {
 });
 
 describe('layoutRoute', () => {
-  test('keeps route order and the real points for the line', () => {
+  test('keeps route order and the map position of each stop', () => {
     const { stops } = layoutRoute([at('b', 48.85, 2.37), at('a', 48.87, 2.35)], SIZE);
     expect(stops.map(s => s.item.key)).toEqual(['b', 'a']);
-    expect(stops[0].lineY).toBeGreaterThan(stops[1].lineY); // b is further south
+    expect(stops[0].y).toBeGreaterThan(stops[1].y); // b is further south
   });
 
-  test('pins that would overlap are nudged at least STOP_SPACING apart; the line still joins the real points', () => {
+  test('pins that would overlap are nudged at least STOP_SPACING apart', () => {
     const { stops } = layoutRoute([at('a', 48.86, 2.35), at('b', 48.86, 2.35001), at('c', 48.9, 2.4)], SIZE);
     expect(Math.hypot(stops[0].x - stops[1].x, stops[0].y - stops[1].y)).toBeGreaterThanOrEqual(STOP_SPACING - 0.5);
-    expect(Math.abs(stops[0].lineX - stops[1].lineX)).toBeLessThan(1);
   });
 
   test('stops with no location are left out, and none is clustered', () => {

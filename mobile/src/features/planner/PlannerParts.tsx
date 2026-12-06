@@ -103,11 +103,11 @@ export function BigStepper({ noun, singular, value, min, max, onChange }: BigSte
         onPress={() => onChange(value + delta)}
         style={[
           styles.centre,
-          { width: BIG_BUTTON, height: BIG_BUTTON, borderRadius: rounded.pill, backgroundColor: primary ? colors.primary : colors.surfaceContainer },
+          { width: BIG_BUTTON, height: BIG_BUTTON, borderRadius: rounded.pill, backgroundColor: primary ? colors.navActive : colors.surfaceContainer },
           disabled && styles.disabled,
         ]}
       >
-        <Icon size={BIG_ICON} strokeWidth={strokeFor(BIG_ICON)} color={primary ? colors.accent : colors.onSurface} />
+        <Icon size={BIG_ICON} strokeWidth={strokeFor(BIG_ICON)} color={primary ? colors.onNavActive : colors.onSurface} />
       </Pressable>
     );
   };

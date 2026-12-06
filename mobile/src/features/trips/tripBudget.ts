@@ -51,8 +51,11 @@ export type BudgetStatus =
   | { kind: 'no-estimate' }
   | { kind: 'mixed-days' }
   | { kind: 'other-currency' }
-  /** Same currency. `over`: even the lowest estimate is above the budget; `may-go-over`: only the highest is. */
-  | { kind: 'compared'; state: 'within' | 'may-go-over' | 'over'; leftMinor: number; share: number };
+  /** Same currency, even the highest estimate fits: `leftMinor` is what stays unspent at worst. */
+  | { kind: 'compared'; state: 'within'; leftMinor: number; share: number }
+  /** `over`: even the lowest estimate is above the budget, by `overMinor` for sure. `may-go-over`: only the highest
+   * is, by up to `overMinor`. */
+  | { kind: 'compared'; state: 'may-go-over' | 'over'; overMinor: number; share: number };
 
 /** Compares the estimate with the budget, only when both are in one currency (there is no conversion). */
 export function budgetStatus(estimate: TripEstimate, budgetMinor: number, budgetCurrency: string): BudgetStatus {
@@ -65,7 +68,12 @@ export function budgetStatus(estimate: TripEstimate, budgetMinor: number, budget
   if (estimate.currency !== budgetCurrency) {
     return { kind: 'other-currency' };
   }
-  const state = estimate.lowMinor > budgetMinor ? 'over' : estimate.highMinor > budgetMinor ? 'may-go-over' : 'within';
   const share = budgetMinor > 0 ? Math.min(estimate.highMinor / budgetMinor, 1) : 1;
-  return { kind: 'compared', state, leftMinor: budgetMinor - estimate.highMinor, share };
+  if (estimate.lowMinor > budgetMinor) {
+    return { kind: 'compared', state: 'over', overMinor: estimate.lowMinor - budgetMinor, share };
+  }
+  if (estimate.highMinor > budgetMinor) {
+    return { kind: 'compared', state: 'may-go-over', overMinor: estimate.highMinor - budgetMinor, share };
+  }
+  return { kind: 'compared', state: 'within', leftMinor: budgetMinor - estimate.highMinor, share };
 }

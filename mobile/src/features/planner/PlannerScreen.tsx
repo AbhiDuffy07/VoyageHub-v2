@@ -101,17 +101,18 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
   const cityError = tried === 1 && !chosen ? 'Choose a city to plan.' : null;
   const budgetError = tried === 4 && !budget.ok ? budget.message : null;
 
-  // Android Back goes to the previous step first, then closes the planner.
+  // Android Back goes to the previous step first, then closes the planner. The planner stays mounted under the
+  // draft and the saved trip, so it only takes Back while it is the screen on top.
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (step > 1) {
+      if (navigation.isFocused() && step > 1) {
         setStep(step - 1);
         return true;
       }
       return false;
     });
     return () => subscription.remove();
-  }, [step]);
+  }, [navigation, step]);
 
   function pickDate() {
     // shortcut: Android's system dialog only. iOS (later) gets the inline DateTimePicker instead.

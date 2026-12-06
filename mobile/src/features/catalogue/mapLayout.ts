@@ -192,8 +192,8 @@ export const STOP_SPACING = 34;
 const NUDGE_ROUNDS = 30;
 
 export interface RouteLayout<T> {
-  /** In route order. `x, y`: where the numbered pin is drawn; `lineX, lineY`: the real point the route joins. */
-  stops: { item: T; x: number; y: number; lineX: number; lineY: number }[];
+  /** In route order, where each pin is drawn (nudged apart, so the route line joins the pins, not the exact spots). */
+  stops: { item: T; x: number; y: number }[];
   offMap: number;
 }
 
@@ -224,7 +224,7 @@ export function layoutRoute<T extends Located>(items: T[], size: { width: number
       break;
     }
   }
-  return { stops: points.map((p, i) => ({ item: p.item, x: pins[i].x, y: pins[i].y, lineX: p.x, lineY: p.y })), offMap };
+  return { stops: points.map((p, i) => ({ item: p.item, x: pins[i].x, y: pins[i].y })), offMap };
 }
 
 function project<T extends Located>(items: T[], size: { width: number; height: number }): { points: { item: T; x: number; y: number }[]; offMap: number } {

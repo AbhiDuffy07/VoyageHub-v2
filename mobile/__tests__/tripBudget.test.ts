@@ -78,12 +78,13 @@ describe('budgetStatus', () => {
     expect(budgetStatus(sum(400, 500), 1000, 'INR')).toEqual({ kind: 'compared', state: 'within', leftMinor: 500, share: 0.5 });
   });
 
-  test('may go over when only the high end is above the budget', () => {
-    expect(budgetStatus(sum(800, 1200), 1000, 'INR')).toMatchObject({ state: 'may-go-over', leftMinor: -200, share: 1 });
+  test('may go over by up to the high end above the budget', () => {
+    expect(budgetStatus(sum(800, 1200), 1000, 'INR')).toEqual({ kind: 'compared', state: 'may-go-over', overMinor: 200, share: 1 });
   });
 
-  test('over when even the low end is above the budget', () => {
-    expect(budgetStatus(sum(1100, 1200), 1000, 'INR')).toMatchObject({ state: 'over' });
+  test('over by the low end above the budget, the amount that is sure', () => {
+    // Found on the emulator: "From ₹6,760 … Over budget by ₹11,550" used the high end.
+    expect(budgetStatus(sum(1100, 1600), 1000, 'INR')).toEqual({ kind: 'compared', state: 'over', overMinor: 100, share: 1 });
   });
 
   test('different currencies are never compared', () => {
