@@ -2,6 +2,8 @@
 averages, the caches and what happens when Open-Meteo fails."""
 
 import json
+import threading
+import time
 from datetime import date, timedelta
 
 import httpx
@@ -41,9 +43,24 @@ class FakeOpenMeteo:
         self.fail_all = False
         self.garbage = False
         self.null_high = False
+        self.archive_status: int | None = None  # answer every archive call with this status
+        self.delay = 0.0
+        self._active = self.max_active = 0
+        self._lock = threading.Lock()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
+        with self._lock:
+            self._active += 1
+            self.max_active = max(self.max_active, self._active)
+        try:
+            time.sleep(self.delay)
+            return self._answer(request)
+        finally:
+            with self._lock:
+                self._active -= 1
+
+    def _answer(self, request: httpx.Request) -> httpx.Response:
         if self.fail_all:
             return httpx.Response(500, text="boom 26.92 75.82")
         if self.garbage:
@@ -53,6 +70,8 @@ class FakeOpenMeteo:
             days = [TODAY + timedelta(days=i) for i in range(int(q["forecast_days"]))]
             hi = (lambda d: None) if self.null_high else (lambda d: 30.0)
             return httpx.Response(200, json=_daily(days, hi, lambda d: 20.0, lambda d: 1))
+        if self.archive_status is not None:
+            return httpx.Response(self.archive_status)
         start, end = date.fromisoformat(q["start_date"]), date.fromisoformat(q["end_date"])
         if start.year in self.fail_archive_years:
             return httpx.Response(503)
@@ -79,10 +98,10 @@ def fake():
     return FakeOpenMeteo()
 
 
-def make_client(fake, clock=None):
+def make_client(fake, clock=None, today=TODAY):
     return WeatherClient(
         transport=httpx.MockTransport(fake),
-        today=lambda: TODAY,
+        today=lambda: today,
         clock=clock or (lambda: 0.0),
     )
 
@@ -243,3 +262,89 @@ def test_requests_carry_only_the_rounded_location(fake):
     assert (params["latitude"], params["longitude"]) == ("26.92", "75.82")
     assert json.dumps(dict(params)).count("Authorization") == 0
     assert "authorization" not in {k.lower() for k in fake.calls[0].headers}
+
+
+# --- what the reviews of d50bd6d changed ---------------------------------------------------
+
+
+def test_fewer_than_seven_good_years_is_not_a_typical_average(fake):
+    fake.fail_archive_years = {2016, 2017, 2018, 2019}  # 6 good years
+    with pytest.raises(UpstreamUnavailable):
+        days_for(make_client(fake), "2027-03-10")
+    fake.fail_archive_years = {2016, 2017, 2018}  # 7 good years: enough
+    [day] = days_for(make_client(fake), "2027-03-10")
+    assert day.mode == "typical"
+
+
+def test_nothing_returned_after_a_failed_call_is_502_even_if_another_call_worked(fake):
+    # Yesterday on the location's calendar is dropped by the (good) forecast call, and every
+    # archive call for the later day fails: no days at all, so 502 and not an empty 200.
+    fake.archive_status = 500
+    with pytest.raises(UpstreamUnavailable):
+        days_for(make_client(fake), "2026-12-05", "2027-03-10")
+
+
+def test_after_a_429_open_meteo_is_left_alone_for_a_minute(fake):
+    now = [0.0]
+    client = make_client(fake, clock=lambda: now[0])
+    fake.archive_status = 429
+    with pytest.raises(UpstreamUnavailable):
+        days_for(client, "2027-03-10")
+    seen = len(fake.calls)
+    assert seen < 10  # calls queued behind the first 429 were not sent
+    fake.archive_status = None
+    with pytest.raises(UpstreamUnavailable):
+        days_for(client, "2027-03-10")
+    assert len(fake.calls) == seen  # still cooling down: no new call
+    now[0] = 61
+    assert days_for(client, "2027-03-10")[0].mode == "typical"
+
+
+def test_at_most_four_archive_calls_run_at_once(fake):
+    fake.delay = 0.03
+    client = make_client(fake)
+    threads = [
+        threading.Thread(target=days_for, args=(client, "2027-03-10"), kwargs={"at": (10 + i, 20)})
+        for i in range(3)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(fake.archive_calls()) == 30 and fake.max_active <= 4
+
+
+def test_before_fetch_runs_once_and_only_when_open_meteo_is_called(fake):
+    client = make_client(fake)
+    charged = []
+
+    def ask(*d):
+        return client.days_for(
+            *JAIPUR, [date.fromisoformat(x) for x in d], before_fetch=lambda: charged.append(1)
+        )
+
+    ask("2026-12-08", "2027-03-10")
+    assert len(charged) == 1  # forecast and typical misses in one request: charged once
+    ask("2026-12-08", "2027-03-10")
+    assert len(charged) == 1  # all cached: free
+    ask("2020-01-01")
+    assert len(charged) == 1  # a past day never calls Open-Meteo
+
+
+def test_a_refused_budget_stops_the_fetch(fake):
+    def refuse():
+        raise RuntimeError("over budget")
+
+    with pytest.raises(RuntimeError):
+        make_client(fake).days_for(*JAIPUR, [date(2027, 3, 10)], before_fetch=refuse)
+    assert not fake.calls
+
+
+def test_archive_windows_never_reach_into_the_archives_lag(fake):
+    today = date(2027, 1, 3)  # a late-December window runs into days the archive lacks
+    days = days_for(make_client(fake, today=today), "2027-12-30", "2028-01-02")
+    assert len(days) == 2
+    assert all(
+        date.fromisoformat(c.url.params["end_date"]) <= today - timedelta(days=7)
+        for c in fake.archive_calls()
+    )

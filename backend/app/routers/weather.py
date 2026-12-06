@@ -1,6 +1,7 @@
 """GET /v1/weather: forecast or typical weather for trip days (contract: api-contract.md)."""
 
 import re
+from dataclasses import asdict
 from datetime import date
 from typing import Literal
 
@@ -16,7 +17,7 @@ from app.routers.deps import get_limits, get_weather
 router = APIRouter()
 
 MAX_DATES = 14
-_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 # Shown by the app next to the data. Open-Meteo requires the credit (CC BY 4.0) and a note
 # that the "typical" values are our own calculation.
@@ -79,17 +80,23 @@ def parse_dates(raw: str) -> list[date]:
 def trip_weather(
     lat: float = Query(ge=-90, le=90, allow_inf_nan=False),
     lon: float = Query(ge=-180, le=180, allow_inf_nan=False),
-    dates: str = Query(max_length=MAX_DATES * 11),
+    dates: str = Query(
+        max_length=MAX_DATES * 11,
+        description="1 to 14 comma-separated YYYY-MM-DD dates, no repeats.",
+        examples=["2026-12-10,2026-12-11"],
+    ),
     user: AuthenticatedUser = Depends(current_user),
     limits: PlanLimits = Depends(get_limits),
     weather: WeatherClient = Depends(get_weather),
 ) -> WeatherResponse:
     wanted = parse_dates(dates)
     limits.check_request(str(user.id))
-    days = weather.days_for(lat, lon, wanted)
+    days = weather.days_for(
+        lat, lon, wanted, before_fetch=lambda: limits.check_weather_fetch(str(user.id))
+    )
     return WeatherResponse(
         data=Weather(
-            days=[Day(**vars(d)) for d in days],
+            days=[Day(**asdict(d)) for d in days],
             attribution=Attribution(**ATTRIBUTION),
         )
     )

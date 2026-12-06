@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     # Per instance, in memory (see app/limits.py).
     rate_limit_per_min: int = Field(default=60, ge=1)
     plan_ai_per_hour: int = Field(default=10, ge=1)
+    # Weather requests that must call Open-Meteo (cache misses), per user.
+    weather_fetch_per_hour: int = Field(default=30, ge=1)
 
     @field_validator(
         "groq_api_key",

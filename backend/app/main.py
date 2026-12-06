@@ -36,7 +36,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ai = AiClient(providers, timeout=config.ai_timeout_seconds)
         app.state.planner = PlannerService(catalogue, ai, ai_models=config.ai_models)
         app.state.plan_limits = PlanLimits(
-            per_minute=config.rate_limit_per_min, ai_per_hour=config.plan_ai_per_hour
+            per_minute=config.rate_limit_per_min,
+            ai_per_hour=config.plan_ai_per_hour,
+            weather_fetch_per_hour=config.weather_fetch_per_hour,
         )
         auth_admin = None
         if config.supabase_url and config.supabase_service_role_key:

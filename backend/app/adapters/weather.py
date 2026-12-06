@@ -17,7 +17,7 @@ import logging
 import threading
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Hashable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from time import monotonic
@@ -29,10 +29,19 @@ from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 from app.errors import ApiError
 
 logger = logging.getLogger(__name__)
+# httpx logs full request URLs (which hold the location) at INFO: keep that off.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 TIMEOUT_SECONDS = 5.0
+# Archive calls (one per year) share ONE small pool for the whole instance, so a burst of cold
+# requests queues instead of opening hundreds of connections (and Open-Meteo answers 429 to bursts).
+ARCHIVE_WORKERS = 4
+TYPICAL_DEADLINE_SECONDS = 8.0  # for all years together; the app waits 10 s
+MIN_YEARS = 7  # fewer good years than this is not a "typical" average: treat as a failure
+ARCHIVE_LAG_DAYS = 7  # the archive has no data for the last days
+COOLDOWN_SECONDS = 60.0  # after an Open-Meteo 429, make no calls for this long
 FORECAST_DAYS = 16  # today + 15
 HISTORY_YEARS = 10
 WINDOW_DAYS = 3
@@ -156,6 +165,18 @@ class _TtlCache:
                 self._items.popitem(last=False)
 
 
+def _once(fn: Callable[[], None] | None) -> Callable[[], None]:
+    called = False
+
+    def call() -> None:
+        nonlocal called
+        if fn is not None and not called:
+            called = True
+            fn()
+
+    return call
+
+
 def _utc_today() -> date:
     return datetime.now(UTC).date()
 
@@ -175,14 +196,29 @@ class WeatherClient:
             headers={"Accept": "application/json", "User-Agent": "VoyageHub-API/0.1"},
         )
         self._today = today
+        self._clock = clock
         self._cache = _TtlCache(clock)
+        self._archive_pool = ThreadPoolExecutor(ARCHIVE_WORKERS, thread_name_prefix="weather")
+        self._cooldown_until = 0.0
 
     def close(self) -> None:
+        self._archive_pool.shutdown(wait=False, cancel_futures=True)
         self._http.close()
 
-    def days_for(self, lat: float, lon: float, dates: list[date]) -> list[WeatherDay]:
+    def days_for(
+        self,
+        lat: float,
+        lon: float,
+        dates: list[date],
+        *,
+        before_fetch: Callable[[], None] | None = None,
+    ) -> list[WeatherDay]:
         """One entry per requested day that has data, in request order. Raises
-        UpstreamUnavailable only when nothing could be returned and a call failed."""
+        UpstreamUnavailable only when nothing could be returned and a call failed.
+
+        `before_fetch` is called once, only when Open-Meteo is about to be called (a cache miss);
+        the router uses it to count the user's fetch budget. If it raises, nothing is fetched."""
+        charge = _once(before_fetch)
         lat, lon = round(lat, COORD_DECIMALS), round(lon, COORD_DECIMALS)
         today = self._today()
         found: dict[date, tuple[Mode, _Reading]] = {}
@@ -194,15 +230,17 @@ class WeatherClient:
         in_window = [d for d in dates if first <= d <= last]
         later = [d for d in dates if d > last]
         if in_window:
-            beyond, calls_made, calls_failed = self._add_forecast(lat, lon, in_window, found)
+            beyond, calls_made, calls_failed = self._add_forecast(
+                lat, lon, in_window, found, charge
+            )
             later += beyond
             calls, failed_calls = calls + calls_made, failed_calls + calls_failed
         if later:
-            calls_made, calls_failed = self._add_typical(lat, lon, later, today, found)
+            calls_made, calls_failed = self._add_typical(lat, lon, later, today, found, charge)
             calls, failed_calls = calls + calls_made, failed_calls + calls_failed
 
-        if not found and calls and failed_calls == calls:
-            raise UpstreamUnavailable("every weather call failed")
+        if not found and failed_calls:
+            raise UpstreamUnavailable("a weather call failed and nothing could be returned")
         days = []
         for d in dates:
             if d in found:
@@ -211,7 +249,12 @@ class WeatherClient:
         return days
 
     def _add_forecast(
-        self, lat: float, lon: float, days: list[date], found: dict[date, tuple[Mode, _Reading]]
+        self,
+        lat: float,
+        lon: float,
+        days: list[date],
+        found: dict[date, tuple[Mode, _Reading]],
+        charge: Callable[[], None],
     ) -> tuple[list[date], int, int]:
         """Fill `found` for forecast days. Returns (days past the forecast end, calls, failures)."""
         missing = []
@@ -223,6 +266,7 @@ class WeatherClient:
                 found[d] = ("forecast", cached)
         if not missing:
             return [], 0, 0
+        charge()
         params = {
             "latitude": lat,
             "longitude": lon,
@@ -263,6 +307,7 @@ class WeatherClient:
         days: list[date],
         today: date,
         found: dict[date, tuple[Mode, _Reading]],
+        charge: Callable[[], None],
     ) -> tuple[int, int]:
         missing = []
         for d in days:
@@ -273,14 +318,21 @@ class WeatherClient:
                 found[d] = ("typical", cached)
         if not missing:
             return 0, 0
+        charge()
         last_year = today.year - 1
         years = list(range(last_year - HISTORY_YEARS + 1, last_year + 1))
         # shortcut: one request per year spans the earliest to the latest window; a trip over
         # New Year pulls a whole year of daily rows (small), when to split: if that is slow.
-        with ThreadPoolExecutor(max_workers=len(years)) as pool:
-            replies = list(pool.map(lambda y: self._fetch_year(lat, lon, y, missing), years))
-        good = [(y, r) for y, r in zip(years, replies, strict=True) if r is not None]
-        if not good:
+        futures = {y: self._archive_pool.submit(self._fetch_year, lat, lon, y, missing, today)
+                   for y in years}  # fmt: skip
+        wait(futures.values(), timeout=TYPICAL_DEADLINE_SECONDS)
+        good = []
+        for y, future in futures.items():
+            if not future.done():
+                future.cancel()  # too slow: counts as a failed year
+            elif (reply := future.result()) is not None:
+                good.append((y, reply))
+        if len(good) < MIN_YEARS:
             return 1, 1
         complete = len(good) == len(years)
         for d in missing:
@@ -293,13 +345,22 @@ class WeatherClient:
                 self._cache.put(key, reading, TYPICAL_TTL_SECONDS)
         return 1, 0
 
-    def _fetch_year(self, lat: float, lon: float, year: int, days: list[date]) -> _Daily | None:
+    def _fetch_year(
+        self, lat: float, lon: float, year: int, days: list[date], today: date
+    ) -> _Daily | None:
         window = timedelta(days=WINDOW_DAYS)
+        start = min(_same_day_in(year, d) for d in days) - window
+        # A window that runs into the current year can reach days the archive does not have yet.
+        end = min(
+            max(_same_day_in(year, d) for d in days) + window, today - timedelta(ARCHIVE_LAG_DAYS)
+        )
+        if start > end:
+            return _Daily(time=[], weather_code=[], temperature_2m_max=[], temperature_2m_min=[])
         params = {
             "latitude": lat,
             "longitude": lon,
-            "start_date": (min(_same_day_in(year, d) for d in days) - window).isoformat(),
-            "end_date": (max(_same_day_in(year, d) for d in days) + window).isoformat(),
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
             "daily": _DAILY_FIELDS,
             "timezone": "auto",
         }
@@ -338,8 +399,12 @@ class WeatherClient:
         return _reading(_mean(highs), _mean(lows), common)
 
     def _fetch(self, url: str, params: dict[str, str | float]) -> _Daily:
+        if self._clock() < self._cooldown_until:
+            raise _UpstreamFailure  # Open-Meteo said 429 a moment ago: do not pile on
         try:
             response = self._http.get(url, params=params)
+            if response.status_code == 429:
+                self._cooldown_until = self._clock() + COOLDOWN_SECONDS
             response.raise_for_status()
             return _Reply.model_validate_json(response.content).daily
         except (httpx.HTTPError, ValidationError) as exc:

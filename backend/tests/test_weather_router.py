@@ -7,7 +7,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from app.adapters.weather import WeatherClient
-from app.routers.deps import get_weather
+from app.limits import PlanLimits
+from app.routers.deps import get_limits, get_weather
 from tests.test_trips_router import Env
 from tests.test_weather import TODAY, FakeOpenMeteo
 
@@ -112,3 +113,15 @@ def test_requests_are_rate_limited_per_user(key):
     assert (
         env.call("GET", PATH + QUERY, sub="99999999-9999-4999-8999-999999999999").status_code == 200
     )
+
+
+def test_only_requests_that_call_open_meteo_use_the_fetch_budget(key):
+    env = make_env(key)
+    limits = PlanLimits(per_minute=60, ai_per_hour=10, weather_fetch_per_hour=1)
+    env.app.dependency_overrides[get_limits] = lambda: limits
+    assert env.call("GET", PATH + QUERY).status_code == 200  # a miss: uses the one fetch
+    assert env.call("GET", PATH + QUERY).status_code == 200  # cached: free
+    blocked = env.call("GET", PATH + "?lat=19.07&lon=72.87&dates=2026-12-08")
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "rate_limited" and "retry-after" in blocked.headers
+    assert len(env.fake.forecast_calls()) == 1  # the refused request never reached Open-Meteo

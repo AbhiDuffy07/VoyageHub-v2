@@ -66,17 +66,19 @@ class SlidingWindowLimiter:
 
 class PlanLimits:
     """Every request counts toward `per_minute`; only cache-missing AI generations count toward
-    `ai_per_hour`."""
+    `ai_per_hour`, and only cache-missing weather fetches toward `weather_fetch_per_hour`."""
 
     def __init__(
         self,
         *,
         per_minute: int,
         ai_per_hour: int,
+        weather_fetch_per_hour: int = 30,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._requests = SlidingWindowLimiter(per_minute, 60, clock=clock)
         self._generations = SlidingWindowLimiter(ai_per_hour, 3600, clock=clock)
+        self._weather_fetches = SlidingWindowLimiter(weather_fetch_per_hour, 3600, clock=clock)
 
     def check_request(self, user_id: str) -> None:
         wait = self._requests.hit(user_id)
@@ -87,3 +89,8 @@ class PlanLimits:
         wait = self._generations.hit(user_id)
         if wait is not None:
             raise PlanLimitReached(headers={"Retry-After": str(math.ceil(wait))})
+
+    def check_weather_fetch(self, user_id: str) -> None:
+        wait = self._weather_fetches.hit(user_id)
+        if wait is not None:
+            raise RateLimited(headers={"Retry-After": str(math.ceil(wait))})
