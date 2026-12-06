@@ -170,14 +170,40 @@ Request (unknown fields are refused):
 
 Body: optional changes (`days`, `start_date`, `interests`, `pace`, `budget_minor`, `budget_currency`, `travellers`). It rebuilds the plan's `source = 'plan'` activities and the budget lines, and keeps the user's own activities (on the same day number when it still exists, otherwise on the last day). Needs owner/editor. `200 {"data": {"trip_id": "uuid", "version": 7}}`. Counts toward the daily plan limit.
 
-### `GET /v1/destinations/{id}/weather` (S11)
+### `GET /v1/weather?lat=26.92&lon=75.82&dates=2026-12-10,2026-12-11` 🔒 (Trip day tabs; **proposed 2026-12-06, not built, awaiting owner OK**)
+
+Weather for the days of a trip, at one point (the city's centre, from the catalogue). It replaces the old `GET /v1/destinations/{id}/weather` stub (MET Norway, "today only", never built), which is deleted from this contract.
+
+- Query: `lat` (−90…90), `lon` (−180…180), `dates`: 1–14 comma-separated `YYYY-MM-DD` dates, no repeats. Anything else is `422 validation_error`.
+- **Two modes, chosen per day by the backend** (the app never decides):
+  - `forecast`: the day is today or up to 15 days ahead (16 days in all), counted on the **location's** calendar. Source: Open-Meteo forecast API, one call for all such days.
+  - `typical`: the day is further ahead. The values are an **average over the same dates in the last 10 complete years** (the day itself ±3 days, to smooth out one odd year). Source: Open-Meteo archive API, at most 10 calls (one per year, run together), then averaged. It is never shown as a forecast.
+  - A **past** day gets no entry (an old day is not "typical weather").
+- Response `200`:
 
 ```json
-{ "data": { "available": true, "temp_c": 31.1, "symbol": "clearsky_day", "summary": "Clear sky",
-            "today_min_c": 18.0, "today_max_c": 31.0, "source": "MET Norway", "fetched_at": "2026-11-09T09:20:00Z" } }
+{ "data": {
+  "days": [
+    { "date": "2026-12-10", "mode": "forecast", "temp_max_c": 27.4, "temp_min_c": 12.1, "condition": "partly_cloudy" },
+    { "date": "2027-02-03", "mode": "typical",  "temp_max_c": 25.0, "temp_min_c": 10.6, "condition": "clear" } ],
+  "attribution": { "text": "Weather data by Open-Meteo.com", "url": "https://open-meteo.com/", "licence": "CC BY 4.0",
+                   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+                   "note": "Typical values are averages of past years, calculated by VoyageHub." } },
+  "error": null }
 ```
 
-When no source answers: `{"data": {"available": false}}` → "Weather not available". No auth.
+- `days` is in request order. **A day with no data is left out** (past day, upstream gap): the app shows no chip for it. `days` may be `[]`.
+- `temp_*_c`: °C, one decimal. `typical` temperatures are the mean of the daily highs and the mean of the daily lows. `condition` is one of `clear`, `partly_cloudy`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `thunderstorm`. The backend maps Open-Meteo's WMO codes to these (`typical`: the most common code in the window); the app has no WMO table. There is no rain chance, wind or text summary: not needed by the design (add later, additive).
+- `attribution` is always present so the app does not hard-code the credit. The app shows "Weather data by Open-Meteo.com" (linked) under the day tabs, and for `typical` days the caption says "Typical weather for these dates (average of past years)"; for `forecast` days, "Forecast".
+- **Caching** (in memory per instance, like the limits; a shortcut until a shared cache is needed): `lat` and `lon` are rounded to 2 decimals (about 1 km) before anything else, so the same city is one cache entry for every user. Keys: `forecast|lat|lon|date` (kept 1 hour) and `typical|lat|lon|MM-DD` (kept 30 days; the year is not in the key, since the average does not depend on it). The key holds every input that changes the result. A day in the cache is not fetched again.
+- **Outside calls:** Open-Meteo, `timezone=auto`, 5 s timeout on each call, calls run together, no retries, no sleeps. The worst case for one new city and month is 1 forecast call + 10 archive calls, then nothing for 30 days.
+- **Limits:** the existing 60 requests a minute per user (`rate_limited`). No separate hourly limit; the caches keep us far under Open-Meteo's free limits (600 a minute, 5,000 an hour, 10,000 a day).
+- Errors: `401 unauthorized`, `422 validation_error`, `429 rate_limited` (with `Retry-After`). If Open-Meteo fails for **some** days, those days are left out (`200`). If it fails for **every** day that had to be fetched, `502 upstream_unavailable` (no raw upstream text; logged server-side with the request id). The app treats both the same way: no chips.
+- App timeout: 10 s.
+- **Differs from earlier docs:** `docs/research/data-sources.md` and `backend.md` chose MET Norway as the main weather source (commercial use allowed) and Open-Meteo only as a fallback while the app earns nothing. MET Norway has no history, so it cannot give "typical weather", and the owner asked for Open-Meteo on 2026-12-06. This endpoint is therefore Open-Meteo only. If those two docs are kept, they need a one-line update when this is approved (not done here).
+- **Licence limit (decision for later):** Open-Meteo's free API is for **non-commercial use only**. It is fine for the demo and the free app. A paid launch needs a commercial Open-Meteo plan or another source before the first paid user. The attribution above is required by CC BY 4.0.
+
+Not in this endpoint: the user's own weather alerts, hourly data, past trips, units other than °C (the app converts if it ever needs °F).
 
 ### `GET /v1/destinations/{id}/suggestions?category=stay|food&currency=INR` (S11 Stay/Food tabs)
 
@@ -265,7 +291,7 @@ Body `{"confirm": "DELETE"}` (anything else is `422`). `200 {"data": {"deleted":
 |---|---|
 | `POST /plans`, `/plans/draft`, `/regenerate` | 60 s (S18), one request per tap |
 | suggestions, packing suggest | 30 s |
-| weather, FX, flight quote, tours | 10 s |
+| weather (`/v1/weather`), FX, flight quote, tours | 10 s |
 | everything else | 15 s |
 
 ## 6. Versioning
