@@ -1,9 +1,12 @@
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { IconLuggage } from '../../components/icons';
-import { ScrollView, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { Screen } from '../../components/Screen';
+import { IconButton } from '../../components/IconButton';
+import { IconArrowLeft, IconLuggage } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import type { RootStackParamList } from '../../navigation/types';
 import { errorCode, errorMessage } from '../../services/apiErrors';
@@ -12,74 +15,120 @@ import { useGetCitiesQuery } from '../../services/catalogueApi';
 import { useTheme } from '../../theme/useTheme';
 import { formatTripDates } from './dates';
 import { PlanDays } from './PlanDays';
-import { TripHeader } from './TripHeader';
+import { COVER_RATIO, TripHeader } from './TripHeader';
 
-const COVER_SKELETON_HEIGHT = 200;
-const TICKET_SKELETON_HEIGHT = 180;
-const TABS_SKELETON_HEIGHT = 72;
-const BLOCK_SKELETON_HEIGHT = 140;
+const TABS_SKELETON_HEIGHT = 88;
+const MAP_SKELETON_HEIGHT = 260;
+const BLOCK_SKELETON_HEIGHT = 104;
 
 function TripSkeleton() {
   const { spacing } = useTheme();
+  const { width } = useWindowDimensions();
   return (
     <View testID="trip-loading" style={{ gap: spacing[3] }}>
-      <Skeleton height={COVER_SKELETON_HEIGHT} />
-      <Skeleton height={TICKET_SKELETON_HEIGHT} />
-      <Skeleton height={TABS_SKELETON_HEIGHT} />
-      <Skeleton height={BLOCK_SKELETON_HEIGHT} />
-      <Skeleton height={BLOCK_SKELETON_HEIGHT} />
+      <Skeleton height={width / COVER_RATIO} />
+      <View style={{ gap: spacing[3], paddingHorizontal: spacing.gutter }}>
+        <Skeleton height={TABS_SKELETON_HEIGHT} />
+        <Skeleton height={MAP_SKELETON_HEIGHT} />
+        <Skeleton height={BLOCK_SKELETON_HEIGHT} />
+        <Skeleton height={BLOCK_SKELETON_HEIGHT} />
+      </View>
     </View>
   );
 }
 
-/** S19 Trip: the saved trip, read-only. The same ticket header and timeline as the draft. */
+/** A plain page with a Back button, for the states that have no cover photo (error, not found). */
+function Plain({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.surface, padding: spacing.gutter, gap: spacing[4] }]}>
+      <IconButton icon={IconArrowLeft} label="Back" onPress={onBack} />
+      {children}
+    </SafeAreaView>
+  );
+}
+
+/** Mockup 18 Trip: the saved trip, read-only, under its cover photo. */
 export function TripScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'Trip'>) {
-  const { spacing } = useTheme();
+  const { colors, spacing, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const focused = useIsFocused();
+  const [pastCover, setPastCover] = useState(false);
   const { data, error, isLoading, refetch } = useGetTripQuery(route.params.tripId);
   const { data: cities } = useGetCitiesQuery();
+  const goBack = () => navigation.goBack();
 
-  const content = () => {
-    if (isLoading) {
-      return <TripSkeleton />;
-    }
-    if (error) {
-      if (errorCode(error) === 'not_found') {
-        return (
+  if (error) {
+    return (
+      <Plain onBack={goBack}>
+        {errorCode(error) === 'not_found' ? (
           <EmptyState
             icon={IconLuggage}
             message="This trip no longer exists."
             actionLabel="Back to your trips"
             onAction={() => navigation.navigate('MainTabs', { screen: 'Trips' })}
           />
-        );
-      }
-      return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
-    }
-    if (!data) {
-      return null;
-    }
-    const { trip } = data;
-    const cover = cities?.find(city => city.slug === trip.city_slug)?.hero ?? null;
-    return (
-      <View style={{ gap: spacing[4] }}>
-        <TripHeader
-          title={trip.title}
-          cover={cover}
-          cityTitle={cities?.find(city => city.slug === trip.city_slug)?.title ?? trip.title}
-          dates={trip.start_date ? formatTripDates(trip.start_date, trip.days) : null}
-          days={trip.days}
-          travellers={trip.travellers}
-          budgetMinor={trip.budget_minor}
-          currency={trip.budget_currency}
-        />
-        <PlanDays days={data.days} disclaimer={data.disclaimer} credits={data.credits} provider={trip.generated_by.provider} />
-      </View>
+        ) : (
+          <ErrorState message={errorMessage(error)} onRetry={refetch} />
+        )}
+      </Plain>
     );
-  };
+  }
 
+  const trip = data?.trip;
+  const city = trip ? cities?.find(c => c.slug === trip.city_slug) : undefined;
+  // Light status-bar icons over the photo; dark ones once the page has scrolled past it (light mode).
+  const coverBottom = width / COVER_RATIO - insets.top;
   return (
-    <Screen edges={['left', 'right', 'bottom']} testID="screen-trip">
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing[6] }}>{content()}</ScrollView>
-    </Screen>
+    <View style={[styles.fill, { backgroundColor: colors.surface }]} testID="screen-trip">
+      {focused ? <StatusBar barStyle={pastCover && scheme === 'light' ? 'dark-content' : 'light-content'} /> : null}
+      <ScrollView
+        scrollEventThrottle={32}
+        onScroll={event => setPastCover(event.nativeEvent.contentOffset.y > coverBottom)}
+        contentContainerStyle={{ paddingBottom: insets.bottom + spacing[6] }}
+      >
+        {isLoading || !data || !trip ? (
+          <TripSkeleton />
+        ) : (
+          <View style={{ gap: spacing[4] }}>
+            <TripHeader
+              title={trip.title}
+              cover={city?.hero ?? null}
+              cityTitle={city?.title ?? trip.title}
+              dates={trip.start_date ? formatTripDates(trip.start_date, trip.days) : null}
+              days={trip.days}
+              travellers={trip.travellers}
+              onBack={goBack}
+            />
+            <View style={{ paddingHorizontal: spacing.gutter }}>
+              <PlanDays
+                days={data.days}
+                disclaimer={data.disclaimer}
+                credits={data.credits}
+                provider={trip.generated_by.provider}
+                citySlug={trip.city_slug}
+                countryIso={city?.country_iso ?? null}
+                travellers={trip.travellers}
+                budgetMinor={trip.budget_minor}
+                budgetCurrency={trip.budget_currency}
+              />
+            </View>
+          </View>
+        )}
+      </ScrollView>
+      {isLoading ? (
+        <View style={[styles.back, { top: insets.top + spacing[2], left: spacing.gutter }]}>
+          <IconButton onPhoto icon={IconArrowLeft} label="Back" onPress={goBack} />
+        </View>
+      ) : null}
+      {pastCover ? <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: colors.surface }]} /> : null}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  back: { position: 'absolute' },
+  statusBar: { position: 'absolute', top: 0, left: 0, right: 0 },
+});

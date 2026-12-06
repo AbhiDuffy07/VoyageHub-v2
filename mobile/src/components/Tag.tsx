@@ -7,13 +7,16 @@ interface TagProps {
   icon: AppIcon;
   /** Sentence case, never caps (DESIGN.md). Words plus an icon, so the source is never shown by colour alone. */
   label: string;
+  /** ai: lime with ink (`ai-tag`), for AI content only. */
+  tone?: 'neutral' | 'ai';
 }
 
 const ICON_SIZE = 14;
 
 /** A small pill that says where something came from, such as "AI suggestion". */
-export function Tag({ icon: Icon, label }: TagProps) {
+export function Tag({ icon: Icon, label, tone = 'neutral' }: TagProps) {
   const { colors, rounded, spacing } = useTheme();
+  const ai = tone === 'ai';
   return (
     <View
       testID="tag"
@@ -22,7 +25,7 @@ export function Tag({ icon: Icon, label }: TagProps) {
       style={[
         styles.row,
         {
-          backgroundColor: colors.surfaceContainerHigh,
+          backgroundColor: ai ? colors.aiTag : colors.surfaceContainerHigh,
           borderRadius: rounded.pill,
           paddingHorizontal: spacing[2],
           paddingVertical: spacing[1],
@@ -30,8 +33,8 @@ export function Tag({ icon: Icon, label }: TagProps) {
         },
       ]}
     >
-      <Icon size={ICON_SIZE} color={colors.onSurfaceVariant} />
-      <Text variant="labelMedium" color="onSurfaceVariant">
+      <Icon size={ICON_SIZE} color={ai ? colors.onAiTag : colors.onSurfaceVariant} />
+      <Text variant="labelMedium" color={ai ? 'onAiTag' : 'onSurfaceVariant'}>
         {label}
       </Text>
     </View>

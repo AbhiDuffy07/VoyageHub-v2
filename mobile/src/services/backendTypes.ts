@@ -179,3 +179,29 @@ export interface TripDetail {
   disclaimer: string;
   credits: Credit[];
 }
+
+// GET /v1/weather (backend/app/routers/weather.py).
+
+export type Condition = 'clear' | 'partly_cloudy' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'thunderstorm';
+
+export interface WeatherDay {
+  date: string;
+  mode: 'forecast' | 'typical';
+  temp_max_c: number;
+  temp_min_c: number;
+  /** Null when the code was not one the backend knows. */
+  condition: Condition | null;
+}
+
+export interface WeatherAttribution {
+  text: string;
+  url: string;
+  licence: string;
+  licence_url: string;
+  note: string;
+}
+
+export interface TripWeather {
+  days: WeatherDay[];
+  attribution: WeatherAttribution;
+}

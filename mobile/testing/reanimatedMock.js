@@ -30,6 +30,10 @@ module.exports = {
   // The same object for the component's whole life, as in Reanimated (effects may depend on it).
   useSharedValue: initial => useRef({ value: initial }).current,
   useAnimatedStyle: worklet => worklet(),
+  useAnimatedProps: worklet => worklet(),
+  Easing: { inOut: easing => easing, out: easing => easing, cubic: t => t, quad: t => t },
+  withRepeat: value => value,
+  withSequence: (...values) => values[values.length - 1],
   withTiming: finish,
   withSpring: finish,
   interpolate,

@@ -1,4 +1,4 @@
-import { endDate, formatTripDates, formatWeekdayDate, fromIsoDate, toIsoDate } from '../src/features/trips/dates';
+import { countdown, endDate, formatTripDates, formatWeekdayDate, fromIsoDate, toIsoDate } from '../src/features/trips/dates';
 
 const NOV_2026 = new Date(2026, 10, 27);
 
@@ -59,5 +59,22 @@ describe('fromIsoDate', () => {
 describe('toIsoDate', () => {
   test('uses the local calendar day, with zero padding', () => {
     expect(toIsoDate(new Date(2026, 2, 5))).toBe('2026-03-05');
+  });
+});
+
+describe('countdown', () => {
+  test.each([
+    ['2027-03-12', 4, '2026-11-28', 'In 104 days'],
+    ['2026-11-29', 2, '2026-11-28', 'Tomorrow'],
+    ['2026-11-28', 2, '2026-11-28', 'Today'],
+    ['2026-11-27', 2, '2026-11-28', 'On now'], // its last day
+    ['2026-11-20', 2, '2026-11-28', 'Ended'],
+    ['2027-01-01', 1, '2026-12-31', 'Tomorrow'], // across a year end
+  ])('%s for %i days, today %s: %s', (start, days, today, text) => {
+    expect(countdown(start, days, today)).toBe(text);
+  });
+
+  test('an undated trip has no dates yet', () => {
+    expect(countdown(null, 3, '2026-11-28')).toBe('No dates yet');
   });
 });

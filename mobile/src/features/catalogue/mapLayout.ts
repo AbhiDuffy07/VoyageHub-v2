@@ -183,10 +183,55 @@ export function nextInCluster<T extends Located>(members: T[], places: T[], sele
 
 /** Projects places with real coordinates into a width × height frame, north up, keeping true proportions. */
 export function layoutMap<T extends Located>(items: T[], size: { width: number; height: number }, selectedKey: string | null): MapLayout<T> {
+  const { points, offMap } = project(items, size);
+  return { markers: points.length ? cluster(points, selectedKey, size) : [], offMap };
+}
+
+/** DESIGN.md "Numbered stops": centres at least this far apart, so the numbers never overlap. */
+export const STOP_SPACING = 34;
+const NUDGE_ROUNDS = 30;
+
+export interface RouteLayout<T> {
+  /** In route order. `x, y`: where the numbered pin is drawn; `lineX, lineY`: the real point the route joins. */
+  stops: { item: T; x: number; y: number; lineX: number; lineY: number }[];
+  offMap: number;
+}
+
+/** A day's stops for a route map: no clustering; pins pushed apart until no two are closer than STOP_SPACING. */
+export function layoutRoute<T extends Located>(items: T[], size: { width: number; height: number }): RouteLayout<T> {
+  const { points, offMap } = project(items, size);
+  const half = STOP_SPACING / 2;
+  const clamp = (v: number, max: number) => Math.min(Math.max(v, half), max - half);
+  let pins = points.map(p => ({ x: p.x, y: p.y }));
+  for (let round = 0; round < NUDGE_ROUNDS; round++) {
+    let moved = false;
+    for (let i = 0; i < pins.length; i++) {
+      for (let j = i + 1; j < pins.length; j++) {
+        const d = apart(pins[i], pins[j]);
+        if (d >= STOP_SPACING - 0.01) {
+          continue;
+        }
+        // Same spot: separate sideways. Otherwise push both apart along the line between them.
+        const [ux, uy] = d === 0 ? [1, 0] : [(pins[j].x - pins[i].x) / d, (pins[j].y - pins[i].y) / d];
+        const push = (STOP_SPACING - d) / 2;
+        pins[i] = { x: pins[i].x - ux * push, y: pins[i].y - uy * push };
+        pins[j] = { x: pins[j].x + ux * push, y: pins[j].y + uy * push };
+        moved = true;
+      }
+    }
+    pins = pins.map(p => ({ x: clamp(p.x, size.width), y: clamp(p.y, size.height) }));
+    if (!moved) {
+      break;
+    }
+  }
+  return { stops: points.map((p, i) => ({ item: p.item, x: pins[i].x, y: pins[i].y, lineX: p.x, lineY: p.y })), offMap };
+}
+
+function project<T extends Located>(items: T[], size: { width: number; height: number }): { points: { item: T; x: number; y: number }[]; offMap: number } {
   const located = items.filter(i => i.lat !== null && i.long !== null);
   const kept = withoutOutliers(located);
   if (kept.length === 0) {
-    return { markers: [], offMap: located.length };
+    return { points: [], offMap: located.length };
   }
   const midLat = (median(kept.map(i => i.lat as number)) * Math.PI) / 180;
   const flat = kept.map(item => ({ item, fx: (item.long as number) * Math.cos(midLat), fy: -(item.lat as number) }));
@@ -203,5 +248,5 @@ export function layoutMap<T extends Located>(items: T[], size: { width: number; 
   const offsetX = (size.width - spanX * scale) / 2;
   const offsetY = (size.height - spanY * scale) / 2;
   const points = flat.map(f => ({ item: f.item, x: offsetX + (f.fx - minX) * scale, y: offsetY + (f.fy - minY) * scale }));
-  return { markers: cluster(points, selectedKey, size), offMap: located.length - kept.length };
+  return { points, offMap: located.length - kept.length };
 }

@@ -66,7 +66,11 @@ export function TripsScreen() {
 
   const today = toIsoDate(new Date());
   const loaded = useMemo(() => data?.pages.flatMap(page => page.trips) ?? [], [data]);
-  const visible = useMemo(() => bucketTrips(loaded, today)[tab], [loaded, today, tab]);
+  const buckets = useMemo(() => bucketTrips(loaded, today), [loaded, today]);
+  const visible = buckets[tab];
+  // Real counts only once every page is in; until then a count could be too low, so none is shown.
+  const complete = Boolean(data) && !hasNextPage;
+  const tabs = TABS.map(t => ({ ...t, label: complete && buckets[t.value].length > 0 ? `${t.label} · ${buckets[t.value].length}` : t.label }));
 
   // Load every page: the tabs filter and sort what is loaded, so a partial list could show the wrong order or
   // hide a tab's trips. A user has at most 200 trips (api-contract.md), so that is at most 10 pages.
@@ -123,8 +127,8 @@ export function TripsScreen() {
   };
 
   return (
-    <Screen title="Trips" clearNav testID="screen-trips">
-      {signedIn ? <SegmentedControl label="Trips" options={TABS} value={tab} onChange={setTab} /> : null}
+    <Screen title="My trips" clearNav testID="screen-trips">
+      {signedIn ? <SegmentedControl label="Trips" options={tabs} value={tab} onChange={setTab} /> : null}
       {body()}
     </Screen>
   );

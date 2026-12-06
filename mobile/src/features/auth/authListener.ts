@@ -10,7 +10,18 @@ export function startAuthListener(dispatch: Dispatch): () => void {
     if (!session) {
       dispatch(api.util.resetApiState()); // one user's favourites and trips never show to the next account
     }
-    dispatch(sessionChanged(session ? { userId: session.user.id, email: session.user.email ?? null } : null));
+    dispatch(sessionChanged(session ? sessionUser(session.user) : null));
   });
   return () => data.subscription.unsubscribe();
+}
+
+/** Who is signed in, for the screens. The name and sign-in method are for Profile only (never used for access). */
+function sessionUser(user: { id: string; email?: string; app_metadata?: { provider?: string }; user_metadata?: Record<string, unknown> }) {
+  const name = user.user_metadata?.full_name ?? user.user_metadata?.name;
+  return {
+    userId: user.id,
+    email: user.email ?? null,
+    name: typeof name === 'string' && name.trim() ? name.trim() : null,
+    provider: user.app_metadata?.provider ?? null,
+  };
 }

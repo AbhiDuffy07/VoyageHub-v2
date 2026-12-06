@@ -43,20 +43,25 @@ describe('PlanDraftScreen: generating', () => {
   test('asks for the draft once, with only the four planning inputs', async () => {
     const mock = await renderDraft({ 'POST /v1/plans/draft': ok(draftFixture()) });
 
-    await screen.findByText('Forts and old streets');
+    await screen.findByText('Day 1 · Forts and old streets');
 
     expect(draftRequests(mock)).toHaveLength(1);
     expect(await draftRequests(mock)[0].json()).toEqual(request);
   });
 
-  test('while waiting, says what is being planned and offers Cancel', async () => {
+  test('while waiting, says what is being drafted, the steps, and offers "Stop drafting"', async () => {
     await renderDraft({ 'POST /v1/plans/draft': () => new Promise(() => {}) });
 
-    expect(await screen.findByText('Planning 2 days in Jaipur')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeOnTheScreen();
+    expect(await screen.findByText('Drafting your 2 days in Jaipur')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Now: Looking through Jaipur places')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Next: Matching your interests: food')).toBeOnTheScreen();
+    // The budget figure is the user's own, with Indian grouping.
+    expect(screen.getByLabelText('Next: Adding prices to compare with your ₹25,000 for 2 people')).toBeOnTheScreen();
+    expect(screen.getByText('Leaving this screen stops the draft. Nothing is saved until you tap Save trip.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Stop drafting' })).toBeOnTheScreen();
   });
 
-  test('Cancel stops the request and goes back without showing an error', async () => {
+  test('"Stop drafting" stops the request and goes back without showing an error', async () => {
     let aborted = false;
     await renderDraft({
       'POST /v1/plans/draft': r =>
@@ -68,7 +73,7 @@ describe('PlanDraftScreen: generating', () => {
         ),
     });
 
-    await userEvent.setup().press(await screen.findByRole('button', { name: 'Cancel' }));
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'Stop drafting' }));
 
     await waitFor(() => expect(aborted).toBe(true));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
@@ -111,10 +116,10 @@ describe('PlanDraftScreen: the draft', () => {
     await renderDraft({ 'POST /v1/plans/draft': ok(draftFixture()) });
 
     expect(await screen.findByText('Jaipur: 2 days')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Dates: Not set')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Travellers: 2')).toBeOnTheScreen();
+    expect(screen.getByLabelText('2 days · no dates yet')).toBeOnTheScreen();
+    expect(screen.getByLabelText('2 travellers')).toBeOnTheScreen();
     expect(screen.getByText('₹25,000')).toBeOnTheScreen();
-    expect(screen.getByText('Forts and old streets')).toBeOnTheScreen();
+    expect(screen.getByText('Day 1 · Forts and old streets')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
   });
 

@@ -1,56 +1,73 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CatalogueImage } from '../../components/CatalogueImage';
-import { MoneyText, spokenMoney } from '../../components/MoneyText';
-import { SourceCredit } from '../../components/SourceCredit';
+import { CreditSheet } from '../../components/CreditSheet';
+import { GlassView } from '../../components/GlassView';
+import { IconButton } from '../../components/IconButton';
+import { IconArrowLeft, IconCalendar, IconInfoCircle, IconUsers, strokeFor } from '../../components/icons';
 import { Text } from '../../components/Text';
-import { Ticket } from '../../components/Ticket';
 import type { Photo } from '../../services/catalogue/types';
 import { useTheme } from '../../theme/useTheme';
-import { HERO_RATIO } from '../city/CitySections';
 
 interface TripHeaderProps {
   title: string;
   /** The city's cover photo, or null for the placeholder. */
   cover: Photo | null;
   cityTitle: string;
-  /** Already formatted ("12–15 Mar"), or null when the trip has no start date. */
+  /** Already formatted ("12–15 Mar 2027"), or null when the trip has no dates. */
   dates: string | null;
   days: number;
   travellers: number;
-  budgetMinor: number;
-  currency: string;
+  onBack: () => void;
 }
 
-// DESIGN.md Ticket: the trip header overlaps the cover photo by about 44dp.
-const OVERLAP = 44;
+// Mockup 18: the cover is about as tall as it is wide, and the title bar overlaps its bottom edge.
+export const COVER_RATIO = 1.05;
+const FACT_ICON = 18;
 
-/** The one place the ticket shows a trip: cover photo, then the navy-band ticket over it, with the budget as its stub. */
-export function TripHeader({ title, cover, cityTitle, dates, days, travellers, budgetMinor, currency }: TripHeaderProps) {
-  const { spacing } = useTheme();
-  const coverSubject = `Photo of ${cover?.caption ?? cityTitle}`;
-  const facts = [
-    { label: 'Dates', text: dates ?? 'Not set' },
-    { label: 'Days', text: String(days) },
-    { label: 'Travellers', text: String(travellers) },
-  ];
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** DESIGN.md Trip header: the cover photo under the status bar, with a dark glass title bar (title, dates, travellers). */
+export function TripHeader({ title, cover, cityTitle, dates, days, travellers, onBack }: TripHeaderProps) {
+  const { colors, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [creditOpen, setCreditOpen] = useState(false);
+  const when = dates ?? `${plural(days, 'day', 'days')} · no dates yet`;
+  const who = plural(travellers, 'traveller', 'travellers');
   return (
-    <View style={{ gap: spacing[2] }}>
-      <CatalogueImage photo={cover} aspectRatio={HERO_RATIO} accessibilityLabel={coverSubject} />
-      <View style={[styles.overlap, { marginTop: -OVERLAP, paddingHorizontal: spacing[2] }]}>
-        <Ticket title={title} facts={facts} overPhoto>
-          <View accessible accessibilityLabel={`Budget: ${spokenMoney(budgetMinor, currency)}`} style={{ gap: spacing[1] }}>
-            <Text variant="labelSmall" color="onSurfaceVariant">
-              Budget
-            </Text>
-            <MoneyText amountMinor={budgetMinor} currency={currency} variant="titleLarge" />
-          </View>
-        </Ticket>
+    <View>
+      <CatalogueImage photo={cover} aspectRatio={COVER_RATIO} accessibilityLabel={`Photo of ${cover?.caption ?? cityTitle}`} />
+      <View style={[styles.topRow, { top: insets.top + spacing[2], left: spacing.gutter, gap: spacing[2] }]}>
+        <IconButton onPhoto icon={IconArrowLeft} label="Back" onPress={onBack} />
+        {cover ? <IconButton onPhoto compact icon={IconInfoCircle} label="Photo credit" onPress={() => setCreditOpen(true)} /> : null}
       </View>
-      {cover ? <SourceCredit credit={cover.credit} subject={coverSubject} /> : null}
+      <GlassView
+        tone="ink"
+        style={[styles.bar, { left: spacing.gutter, right: spacing.gutter, bottom: spacing[3], padding: spacing[4], gap: spacing[1] }]}
+      >
+        <Text variant="headlineSmall" color="onGlassInk" accessibilityRole="header" numberOfLines={2}>
+          {title}
+        </Text>
+        <View style={[styles.facts, { columnGap: spacing[3], rowGap: spacing[1] }]}>
+          <View style={[styles.fact, { gap: spacing[1] }]} accessible accessibilityLabel={dates ? `Dates: ${dates}` : when}>
+            <IconCalendar size={FACT_ICON} strokeWidth={strokeFor(FACT_ICON)} color={colors.onGlassInk} />
+            <Text color="onGlassInk">{when}</Text>
+          </View>
+          <View style={[styles.fact, { gap: spacing[1] }]} accessible accessibilityLabel={who}>
+            <IconUsers size={FACT_ICON} strokeWidth={strokeFor(FACT_ICON)} color={colors.onGlassInk} />
+            <Text color="onGlassInk">{who}</Text>
+          </View>
+        </View>
+      </GlassView>
+      {cover ? <CreditSheet visible={creditOpen} onClose={() => setCreditOpen(false)} photo={cover} name={cover.caption ?? cityTitle} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlap: { zIndex: 1 },
+  topRow: { position: 'absolute', alignItems: 'flex-start' },
+  bar: { position: 'absolute' },
+  facts: { flexDirection: 'row', flexWrap: 'wrap' },
+  fact: { flexDirection: 'row', alignItems: 'center' },
 });

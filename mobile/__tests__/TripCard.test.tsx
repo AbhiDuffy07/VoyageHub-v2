@@ -27,26 +27,25 @@ const hero: Photo = {
 };
 
 describe('TripCard', () => {
-  test('shows the title, the dates, the travellers and the budget', async () => {
-    await render(<TripCard trip={trip()} hero={hero} onPress={jest.fn()} />);
+  test('shows the title, the dates and the travellers, with a countdown tag', async () => {
+    await render(<TripCard trip={trip()} hero={hero} onPress={jest.fn()} today="2099-03-01" />);
 
     expect(screen.getByText('Jaipur: 3 days')).toBeOnTheScreen();
-    expect(screen.getByText('12–14 Mar 2099')).toBeOnTheScreen();
-    expect(screen.getByText('2 travellers')).toBeOnTheScreen();
-    expect(screen.getByText('₹25,000')).toBeOnTheScreen();
+    expect(screen.getByText('12–14 Mar 2099 · 2 travellers')).toBeOnTheScreen();
+    expect(screen.getByText('In 11 days')).toBeOnTheScreen();
   });
 
-  test('an undated trip shows its length instead of dates', async () => {
+  test('an undated trip shows its length instead of dates, and "No dates yet"', async () => {
     await render(<TripCard trip={trip({ start_date: null, end_date: null, days: 4 })} hero={hero} onPress={jest.fn()} />);
 
-    expect(screen.getByText('4 days')).toBeOnTheScreen();
+    expect(screen.getByText('4 days · 2 travellers')).toBeOnTheScreen();
+    expect(screen.getByText('No dates yet')).toBeOnTheScreen();
   });
 
   test('says "1 traveller" and "1 day" in the singular', async () => {
     await render(<TripCard trip={trip({ start_date: null, end_date: null, days: 1, travellers: 1 })} hero={hero} onPress={jest.fn()} />);
 
-    expect(screen.getByText('1 day')).toBeOnTheScreen();
-    expect(screen.getByText('1 traveller')).toBeOnTheScreen();
+    expect(screen.getByText('1 day · 1 traveller')).toBeOnTheScreen();
   });
 
   test('shows the city photo, or a placeholder when there is none', async () => {
@@ -68,7 +67,7 @@ describe('TripCard', () => {
     const onPress = jest.fn();
     await render(<TripCard trip={trip()} hero={hero} onPress={onPress} />);
 
-    await userEvent.setup().press(screen.getByRole('button'));
+    await userEvent.setup().press(screen.getByRole('button', { name: /^Jaipur: 3 days/ }));
 
     expect(onPress).toHaveBeenCalledTimes(1);
   });

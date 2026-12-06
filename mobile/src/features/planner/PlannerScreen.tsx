@@ -1,12 +1,13 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { CatalogueImage } from '../../components/CatalogueImage';
 import { Chip } from '../../components/Chip';
 import { ErrorState } from '../../components/ErrorState';
-import { Screen } from '../../components/Screen';
+import { IconCalendar, IconHeart, IconMapPin, IconUsers, IconWallet, strokeFor } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import { Stepper } from '../../components/Stepper';
 import { Text } from '../../components/Text';
@@ -16,10 +17,12 @@ import { INTERESTS, type Interest, type Pace } from '../../services/backendTypes
 import { useGetCitiesQuery } from '../../services/catalogueApi';
 import type { IndexCity } from '../../services/catalogue/types';
 import { useAppSelector } from '../../store';
+import { elevation } from '../../theme/elevation';
 import { useTheme } from '../../theme/useTheme';
 import { countryName, searchCities } from '../catalogue/search';
 import { formatTripDates, fromIsoDate, toIsoDate } from '../trips/dates';
 import { CURRENCIES, parseBudget } from './budget';
+import { BigStepper, DestinationCard, PlannerHeader, Question, STEP_COUNT, UpcomingSteps } from './PlannerParts';
 
 const MAX_DAYS = 14;
 const MIN_DAYS = 1;
@@ -28,6 +31,8 @@ const MAX_TRAVELLERS = 50;
 const MAX_INTERESTS = 6;
 const MAX_RESULTS = 5;
 const THUMB_SIZE = 56;
+const ICON = 22;
+const HAIRLINE = 1;
 // api-contract.md: the server refuses a start date after 2100-12-31.
 const LAST_START_DATE = new Date(2100, 11, 31);
 
@@ -37,25 +42,27 @@ const PACES: { value: Pace; label: string }[] = [
   { value: 'packed', label: 'Packed' },
 ];
 
+const QUICK_DAYS = [
+  { days: 2, label: 'Weekend · 2 days' },
+  { days: 4, label: '4 days' },
+  { days: 7, label: 'A week · 7 days' },
+];
+
+const STEPS = [
+  { number: 1, title: 'Where to', icon: IconMapPin },
+  { number: 2, title: 'How long', icon: IconCalendar },
+  { number: 3, title: 'Who’s going', icon: IconUsers },
+  { number: 4, title: 'Your budget', icon: IconWallet },
+  { number: 5, title: 'What you enjoy', icon: IconHeart },
+];
+
 const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const { spacing } = useTheme();
-  return (
-    <View style={{ gap: spacing[2] }}>
-      <Text variant="titleMedium" accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-function CityRow({ city, onPress }: { city: IndexCity; onPress?: () => void }) {
+function CityRow({ city, onPress }: { city: IndexCity; onPress: () => void }) {
   const { spacing } = useTheme();
   const country = countryName(city);
-  const content = (
-    <View style={[styles.row, { gap: spacing[3] }]}>
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={country ? `${city.title}, ${country}` : city.title} onPress={onPress} style={[styles.row, { gap: spacing[3] }]}>
       <CatalogueImage photo={city.hero} aspectRatio={1} width={THUMB_SIZE} />
       <View style={styles.fill}>
         <Text variant="titleSmall">{city.title}</Text>
@@ -65,24 +72,17 @@ function CityRow({ city, onPress }: { city: IndexCity; onPress?: () => void }) {
           </Text>
         ) : null}
       </View>
-    </View>
-  );
-  if (!onPress) {
-    return content;
-  }
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={country ? `${city.title}, ${country}` : city.title} onPress={onPress}>
-      {content}
     </Pressable>
   );
 }
 
-/** S15 Planner: everything the plan and the saved trip need, in one form. Nothing is sent until "Generate plan". */
+/** Mockup 16 Planner: five short steps. Nothing is sent until "Generate plan"; the request payload is unchanged. */
 export function PlannerScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'Planner'>) {
-  const { spacing } = useTheme();
+  const { colors, rounded, spacing, scheme } = useTheme();
   const signedIn = useAppSelector(state => state.auth.status === 'signedIn');
   const { data: cities, isLoading, isError, refetch } = useGetCitiesQuery();
 
+  const [step, setStep] = useState(route.params?.city ? 2 : 1);
   const [query, setQuery] = useState('');
   const [chosenSlug, setChosenSlug] = useState<string | null>(route.params?.city ?? null);
   const [startDate, setStartDate] = useState<string | null>(null);
@@ -92,14 +92,26 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
   const [travellers, setTravellers] = useState(1);
   const [budgetText, setBudgetText] = useState('');
   const [currency, setCurrency] = useState(CURRENCIES[0].code);
-  const [submitted, setSubmitted] = useState(false);
+  const [tried, setTried] = useState<number | null>(null); // the step whose Continue was tapped with a problem
 
   const plannable = (cities ?? []).filter(city => city.tier === 'plannable');
   const chosen = plannable.find(city => city.slug === chosenSlug) ?? null;
   const results = query.trim() ? searchCities(plannable, query).slice(0, MAX_RESULTS) : [];
   const budget = parseBudget(budgetText, currency);
-  const cityError = submitted && !chosen ? 'Choose a city to plan.' : null;
-  const budgetError = submitted && !budget.ok ? budget.message : null;
+  const cityError = tried === 1 && !chosen ? 'Choose a city to plan.' : null;
+  const budgetError = tried === 4 && !budget.ok ? budget.message : null;
+
+  // Android Back goes to the previous step first, then closes the planner.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step > 1) {
+        setStep(step - 1);
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [step]);
 
   function pickDate() {
     // shortcut: Android's system dialog only. iOS (later) gets the inline DateTimePicker instead.
@@ -126,12 +138,11 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
   }
 
   function handleGenerate() {
-    setSubmitted(true);
     if (!chosen || !budget.ok) {
       return;
     }
     if (!signedIn) {
-      navigation.navigate('Login'); // the form stays as it is: this screen stays mounted under the sign-in modal
+      navigation.navigate('Login'); // the answers stay as they are: this screen stays mounted under the sign-in modal
       return;
     }
     navigation.navigate('PlanDraft', {
@@ -141,95 +152,130 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
     });
   }
 
-  return (
-    <Screen edges={['left', 'right', 'bottom']} testID="screen-planner">
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing[6], paddingBottom: spacing[6] }}>
-        <Section title="Where to?">
-          {isLoading ? <Skeleton height={THUMB_SIZE} testID="planner-cities-loading" /> : null}
-          {isError ? <ErrorState message="Couldn't load the cities. Check your connection and try again." onRetry={refetch} /> : null}
-          {chosen ? (
-            <View style={[styles.row, { gap: spacing[3] }]}>
-              <View style={styles.fill}>
-                <CityRow city={chosen} />
-              </View>
-              <Button label="Change destination" variant="text" onPress={() => setChosenSlug(null)} />
-            </View>
-          ) : cities ? (
-            <>
-              <TextField
-                label="Destination"
-                placeholder="Search cities"
-                value={query}
-                onChangeText={setQuery}
-                autoCorrect={false}
-                error={cityError}
-              />
-              {results.map(city => (
-                <CityRow
-                  key={city.slug}
-                  city={city}
-                  onPress={() => {
-                    setChosenSlug(city.slug);
-                    setQuery('');
-                  }}
-                />
+  function handleContinue() {
+    if ((step === 1 && !chosen) || (step === 4 && !budget.ok)) {
+      setTried(step);
+      return;
+    }
+    setTried(null);
+    if (step === STEP_COUNT) {
+      handleGenerate();
+      return;
+    }
+    setStep(step + 1);
+  }
+
+  const card = [
+    { borderRadius: rounded.card, backgroundColor: colors.surfaceContainerLowest, padding: spacing[4] },
+    elevation(scheme, 1),
+    scheme === 'dark' && { borderWidth: HAIRLINE, borderColor: colors.outlineVariant },
+  ];
+
+  const body = () => {
+    switch (step) {
+      case 1:
+        return (
+          <Question title="Where to?" hint="Cities in VoyageHub with real places to plan from.">
+            {isLoading ? <Skeleton height={THUMB_SIZE} testID="planner-cities-loading" /> : null}
+            {isError ? <ErrorState message="Couldn't load the cities. Check your connection and try again." onRetry={refetch} /> : null}
+            {chosen ? <DestinationCard city={chosen} onChange={() => setChosenSlug(null)} /> : null}
+            {!chosen && cities ? (
+              <>
+                <TextField label="Destination" placeholder="Search cities" value={query} onChangeText={setQuery} autoCorrect={false} error={cityError} />
+                {results.map(city => (
+                  <CityRow
+                    key={city.slug}
+                    city={city}
+                    onPress={() => {
+                      setChosenSlug(city.slug);
+                      setQuery('');
+                      setTried(null);
+                    }}
+                  />
+                ))}
+              </>
+            ) : null}
+          </Question>
+        );
+      case 2:
+        return (
+          <Question title="How long is the trip?" hint="Count the first and last day. You can add dates later.">
+            <BigStepper noun="days" singular="day" value={days} min={MIN_DAYS} max={MAX_DAYS} onChange={setDays} />
+            <View style={[styles.wrap, { gap: spacing[2] }]}>
+              {QUICK_DAYS.map(quick => (
+                <Chip key={quick.days} label={quick.label} selected={days === quick.days} onPress={() => setDays(quick.days)} />
               ))}
-            </>
-          ) : null}
-        </Section>
+            </View>
+            <View style={[card, styles.row, { gap: spacing[3] }]}>
+              <IconCalendar size={ICON} strokeWidth={strokeFor(ICON)} color={colors.onSurface} />
+              <View style={styles.fill}>
+                <Text variant="titleSmall">I know my dates</Text>
+                <Text variant="bodySmall" color="onSurfaceVariant">
+                  {startDate ? formatTripDates(startDate, days) : 'Optional. Plans without dates stay in Saved.'}
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="I know my dates"
+                value={startDate !== null}
+                onValueChange={on => (on ? pickDate() : setStartDate(null))}
+                trackColor={{ false: colors.surfaceContainerHigh, true: colors.primary }}
+                thumbColor={startDate !== null ? colors.accent : colors.outline}
+              />
+            </View>
+            {startDate ? <Button label="Change the start date" variant="text" onPress={pickDate} /> : null}
+          </Question>
+        );
+      case 3:
+        return (
+          <Question title="Who’s going?" hint="Everyone on the trip, you included.">
+            <View style={card}>
+              <Stepper label="Travellers" value={travellers} min={1} max={MAX_TRAVELLERS} onChange={setTravellers} />
+            </View>
+          </Question>
+        );
+      case 4:
+        return (
+          <Question title="What’s your budget?" hint="For the whole trip and everyone on it, in the currency you think in.">
+            <TextField label="Budget" keyboardType="decimal-pad" value={budgetText} onChangeText={setBudgetText} placeholder="For example 25000" error={budgetError} />
+            <View style={[styles.wrap, { gap: spacing[2] }]}>
+              {CURRENCIES.map(({ code }) => (
+                <Chip key={code} label={code} selected={currency === code} onPress={() => setCurrency(code)} />
+              ))}
+            </View>
+          </Question>
+        );
+      default:
+        return (
+          <Question title="What do you enjoy?" hint={`Pick up to ${MAX_INTERESTS}. Leave them all off for a mix.`}>
+            <View style={[styles.wrap, { gap: spacing[2] }]}>
+              {INTERESTS.map(interest => (
+                <Chip key={interest} label={capitalise(interest)} selected={interests.includes(interest)} onPress={() => toggleInterest(interest)} />
+              ))}
+            </View>
+            <Text variant="bodySmall" color="onSurfaceVariant">{`${interests.length} of ${MAX_INTERESTS} chosen`}</Text>
+            <Text variant="titleMedium" accessibilityRole="header">
+              Pace
+            </Text>
+            <View style={[styles.wrap, { gap: spacing[2] }]}>
+              {PACES.map(({ value, label }) => (
+                <Chip key={value} label={label} selected={pace === value} onPress={() => setPace(value)} />
+              ))}
+            </View>
+          </Question>
+        );
+    }
+  };
 
-        <Section title="When?">
-          <View style={[styles.wrap, { gap: spacing[2] }]}>
-            <Chip label="Not sure yet" selected={startDate === null} onPress={() => setStartDate(null)} />
-            <Chip label="Pick a date" selected={startDate !== null} onPress={pickDate} />
-          </View>
-          {startDate ? <Text color="onSurfaceVariant">{formatTripDates(startDate, days)}</Text> : null}
-        </Section>
-
-        <Section title="How long?">
-          <Stepper label="Days" value={days} min={MIN_DAYS} max={MAX_DAYS} onChange={setDays} />
-        </Section>
-
-        <Section title="Pace">
-          <View style={[styles.wrap, { gap: spacing[2] }]}>
-            {PACES.map(({ value, label }) => (
-              <Chip key={value} label={label} selected={pace === value} onPress={() => setPace(value)} />
-            ))}
-          </View>
-        </Section>
-
-        <Section title="Interests">
-          <View style={[styles.wrap, { gap: spacing[2] }]}>
-            {INTERESTS.map(interest => (
-              <Chip key={interest} label={capitalise(interest)} selected={interests.includes(interest)} onPress={() => toggleInterest(interest)} />
-            ))}
-          </View>
-          <Text variant="bodySmall" color="onSurfaceVariant">{`${interests.length} of ${MAX_INTERESTS} chosen`}</Text>
-        </Section>
-
-        <Section title="Who is going?">
-          <Stepper label="Travellers" value={travellers} min={1} max={MAX_TRAVELLERS} onChange={setTravellers} />
-        </Section>
-
-        <Section title="Budget for the whole trip">
-          <TextField
-            label="Budget"
-            keyboardType="decimal-pad"
-            value={budgetText}
-            onChangeText={setBudgetText}
-            placeholder="For example 25000"
-            error={budgetError}
-          />
-          <View style={[styles.wrap, { gap: spacing[2] }]}>
-            {CURRENCIES.map(({ code }) => (
-              <Chip key={code} label={code} selected={currency === code} onPress={() => setCurrency(code)} />
-            ))}
-          </View>
-        </Section>
-
-        <Button label="Generate plan" onPress={handleGenerate} />
+  return (
+    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.fill, { backgroundColor: colors.surface, padding: spacing.gutter, gap: spacing[4] }]} testID="screen-planner">
+      <PlannerHeader step={step} onClose={() => navigation.goBack()} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing[6], paddingBottom: spacing[4] }}>
+        {step > 1 && chosen ? <DestinationCard city={chosen} onChange={() => setStep(1)} /> : null}
+        {body()}
+        <UpcomingSteps steps={STEPS.filter(s => s.number > step)} />
       </ScrollView>
-    </Screen>
+      <Button label={step === STEP_COUNT ? 'Generate plan' : 'Continue'} onPress={handleContinue} />
+    </SafeAreaView>
   );
 }
 

@@ -307,7 +307,8 @@ describe('City', () => {
 
     await user.press(await screen.findByRole('button', { name: 'Plan a trip here' }));
 
-    expect(await screen.findByRole('button', { name: 'Change destination' })).toBeOnTheScreen();
+    expect(await screen.findByText('Step 2 of 5')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Change' })).toBeOnTheScreen();
   });
 
   test('a browse-only city says AI plans are not ready instead of opening an empty planner', async () => {

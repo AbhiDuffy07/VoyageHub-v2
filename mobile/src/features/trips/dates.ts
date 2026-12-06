@@ -66,3 +66,21 @@ export function formatWeekdayDate(iso: string): string {
   const weekday = WEEKDAYS[new Date(toUtc(parts)).getUTCDay()];
   return `${weekday} ${parts.day} ${MONTHS[parts.month]}`;
 }
+
+/** My Trips' countdown tag (DESIGN.md): "In 104 days", "Tomorrow", "Today", "On now", "Ended" or "No dates yet". */
+export function countdown(startIso: string | null, days: number, todayIso: string): string {
+  if (!startIso) {
+    return 'No dates yet';
+  }
+  const until = Math.round((toUtc(parse(startIso)) - toUtc(parse(todayIso))) / DAY_MS);
+  if (until > 1) {
+    return `In ${until} days`;
+  }
+  if (until === 1) {
+    return 'Tomorrow';
+  }
+  if (until === 0) {
+    return 'Today';
+  }
+  return endDate(startIso, days) >= todayIso ? 'On now' : 'Ended';
+}

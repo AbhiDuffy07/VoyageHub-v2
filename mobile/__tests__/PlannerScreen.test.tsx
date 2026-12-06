@@ -1,5 +1,5 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { cleanup, render, screen, userEvent } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { PlannerScreen } from '../src/features/planner/PlannerScreen';
 import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
@@ -30,6 +30,28 @@ async function chooseJaipur() {
   return user;
 }
 
+// The native switch reports a change event; RN's Switch turns it into onValueChange.
+async function toggleDates(on: boolean) {
+  const toggle = await screen.findByLabelText('I know my dates');
+  await act(async () => {
+    fireEvent(toggle, 'change', { nativeEvent: { value: on } });
+  });
+}
+
+const next = (user: ReturnType<typeof userEvent.setup>) => user.press(screen.getByRole('button', { name: 'Continue' }));
+
+/** From step 1 to the given step, with Jaipur chosen and, past step 4, a budget typed. */
+async function goToStep(step: number, budget = '25000') {
+  const user = await chooseJaipur();
+  for (let current = 1; current < step; current++) {
+    if (current === 4) {
+      await user.type(screen.getByLabelText('Budget'), budget);
+    }
+    await next(user);
+  }
+  return user;
+}
+
 beforeEach(() => {
   // Not resetAllMocks: that would also wipe React Native's own AccessibilityInfo mock, which Skeleton reads.
   navigate.mockReset();
@@ -42,71 +64,76 @@ afterEach(async () => {
 afterAll(teardownAppStores);
 
 describe('PlannerScreen', () => {
-  test('offers only cities the app can plan', async () => {
+  test('starts at step 1 of 5 and offers only cities the app can plan', async () => {
     await renderPlanner();
     const user = userEvent.setup();
 
+    expect(await screen.findByText('Step 1 of 5')).toBeOnTheScreen();
     await user.type(await screen.findByLabelText('Destination'), 'k');
 
     expect(screen.queryByRole('button', { name: /^Kochi/ })).toBeNull();
   });
 
-  test('a city chosen elsewhere (the "Plan a trip here" button) is already filled in', async () => {
+  test('a city chosen elsewhere (the "Plan a trip here" button) is filled in, and the flow starts at step 2', async () => {
     await renderPlanner({ city: 'agra' });
 
-    expect(await screen.findByText('Agra')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Change destination' })).toBeOnTheScreen();
+    expect(await screen.findByText('Step 2 of 5')).toBeOnTheScreen();
+    expect(screen.getByText(/^Agra/)).toBeOnTheScreen();
+    expect(screen.getByText('How long is the trip?')).toBeOnTheScreen();
   });
 
-  test('without a city, Generate says so and goes nowhere', async () => {
+  test('without a city, Continue says so and stays on step 1', async () => {
     await renderPlanner();
 
-    await userEvent.setup().press(await screen.findByRole('button', { name: 'Generate plan' }));
+    await next(userEvent.setup());
 
     expect(await screen.findByText('Choose a city to plan.')).toBeOnTheScreen();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByText('Step 1 of 5')).toBeOnTheScreen();
   });
 
-  test('without a budget, Generate says so and goes nowhere', async () => {
+  test('without a budget, Continue says so and stays on step 4', async () => {
     await renderPlanner();
-    const user = await chooseJaipur();
+    const user = await goToStep(4);
 
-    await user.press(screen.getByRole('button', { name: 'Generate plan' }));
+    await next(user);
 
     expect(await screen.findByText('Enter your budget.')).toBeOnTheScreen();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByText('Step 4 of 5')).toBeOnTheScreen();
   });
 
   test('refuses a budget with too many decimals for its currency', async () => {
     await renderPlanner();
-    const user = await chooseJaipur();
+    const user = await goToStep(4);
     await user.type(screen.getByLabelText('Budget'), '10.999');
 
-    await user.press(screen.getByRole('button', { name: 'Generate plan' }));
+    await next(user);
 
     expect(await screen.findByText('Use at most 2 decimal places for INR.')).toBeOnTheScreen();
   });
 
-  test('signed out: Generate opens sign-in and keeps what was typed', async () => {
+  test('signed out: Generate opens sign-in and keeps the answers', async () => {
     await renderPlanner({ signedIn: false });
-    const user = await chooseJaipur();
-    await user.type(screen.getByLabelText('Budget'), '25000');
+    const user = await goToStep(5);
 
     await user.press(screen.getByRole('button', { name: 'Generate plan' }));
 
     expect(navigate).toHaveBeenCalledWith('Login');
-    expect(screen.getByLabelText('Budget').props.value).toBe('25000');
+    expect(screen.getByText('Step 5 of 5')).toBeOnTheScreen();
   });
 
-  test('signed in: opens the draft with the four planning inputs and the trip settings', async () => {
+  test('signed in: opens the draft with the four planning inputs and the trip settings, as before', async () => {
     await renderPlanner();
     const user = await chooseJaipur();
+    await next(user);
     await user.press(screen.getByRole('button', { name: 'More days' })); // 3 → 4
+    await next(user);
+    await user.press(screen.getByRole('button', { name: 'More travellers' })); // 1 → 2
+    await next(user);
+    await user.type(screen.getByLabelText('Budget'), '25,000');
+    await next(user);
     await user.press(screen.getByRole('button', { name: 'Packed' }));
     await user.press(screen.getByRole('button', { name: 'Food' }));
     await user.press(screen.getByRole('button', { name: 'History' }));
-    await user.press(screen.getByRole('button', { name: 'More travellers' })); // 1 → 2
-    await user.type(screen.getByLabelText('Budget'), '25,000');
 
     await user.press(screen.getByRole('button', { name: 'Generate plan' }));
 
@@ -117,11 +144,21 @@ describe('PlannerScreen', () => {
     });
   });
 
+  test('the quick picks set the days', async () => {
+    await renderPlanner({ city: 'agra' });
+    const user = userEvent.setup();
+
+    await user.press(await screen.findByRole('button', { name: 'A week · 7 days' }));
+
+    expect(screen.getByRole('adjustable', { name: 'days' })).toHaveAccessibilityValue({ now: 7 });
+  });
+
   test('keeps the typed currency: yen has no minor unit', async () => {
     await renderPlanner();
-    const user = await chooseJaipur();
+    const user = await goToStep(4);
     await user.press(screen.getByRole('button', { name: 'JPY' }));
     await user.type(screen.getByLabelText('Budget'), '50000');
+    await next(user);
 
     await user.press(screen.getByRole('button', { name: 'Generate plan' }));
 
@@ -130,10 +167,9 @@ describe('PlannerScreen', () => {
 
   test('allows at most six interests', async () => {
     await renderPlanner();
-    const user = userEvent.setup();
+    const user = await goToStep(5);
     const names = ['History', 'Architecture', 'Spiritual', 'Food', 'Nature', 'Markets', 'Photography'];
 
-    await screen.findByRole('button', { name: 'History' });
     for (const name of names) {
       await user.press(screen.getByRole('button', { name }));
     }
@@ -143,46 +179,51 @@ describe('PlannerScreen', () => {
     expect(screen.getByText('6 of 6 chosen')).toBeOnTheScreen();
   });
 
-  test('a start date is picked with the system picker, shown as a date range, and sent as a calendar day', async () => {
+  test('"I know my dates" opens the system picker; the date shows as a range and is sent as a calendar day', async () => {
     open.mockImplementation(({ onChange }) => onChange({ type: 'set' }, new Date(2099, 2, 12)));
     await renderPlanner();
-    const user = await chooseJaipur();
-    await user.type(screen.getByLabelText('Budget'), '25000');
+    const user = await goToStep(2);
 
-    expect(screen.getByRole('button', { name: 'Not sure yet' })).toBeSelected();
-    await user.press(screen.getByRole('button', { name: 'Pick a date' }));
+    expect(screen.getByLabelText('I know my dates')).toHaveProp('value', false);
+    await toggleDates(true);
 
     expect(screen.getByText('12–14 Mar 2099')).toBeOnTheScreen();
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ maximumDate: new Date(2100, 11, 31), minimumDate: expect.any(Date) }));
+    for (let step = 2; step < 5; step++) {
+      if (step === 4) {
+        await user.type(screen.getByLabelText('Budget'), '25000');
+      }
+      await next(user);
+    }
     await user.press(screen.getByRole('button', { name: 'Generate plan' }));
     expect(navigate).toHaveBeenCalledWith('PlanDraft', expect.objectContaining({ settings: expect.objectContaining({ startDate: '2099-03-12' }) }));
   });
 
-  test('the picker only offers dates the server accepts: today to the end of 2100', async () => {
-    await renderPlanner();
-
-    await userEvent.setup().press(await screen.findByRole('button', { name: 'Pick a date' }));
-
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ maximumDate: new Date(2100, 11, 31), minimumDate: expect.any(Date) }));
-  });
-
-  test('"Not sure yet" clears a picked date', async () => {
+  test('switching "I know my dates" off clears the date', async () => {
     open.mockImplementation(({ onChange }) => onChange({ type: 'set' }, new Date(2099, 2, 12)));
-    await renderPlanner();
-    const user = userEvent.setup();
-    await user.press(await screen.findByRole('button', { name: 'Pick a date' }));
+    await renderPlanner({ city: 'agra' });
+    await toggleDates(true);
+    expect(screen.getByText('12–14 Mar 2099')).toBeOnTheScreen();
 
-    await user.press(screen.getByRole('button', { name: 'Not sure yet' }));
+    await toggleDates(false);
 
     expect(screen.queryByText(/2099/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Not sure yet' })).toBeSelected();
   });
 
   test('cancelling the picker changes nothing', async () => {
     open.mockImplementation(({ onChange }) => onChange({ type: 'dismissed' }, undefined));
-    await renderPlanner();
+    await renderPlanner({ city: 'agra' });
 
-    await userEvent.setup().press(await screen.findByRole('button', { name: 'Pick a date' }));
+    await toggleDates(true);
 
-    expect(screen.getByRole('button', { name: 'Not sure yet' })).toBeSelected();
+    expect(screen.getByLabelText('I know my dates')).toHaveProp('value', false);
+  });
+
+  test('"Change" on the destination card goes back to step 1', async () => {
+    await renderPlanner({ city: 'agra' });
+
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'Change' }));
+
+    expect(screen.getByText('Step 1 of 5')).toBeOnTheScreen();
   });
 });

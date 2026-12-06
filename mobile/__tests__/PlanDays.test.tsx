@@ -1,6 +1,11 @@
-import { render, screen, userEvent, within } from '@testing-library/react-native';
+import { cleanup, render, screen, userEvent, within } from '@testing-library/react-native';
+import { Provider } from 'react-redux';
 import { PlanDays } from '../src/features/trips/PlanDays';
 import type { PlanBlock, PlanDay } from '../src/services/backendTypes';
+import { openLink } from '../src/services/openLink';
+import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
+import { fail, ok, type BackendRoute } from '../testing/backendFetch';
+import jaipur from './fixtures/city-jaipur.json';
 
 jest.mock('../src/services/openLink', () => ({ openLink: jest.fn() }));
 
@@ -16,7 +21,10 @@ const block = (overrides: Partial<PlanBlock> = {}): PlanBlock => ({
   day_trip: false,
   note: null,
   note_from_ai: false,
-  stops: [{ name: 'Amber Fort', lat: 26.98, long: 75.85, minutes_min: 90, minutes_max: 120, photo: null }],
+  stops: [
+    { name: 'Amber Fort', lat: 26.985, long: 75.851, minutes_min: 90, minutes_max: 120, photo: null },
+    { name: 'Jal Mahal', lat: 26.953, long: 75.846, minutes_min: 30, minutes_max: 30, photo: null },
+  ],
   ...overrides,
 });
 
@@ -32,102 +40,132 @@ const day = (overrides: Partial<PlanDay> = {}): PlanDay => ({
   ...overrides,
 });
 
-const sides = {
-  resident: { currency: 'INR', low_minor: 120000, high_minor: 220000, complete: true },
-  foreigner: { currency: 'INR', low_minor: 300000, high_minor: 500000, complete: true },
+const WEATHER = {
+  days: [{ date: '2099-03-12', mode: 'typical', temp_max_c: 31.6, temp_min_c: 17.2, condition: 'clear' }],
+  attribution: { text: 'Weather data by Open-Meteo.com', url: 'https://open-meteo.com/', licence: 'CC BY 4.0', licence_url: 'https://creativecommons.org/licenses/by/4.0/', note: 'Typical values are averages.' },
 };
+const WEATHER_ROUTE = 'GET /v1/weather?lat=26.9850&lon=75.8510&dates=2099-03-12';
 
-function renderDays(days: PlanDay[], provider = 'groq') {
-  return render(<PlanDays days={days} disclaimer="Costs are approximate catalogue estimates." credits={[credit]} provider={provider} />);
+async function renderDays(days: PlanDay[], { provider = 'groq', backend = {} as Record<string, BackendRoute>, saved = [] as string[] } = {}) {
+  const mock = mockApp(
+    { 'GET /v1/favourite-places': ok({ places: saved.map(key => ({ city_slug: 'jaipur', place_key: key, wikidata_qid: null, place_name: key, created_at: '2026-11-01T10:00:00Z' })) }), ...backend },
+    { 'v1/cities/jaipur.json': { status: 200, body: jaipur } },
+  );
+  await render(
+    <Provider store={makeAppStore(true)}>
+      <PlanDays
+        days={days}
+        disclaimer="Costs are approximate catalogue estimates."
+        credits={[credit]}
+        provider={provider}
+        citySlug="jaipur"
+        countryIso="IN"
+        travellers={2}
+        budgetMinor={2500000}
+        budgetCurrency="INR"
+      />
+    </Provider>,
+  );
+  return mock;
 }
+
+afterEach(async () => {
+  await cleanup();
+});
+afterAll(teardownAppStores);
 
 describe('PlanDays', () => {
   test('shows day 1 first; tapping a tab shows that day', async () => {
     await renderDays([day(), day({ day: 2, title: 'Markets and sunset', blocks: [block({ id: 'b2', title: 'Bapu Bazaar' })] })]);
 
-    expect(screen.getByText('Forts and old streets')).toBeOnTheScreen();
-    expect(screen.queryByText('Markets and sunset')).toBeNull();
+    expect(screen.getByText('Day 1 · Forts and old streets')).toBeOnTheScreen();
+    expect(screen.queryByText('Day 2 · Markets and sunset')).toBeNull();
 
     await userEvent.setup().press(screen.getByRole('tab', { name: 'Day 2' }));
 
-    expect(screen.getByText('Markets and sunset')).toBeOnTheScreen();
-    expect(screen.getByText('Bapu Bazaar')).toBeOnTheScreen();
+    expect(screen.getByText('Day 2 · Markets and sunset')).toBeOnTheScreen();
+    expect(screen.getByText('Morning · Bapu Bazaar')).toBeOnTheScreen();
   });
 
-  test('a dated trip puts the weekday date on each tab', async () => {
-    await renderDays([day({ date: '2026-03-12' })]);
+  test('the day summary counts stops and the walk from coordinates', async () => {
+    await renderDays([day()]);
 
-    expect(screen.getByRole('tab', { name: 'Day 1, Thu 12 Mar' })).toBeOnTheScreen();
+    // About 3.6 km apart in a straight line: × 1.3 is more than a walk, so no "on foot" distance.
+    expect(screen.getByText('2 stops')).toBeOnTheScreen();
+    expect(screen.getByText(/km apart, too far to walk/)).toBeOnTheScreen();
   });
 
-  test('tags only AI text as an AI suggestion', async () => {
-    await renderDays([day({ title_from_ai: true, blocks: [block({ note: 'Go before 9 am.', note_from_ai: true }), block({ id: 'b2', note: 'Closed Mondays.', note_from_ai: false })] })]);
+  test('every stop of an AI plan is an AI suggestion, unless the user saved that place', async () => {
+    await renderDays([day()], { saved: ['see:amber-fort'] });
 
-    expect(screen.getAllByText('AI suggestion')).toHaveLength(2); // the day title and the AI note, not the catalogue note
-    expect(screen.getByText('Go before 9 am.')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('From your saved places')).toBeOnTheScreen();
+    expect(screen.getAllByLabelText('AI suggestion')).toHaveLength(1); // Jal Mahal only
+  });
+
+  test('a catalogue (rules) plan shows no AI tag at all, and says AI was not used', async () => {
+    await renderDays([day({ title_from_ai: false })], { provider: 'rules' });
+
+    expect(screen.queryByLabelText('AI suggestion')).toBeNull();
+    expect(screen.getByText('Made from checked catalogue plans (AI not used)')).toBeOnTheScreen();
+  });
+
+  test('an AI note keeps its tag; a catalogue note has none', async () => {
+    await renderDays([day({ blocks: [block({ note: 'Go before 9 am.', note_from_ai: true, stops: [] }), block({ id: 'b2', note: 'Closed Mondays.', stops: [] })] })], {
+      provider: 'rules',
+    });
+
+    expect(screen.getAllByLabelText('AI suggestion')).toHaveLength(1);
     expect(screen.getByText('Closed Mondays.')).toBeOnTheScreen();
   });
 
-  test('a catalogue day shows no AI tag at all', async () => {
-    await renderDays([day()], 'rules');
+  test('a dated trip gets a weather chip, the caption and the linked Open-Meteo credit', async () => {
+    await renderDays([day({ date: '2099-03-12' })], { backend: { [WEATHER_ROUTE]: ok(WEATHER) } });
 
-    expect(screen.queryByText('AI suggestion')).toBeNull();
+    expect(await screen.findByText('Typical weather for these dates (average of past years)')).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Day 1, Thu 12 Mar, typical: Clear, high 32°, low 17°' })).toBeOnTheScreen();
+
+    await userEvent.setup().press(screen.getByRole('link', { name: 'Weather data by Open-Meteo.com, opens the website' }));
+    expect(openLink).toHaveBeenCalledWith('https://open-meteo.com/');
   });
 
-  test('a rules plan says it was made from checked catalogue plans, and an AI plan does not', async () => {
-    const { unmount } = await renderDays([day()], 'rules');
-    expect(screen.getByText('Made from checked catalogue plans (AI not used)')).toBeOnTheScreen();
-    await unmount();
+  test('when the weather fails there is no chip and no caption, and the plan still shows', async () => {
+    await renderDays([day({ date: '2099-03-12' })], { backend: { [WEATHER_ROUTE]: fail(502, 'upstream_unavailable') } });
 
-    await renderDays([day()], 'groq');
-    expect(screen.queryByText(/AI not used/)).toBeNull();
+    expect(screen.getByText('Day 1 · Forts and old streets')).toBeOnTheScreen();
+    expect(screen.queryByText(/Typical weather/)).toBeNull();
+    expect(screen.queryByTestId('weather-2099-03-12')).toBeNull();
   });
 
-  test('shows approximate costs for residents and foreign visitors as ranges', async () => {
-    await renderDays([day({ cost: { label: 'estimate', ...sides } })]);
+  test('an undated trip asks for no weather', async () => {
+    const mock = await renderDays([day()]);
 
-    expect(screen.getByText('Residents')).toBeOnTheScreen();
-    expect(screen.getByText('Foreign visitors')).toBeOnTheScreen();
-    expect(screen.getByText('₹1,200')).toBeOnTheScreen();
-    expect(screen.getByText('₹2,200')).toBeOnTheScreen();
-    expect(screen.getByText('₹5,000')).toBeOnTheScreen();
+    await screen.findByText('Day 1 · Forts and old streets');
+    expect(mock.requests().filter(r => r.url.includes('/v1/weather'))).toHaveLength(0);
   });
 
-  test('a missing side says "Cost not available", never zero', async () => {
-    await renderDays([day({ cost: { label: 'estimate', resident: sides.resident, foreigner: null } })]);
+  test('the route map links out to walking directions', async () => {
+    await renderDays([day()]);
 
-    expect(screen.getByText('Cost not available')).toBeOnTheScreen();
-    expect(screen.queryByText('₹0')).toBeNull();
+    await userEvent.setup().press(screen.getByRole('link', { name: 'Open map: walking directions in Google Maps' }));
+
+    expect(openLink).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=26\.985,75\.851&destination=26\.953,75\.846/));
   });
 
-  test('an incomplete estimate says it may be incomplete', async () => {
-    await renderDays([day({ cost: { label: 'estimate', resident: { ...sides.resident, complete: false }, foreigner: sides.foreigner } })]);
-
-    expect(screen.getAllByText('May be incomplete')).toHaveLength(1);
-  });
-
-  test('a day with no cost data at all says so', async () => {
-    await renderDays([day({ cost: null })]);
-
-    expect(screen.getByText('Cost not available for this day')).toBeOnTheScreen();
-  });
-
-  test('a free day shows its title and says nothing is planned', async () => {
+  test('a free day says nothing is planned', async () => {
     await renderDays([day({ title: 'Free day', free_day: true, blocks: [], minutes: 0 })]);
 
-    expect(screen.getByText('Free day')).toBeOnTheScreen();
     expect(screen.getByText('Nothing planned. This day is yours.')).toBeOnTheScreen();
   });
 
-  test('numbers the stops that have a location and flags those that do not', async () => {
+  test('numbers the stops that have a location, flags those that do not, and shows the time at each', async () => {
     await renderDays([
       day({
         blocks: [
           block({
             stops: [
-              { name: 'Amber Fort', lat: 26.98, long: 75.85, minutes_min: 90, minutes_max: 120, photo: null },
+              { name: 'Amber Fort', lat: 26.985, long: 75.851, minutes_min: 90, minutes_max: 120, photo: null },
               { name: 'Hidden stepwell', lat: null, long: null, minutes_min: null, minutes_max: null, photo: null },
-              { name: 'Jal Mahal', lat: 26.95, long: 75.84, minutes_min: 30, minutes_max: 30, photo: null },
+              { name: 'Jal Mahal', lat: 26.953, long: 75.846, minutes_min: 30, minutes_max: 30, photo: null },
             ],
           }),
         ],
@@ -138,21 +176,14 @@ describe('PlanDays', () => {
     expect(within(amber).getByText('1')).toBeOnTheScreen();
     expect(within(stepwell).queryByText(/\d/)).toBeNull();
     expect(within(jalMahal).getByText('2')).toBeOnTheScreen(); // the second located stop, not the third
-    expect(screen.getByLabelText('No location yet')).toBeOnTheScreen();
-    expect(screen.getByText('1 stop has no location yet.')).toBeOnTheScreen();
-    expect(screen.getByText('90–120 min')).toBeOnTheScreen();
-    expect(screen.getByText('30 min')).toBeOnTheScreen();
+    expect(screen.getByText(/1 without a location/)).toBeOnTheScreen();
+    expect(screen.getByText(/90–120 min/)).toBeOnTheScreen();
   });
 
-  test('shows the slot and duration of each block', async () => {
+  test('ends with the budget card, the disclaimer and every credit', async () => {
     await renderDays([day()]);
 
-    expect(screen.getByText('Morning · 2 h 30 min')).toBeOnTheScreen();
-  });
-
-  test('ends with the disclaimer and every credit', async () => {
-    await renderDays([day()]);
-
+    expect(screen.getByTestId('budget-card')).toBeOnTheScreen();
     expect(screen.getByText('Costs are approximate catalogue estimates.')).toBeOnTheScreen();
     expect(screen.getByText('Photo: A. Writer, CC BY-SA 4.0')).toBeOnTheScreen();
   });

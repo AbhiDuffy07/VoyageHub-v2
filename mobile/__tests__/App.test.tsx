@@ -52,7 +52,7 @@ describe('App shell', () => {
     await user.press(tab('Trips'));
 
     expect(tab('Trips')).toBeSelected();
-    expect(screen.getByRole('header', { name: 'Trips' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'My trips' })).toBeOnTheScreen();
   });
 
   test('opens the Planner full screen from the Plan button, without selecting a Plan tab', async () => {
@@ -61,7 +61,7 @@ describe('App shell', () => {
 
     await user.press(tab('Plan with AI'));
 
-    expect(await screen.findByRole('button', { name: 'Generate plan' })).toBeOnTheScreen();
+    expect(await screen.findByText('Step 1 of 5')).toBeOnTheScreen();
   });
 
   test('starts the sign-in listener, so Profile offers "Sign in" once Supabase reports no session', async () => {

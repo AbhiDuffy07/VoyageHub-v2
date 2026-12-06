@@ -1,17 +1,41 @@
-import { IconBulb } from '../../components/icons';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Card } from '../../components/Card';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { CatalogueImage } from '../../components/CatalogueImage';
 import { DayTabs } from '../../components/DayTabs';
-import { MoneyText } from '../../components/MoneyText';
+import { IconBulb, IconExternalLink, IconHeart, IconMap2, IconWalk, strokeFor } from '../../components/icons';
 import { SourceCredit } from '../../components/SourceCredit';
 import { Tag } from '../../components/Tag';
 import { Text } from '../../components/Text';
 import { TimelineStop } from '../../components/TimelineStop';
+import { useGetWeatherQuery } from '../../services/backendApi';
+import type { PlanBlock, PlanDay, PlanStop } from '../../services/backendTypes';
+import type { CategoryKey } from '../../services/catalogue/categories';
 import type { Credit } from '../../services/catalogue/types';
-import type { DayCost, DayCostSide, PlanBlock, PlanDay } from '../../services/backendTypes';
+import { useGetCityQuery } from '../../services/catalogueApi';
+import { useGetFavouritePlacesQuery } from '../../services/favouritePlacesApi';
+import { openLink } from '../../services/openLink';
+import { useAppSelector } from '../../store';
+import { elevation } from '../../theme/elevation';
 import { useTheme } from '../../theme/useTheme';
-import { GROUP_LABELS, label, SLOT_LABELS } from '../city/CitySections';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '../catalogue/categoryDisplay';
+import { MapPreview } from '../catalogue/MapPreview';
+import { label, SLOT_LABELS } from '../city/CitySections';
+import { BudgetCard } from './BudgetCard';
+import { toIsoDate } from './dates';
+import {
+  daySummary,
+  dayStops,
+  directionsUrl,
+  planCentre,
+  savedStopNames,
+  stopCategories,
+  stopSource,
+  walkLegs,
+  weatherCaption,
+  weatherDates,
+  type Leg,
+  type StopSource,
+} from './dayView';
 
 interface PlanDaysProps {
   days: readonly PlanDay[];
@@ -19,22 +43,61 @@ interface PlanDaysProps {
   credits: readonly Credit[];
   /** 'rules' means the catalogue's own plans, with no AI. */
   provider: string;
+  citySlug: string;
+  /** The destination's ISO country (local or visitor prices). */
+  countryIso: string | null;
+  travellers: number;
+  budgetMinor: number;
+  budgetCurrency: string;
 }
 
-const styles = StyleSheet.create({ range: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' } });
-
-const MINUTES_PER_HOUR = 60;
 const AI_TAG = 'AI suggestion';
+const SAVED_TAG = 'From your saved places';
+const THUMB = 88;
+const MAP_HEIGHT = 260;
+const SMALL_ICON = 16;
+const HAIRLINE = 1;
 
-function formatMinutes(minutes: number): string {
-  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
-  const rest = minutes % MINUTES_PER_HOUR;
-  if (hours === 0) {
-    return `${rest} min`;
-  }
-  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+function WeatherCredit({ caption, text, url }: { caption: string; text: string; url: string }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <View style={{ gap: spacing[1] }}>
+      <Text variant="bodySmall" color="onSurfaceVariant">
+        {caption}
+      </Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${text}, opens the website`}
+        onPress={() => openLink(url)}
+        hitSlop={spacing[3]}
+        style={[styles.row, styles.start, { gap: spacing[1] }]}
+      >
+        <Text variant="labelMedium" color="onSurfaceVariant" style={styles.underline}>
+          {text}
+        </Text>
+        <IconExternalLink size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onSurfaceVariant} />
+      </Pressable>
+    </View>
+  );
 }
 
+function LegLine({ leg }: { leg: Leg }) {
+  const { colors, spacing } = useTheme();
+  if (!leg) {
+    return <View style={{ height: spacing[4] }} />;
+  }
+  const km = leg.km < 10 ? leg.km.toFixed(1) : String(Math.round(leg.km));
+  return (
+    <View style={[styles.row, { gap: spacing[2], paddingVertical: spacing[3], paddingLeft: spacing[2] }]}>
+      <IconWalk size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onSurfaceVariant} />
+      <Text variant="bodySmall" color="onSurfaceVariant">
+        {leg.walk ? `About ${leg.minutes} min walk · ${km} km` : `About ${km} km apart, too far to walk`}
+      </Text>
+    </View>
+  );
+}
+
+/** "90–120 min" at the stop, or null when the catalogue has no time for it. */
 function stopMinutes(min: number | null, max: number | null): string | null {
   if (min === null && max === null) {
     return null;
@@ -44,129 +107,161 @@ function stopMinutes(min: number | null, max: number | null): string | null {
   return low === high ? `${low} min` : `${low}–${high} min`;
 }
 
-function AiNote({ text }: { text: string }) {
-  const { spacing } = useTheme();
+function StopCard({ stop, category, source }: { stop: PlanStop; category: CategoryKey | undefined; source: StopSource }) {
+  const { colors, rounded, spacing, scheme } = useTheme();
+  const CategoryIcon = category ? CATEGORY_ICONS[category] : null;
+  const minutes = stopMinutes(stop.minutes_min, stop.minutes_max);
+  const facts = [category ? CATEGORY_LABELS[category] : null, minutes].filter(Boolean).join(' · ');
   return (
-    <View style={{ gap: spacing[1] }}>
-      <Tag icon={IconBulb} label={AI_TAG} />
-      <Text>{text}</Text>
-    </View>
-  );
-}
-
-function CostRow({ group, side }: { group: 'resident' | 'foreigner'; side: DayCostSide | null }) {
-  const { spacing } = useTheme();
-  return (
-    <View style={{ gap: spacing[1] }}>
-      <Text variant="labelLarge">{GROUP_LABELS[group]}</Text>
-      {side ? (
-        <>
-          <View style={[styles.range, { gap: spacing[1] }]}>
-            <MoneyText amountMinor={side.low_minor} currency={side.currency} />
-            <Text color="onSurfaceVariant">–</Text>
-            <MoneyText amountMinor={side.high_minor} currency={side.currency} />
-          </View>
-          {side.complete ? null : (
-            <Text variant="bodySmall" color="onSurfaceVariant">
-              May be incomplete
+    <View
+      style={[
+        styles.row,
+        { gap: spacing[3], padding: spacing[2], borderRadius: rounded.card, backgroundColor: colors.surfaceContainerLowest },
+        elevation(scheme, 1),
+        scheme === 'dark' && { borderWidth: HAIRLINE, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <View style={[styles.clip, { width: THUMB, height: THUMB, borderRadius: rounded.md }]}>
+        <CatalogueImage photo={stop.photo} fill accessibilityLabel={stop.photo ? `Photo of ${stop.name}` : undefined} />
+      </View>
+      <View style={[styles.fill, { gap: spacing[1] }]}>
+        <Text variant="titleSmall">{stop.name}</Text>
+        {facts ? (
+          <View style={[styles.row, { gap: spacing[1] }]}>
+            {CategoryIcon ? <CategoryIcon size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onSurfaceVariant} /> : null}
+            <Text variant="bodySmall" color="onSurfaceVariant" style={styles.fill}>
+              {facts}
             </Text>
-          )}
-        </>
-      ) : (
-        <Text color="onSurfaceVariant">Cost not available</Text>
-      )}
+          </View>
+        ) : null}
+        {source === 'saved' ? <Tag icon={IconHeart} label={SAVED_TAG} /> : null}
+        {source === 'ai' ? <Tag icon={IconBulb} label={AI_TAG} tone="ai" /> : null}
+      </View>
     </View>
   );
 }
 
-function DayCostCard({ cost }: { cost: DayCost | null }) {
+function BlockHeading({ block }: { block: PlanBlock }) {
   const { spacing } = useTheme();
-  if (!cost) {
-    return <Text color="onSurfaceVariant">Cost not available for this day</Text>;
-  }
   return (
-    <Card>
-      <View style={{ gap: spacing[3] }}>
-        <Text variant="titleMedium" accessibilityRole="header">
-          Approx. for the day
-        </Text>
-        <CostRow group="resident" side={cost.resident} />
-        <CostRow group="foreigner" side={cost.foreigner} />
-      </View>
-    </Card>
-  );
-}
-
-function BlockCard({ block, day, firstNumber }: { block: PlanBlock; day: number; firstNumber: number }) {
-  const { spacing } = useTheme();
-  let next = firstNumber;
-  return (
-    <Card>
-      <View style={{ gap: spacing[2] }}>
-        <Text variant="labelLarge" color="onSurfaceVariant">{`${label(SLOT_LABELS, block.slot)} · ${formatMinutes(block.minutes)}`}</Text>
-        {block.title ? (
-          <Text variant="titleMedium" accessibilityRole="header">
-            {block.title}
-          </Text>
-        ) : null}
-        {block.intro ? <Text color="onSurfaceVariant">{block.intro}</Text> : null}
-        {block.note ? block.note_from_ai ? <AiNote text={block.note} /> : <Text>{block.note}</Text> : null}
-        <View>
-          {block.stops.map((stop, index) => {
-            const located = stop.lat !== null && stop.long !== null;
-            const minutes = stopMinutes(stop.minutes_min, stop.minutes_max);
-            return (
-              <TimelineStop key={`${stop.name}-${index}`} number={located ? next++ : null} day={day} last={index === block.stops.length - 1}>
-                <Text variant="titleSmall">{stop.name}</Text>
-                {minutes ? (
-                  <Text variant="bodySmall" color="onSurfaceVariant">
-                    {minutes}
-                  </Text>
-                ) : null}
-              </TimelineStop>
-            );
-          })}
+    <View style={{ gap: spacing[1], paddingBottom: spacing[3] }}>
+      <Text variant="labelLarge" color="onSurfaceVariant">
+        {block.title ? `${label(SLOT_LABELS, block.slot)} · ${block.title}` : label(SLOT_LABELS, block.slot)}
+      </Text>
+      {block.note ? (
+        <View style={{ gap: spacing[1] }}>
+          {block.note_from_ai ? <Tag icon={IconBulb} label={AI_TAG} tone="ai" /> : null}
+          <Text variant="bodySmall">{block.note}</Text>
         </View>
-      </View>
-    </Card>
+      ) : null}
+    </View>
   );
 }
 
-/** Day tabs and the selected day's timeline, costs and sources. Shared by the draft and a saved trip. */
-export function PlanDays({ days, disclaimer, credits, provider }: PlanDaysProps) {
-  const { spacing } = useTheme();
+/** Weather for the trip's dated days (none for an undated trip or before sign-in). */
+function useTripWeather(days: readonly PlanDay[]) {
+  const signedIn = useAppSelector(state => state.auth.status === 'signedIn');
+  const centre = useMemo(() => planCentre(days), [days]);
+  const dates = useMemo(() => weatherDates(days, toIsoDate(new Date())), [days]);
+  const ready = signedIn && centre !== null && dates.length > 0;
+  const { data } = useGetWeatherQuery({ lat: centre?.lat ?? 0, lon: centre?.lon ?? 0, dates }, { skip: !ready });
+  return useMemo(
+    () => (data && ready ? { byDate: new Map(data.days.map(d => [d.date, d])), caption: weatherCaption(data.days), attribution: data.attribution } : null),
+    [data, ready],
+  );
+}
+
+/** Day tabs and the selected day (route map, timeline), then the trip's budget card and sources. Shared by the draft and a saved trip. */
+export function PlanDays({ days, disclaimer, credits, provider, citySlug, countryIso, travellers, budgetMinor, budgetCurrency }: PlanDaysProps) {
+  const { colors, rounded, spacing } = useTheme();
+  const signedIn = useAppSelector(state => state.auth.status === 'signedIn');
   const [selected, setSelected] = useState(days[0]?.day ?? 1);
+  const weather = useTripWeather(days);
+  const { data: city } = useGetCityQuery(citySlug);
+  const { data: saved } = useGetFavouritePlacesQuery(undefined, { skip: !signedIn });
+  const savedNames = useMemo(() => savedStopNames(city, saved), [city, saved]);
+  const categories = useMemo(() => stopCategories(city), [city]);
+
   const current = days.find(d => d.day === selected) ?? days[0];
+  const stops = useMemo(() => (current ? dayStops(current) : []), [current]);
+  const route = useMemo(() => stops.map((s, i) => ({ key: `${i}-${s.name}`, lat: s.lat, long: s.long })), [stops]);
   if (!current) {
     return null;
   }
-  const unlocated = current.blocks.flatMap(b => b.stops).filter(s => s.lat === null || s.long === null).length;
-  let located = 1; // the next stop number on this day, across blocks
+  const legs = walkLegs(stops);
+  const located = stops.filter(s => s.lat !== null && s.long !== null).length;
+  const mapsUrl = directionsUrl(stops);
+  const summary = located < stops.length ? `${daySummary(stops)} · ${stops.length - located} without a location` : daySummary(stops);
+  let number = 0; // the next located stop's number on this day, across blocks
+  let index = -1; // the stop's place in the day, across blocks
+
   return (
-    <View style={{ gap: spacing[3] }}>
-      <DayTabs days={days.map(d => ({ day: d.day, date: d.date ?? null }))} selected={current.day} onSelect={setSelected} />
+    <View style={{ gap: spacing[4] }}>
       <View style={{ gap: spacing[2] }}>
-        <Text variant="titleLarge" accessibilityRole="header">
-          {current.title}
-        </Text>
-        {current.title_from_ai ? <Tag icon={IconBulb} label={AI_TAG} /> : null}
-        {unlocated > 0 ? (
-          <Text variant="bodySmall" color="onSurfaceVariant">
-            {unlocated === 1 ? '1 stop has no location yet.' : `${unlocated} stops have no location yet.`}
-          </Text>
-        ) : null}
+        <DayTabs days={days.map(d => ({ day: d.day, date: d.date ?? null }))} selected={current.day} onSelect={setSelected} weather={weather?.byDate} />
+        {weather?.caption ? <WeatherCredit caption={weather.caption} text={weather.attribution.text} url={weather.attribution.url} /> : null}
       </View>
+
+      {located > 1 ? (
+        <MapPreview
+          places={[]}
+          selectedKey={null}
+          onSelect={() => undefined}
+          route={route}
+          style={{ height: MAP_HEIGHT }}
+          action={
+            mapsUrl ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Open map: walking directions in Google Maps"
+                onPress={() => openLink(mapsUrl)}
+                style={[styles.row, { gap: spacing[2], paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: rounded.pill, backgroundColor: colors.glass }]}
+              >
+                <IconMap2 size={SMALL_ICON} strokeWidth={strokeFor(SMALL_ICON)} color={colors.onGlass} />
+                <Text variant="labelLarge" color="onGlass">
+                  Open map
+                </Text>
+              </Pressable>
+            ) : null
+          }
+        />
+      ) : null}
+
+      <View style={{ gap: spacing[1] }}>
+        <Text variant="titleLarge" accessibilityRole="header">
+          {`Day ${current.day} · ${current.title}`}
+        </Text>
+        {current.title_from_ai ? <Tag icon={IconBulb} label={AI_TAG} tone="ai" /> : null}
+        {current.free_day ? null : <Text color="onSurfaceVariant">{summary}</Text>}
+      </View>
+
       {current.free_day ? (
         <Text color="onSurfaceVariant">Nothing planned. This day is yours.</Text>
       ) : (
-        current.blocks.map(block => {
-          const firstNumber = located;
-          located += block.stops.filter(s => s.lat !== null && s.long !== null).length;
-          return <BlockCard key={block.id} block={block} day={current.day} firstNumber={firstNumber} />;
-        })
+        <View>
+          {current.blocks.map(block => (
+            <View key={block.id}>
+              <BlockHeading block={block} />
+              {block.stops.map(stop => {
+                index += 1;
+                const stopIndex = index;
+                const last = stopIndex === stops.length - 1;
+                const hasLocation = stop.lat !== null && stop.long !== null;
+                return (
+                  <TimelineStop key={`${block.id}-${stopIndex}`} number={hasLocation ? ++number : null} day={current.day} last={last}>
+                    <StopCard stop={stop} category={categories.get(stop.name.trim().toLowerCase())} source={stopSource(stop.name, savedNames, provider)} />
+                    {last ? null : <LegLine leg={legs[stopIndex]} />}
+                  </TimelineStop>
+                );
+              })}
+            </View>
+          ))}
+        </View>
       )}
-      <DayCostCard cost={current.cost} />
-      <View style={{ gap: spacing[2], paddingTop: spacing[2] }}>
+
+      <BudgetCard days={days} travellers={travellers} budgetMinor={budgetMinor} budgetCurrency={budgetCurrency} countryIso={countryIso} />
+
+      <View style={{ gap: spacing[2] }}>
         {provider === 'rules' ? (
           <Text variant="bodySmall" color="onSurfaceVariant">
             Made from checked catalogue plans (AI not used)
@@ -182,3 +277,11 @@ export function PlanDays({ days, disclaimer, credits, provider }: PlanDaysProps)
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  start: { alignSelf: 'flex-start' },
+  fill: { flex: 1 },
+  clip: { overflow: 'hidden' },
+  underline: { textDecorationLine: 'underline' },
+});

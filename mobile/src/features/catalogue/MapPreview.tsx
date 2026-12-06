@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { CatalogueImage } from '../../components/CatalogueImage';
 import { GlassView } from '../../components/GlassView';
@@ -6,7 +6,8 @@ import { IconInfoCircle, strokeFor } from '../../components/icons';
 import { Text } from '../../components/Text';
 import { elevation } from '../../theme/elevation';
 import { useTheme } from '../../theme/useTheme';
-import { layoutMap, nextInCluster, SELECTED_LABEL, type Marker } from './mapLayout';
+import { layoutMap, layoutRoute, nextInCluster, SELECTED_LABEL, type Located, type Marker } from './mapLayout';
+import { RouteLayer } from './RouteLayer';
 import type { ShowcasePlace } from './showcasePlaces';
 
 interface MapPreviewProps {
@@ -16,6 +17,15 @@ interface MapPreviewProps {
   onSelect: (key: string) => void;
   /** Give it a height, or flex in a column: the map measures itself. */
   style?: StyleProp<ViewStyle>;
+  /** A day's stops in order: drawn as a route with numbered pins instead of the photo pins. */
+  route?: Located[];
+  /** With `route`: how many legs are drawn so far, and which pins (see RouteLayer). */
+  drawn?: number;
+  routePins?: 'numbered' | 'progress';
+  /** Replaces "Map preview" in the badge; it always starts with "Map preview". */
+  label?: string;
+  /** Sits at the bottom right, such as "Open map". */
+  action?: ReactNode;
 }
 
 // DESIGN.md "Explore: map mode": 52 dp photo pins and bubbles, 68 dp selected pin with a lime ring inside an ink ring.
@@ -89,23 +99,27 @@ function ClusterMarker({ marker, onSelect }: { marker: Extract<Marker<ShowcasePl
  * bubbles where pins would overlap. No roads or rivers are drawn: we have only the places' coordinates, and a
  * made-up street plan would look like a real map. Always labelled "Map preview" until a map provider is chosen.
  */
-export function MapPreview({ places, selectedKey, onSelect, style }: MapPreviewProps) {
+export function MapPreview({ places, selectedKey, onSelect, style, route, drawn, routePins, label, action }: MapPreviewProps) {
   const { colors, rounded, spacing } = useTheme();
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const layout = useMemo(() => layoutMap(places, size, selectedKey), [places, size, selectedKey]);
+  const layout = useMemo(() => layoutMap(route ? [] : places, size, selectedKey), [route, places, size, selectedKey]);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setSize(old => (old.width === width && old.height === height ? old : { width, height }));
   };
-  const pinned = places.length - layout.offMap - places.filter(p => p.lat === null || p.long === null).length;
+  const shownItems: Located[] = route ?? places;
+  const offMap = route ? layoutRoute(route, size).offMap : layout.offMap;
+  const pinned = shownItems.length - offMap - shownItems.filter(p => p.lat === null || p.long === null).length;
+  const noun = route ? ['stop', 'stops'] : ['place', 'places'];
 
   return (
     <View
       testID="map-preview"
       onLayout={onLayout}
-      accessibilityLabel={`Map preview with ${pinned} ${pinned === 1 ? 'place' : 'places'}`}
+      accessibilityLabel={`Map preview with ${pinned} ${pinned === 1 ? noun[0] : noun[1]}`}
       style={[styles.clip, { backgroundColor: colors.map, borderRadius: rounded.card }, style]}
     >
+      {route && size.width > 0 && size.height > 0 ? <RouteLayer stops={route} size={size} drawn={drawn} pins={routePins} /> : null}
       {size.width > 0 && size.height > 0
         ? layout.markers.map(marker =>
             marker.kind === 'pin' ? (
@@ -118,9 +132,10 @@ export function MapPreview({ places, selectedKey, onSelect, style }: MapPreviewP
       <GlassView radius="pill" style={[styles.badge, { left: spacing[3], bottom: spacing[3], paddingHorizontal: spacing[3], paddingVertical: spacing[2], gap: spacing[2] }]}>
         <IconInfoCircle size={LABEL_ICON} strokeWidth={strokeFor(LABEL_ICON)} color={colors.onGlass} />
         <Text variant="labelLarge" color="onGlass">
-          {layout.offMap > 0 ? `Map preview · ${layout.offMap} further out` : 'Map preview'}
+          {label ?? (offMap > 0 ? `Map preview · ${offMap} further out` : 'Map preview')}
         </Text>
       </GlassView>
+      {action ? <View style={[styles.action, { right: spacing[3], bottom: spacing[3] }]}>{action}</View> : null}
     </View>
   );
 }
@@ -135,5 +150,6 @@ const styles = StyleSheet.create({
   pointer: { width: POINTER, height: POINTER, marginTop: -POINTER / 2 - RING, transform: [{ rotate: '45deg' }], zIndex: -1 },
   labelSlot: { position: 'absolute', width: LABEL_WIDTH, alignItems: 'center' },
   badge: { position: 'absolute', flexDirection: 'row', alignItems: 'center' },
+  action: { position: 'absolute' },
   tabular: { fontVariant: ['tabular-nums'] },
 });

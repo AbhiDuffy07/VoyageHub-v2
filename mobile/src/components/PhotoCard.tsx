@@ -28,6 +28,10 @@ interface PhotoCardProps {
   titleVariant?: 'titleSmall' | 'titleMedium';
   /** At the end of the label: the city card's "open" circle. Decorative: the whole card is the button. */
   trailing?: ReactNode;
+  /** Top left, such as My Trips' countdown tag; the (i) then moves to the top right (no heart with a badge). */
+  badge?: ReactNode;
+  /** Defaults to "title, subtitle". */
+  accessibilityLabel?: string;
   width?: number;
   height?: number;
 }
@@ -53,6 +57,8 @@ export function PhotoCard({
   subtitleIcon = IconMapPin,
   titleVariant = 'titleSmall',
   trailing,
+  badge,
+  accessibilityLabel,
   width = DEFAULT_WIDTH,
   height = DEFAULT_HEIGHT,
 }: PhotoCardProps) {
@@ -79,7 +85,7 @@ export function PhotoCard({
     <View style={[{ width: width * grow, height: height * grow, borderRadius: rounded.photo, backgroundColor: colors.photoPlaceholder }, elevation(scheme, 1)]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${subtitle}`}
+        accessibilityLabel={accessibilityLabel ?? `${title}, ${subtitle}`}
         onPress={onPress}
         style={[styles.fill, { borderRadius: rounded.photo, backgroundColor: colors.photoPlaceholder }]}
       >
@@ -89,8 +95,9 @@ export function PhotoCard({
       </Pressable>
       <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { padding: spacing[2] }]}>
         <View pointerEvents="box-none" style={styles.top}>
+          {badge ?? null}
           {photo ? <IconButton compact onPhoto icon={IconInfoCircle} label={`Photo credit for ${title}`} onPress={() => setCreditOpen(true)} /> : <View />}
-          {heartButton}
+          {badge ? null : heartButton}
         </View>
         <GlassView pointerEvents="none" style={[styles.label, { padding: spacing[3], gap: spacing[2] }]}>
           <View style={[styles.fill, { gap: spacing[1] }]}>

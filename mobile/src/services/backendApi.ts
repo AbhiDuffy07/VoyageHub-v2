@@ -10,6 +10,7 @@ import type {
   TripCreated,
   TripDetail,
   TripPage,
+  TripWeather,
 } from './backendTypes';
 
 // api-contract.md: `limit` is 1–50 (default 20).
@@ -76,6 +77,10 @@ export const backendApi = api.injectEndpoints({
       query: tripId => `/v1/trips/${encodeURIComponent(tripId)}`,
       providesTags: (_result, _error, tripId) => [{ type: 'Trips', id: tripId }],
     }),
+    // Trip day tabs (api-contract.md GET /v1/weather). Cached per place and date list like any query.
+    getWeather: build.query<TripWeather, { lat: number; lon: number; dates: readonly string[] }>({
+      query: ({ lat, lon, dates }) => `/v1/weather?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&dates=${dates.join(',')}`,
+    }),
     deleteAccount: build.mutation<Deleted, void>({
       query: () => ({ url: '/v1/me', method: 'DELETE', body: { confirm: 'DELETE' } }),
     }),
@@ -90,4 +95,5 @@ export const {
   useGetTripQuery,
   useGetTripsInfiniteQuery,
   useDeleteAccountMutation,
+  useGetWeatherQuery,
 } = backendApi;

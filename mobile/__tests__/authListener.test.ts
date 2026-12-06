@@ -12,15 +12,28 @@ const onAuthStateChange = supabase.auth.onAuthStateChange as unknown as jest.Moc
 beforeEach(() => onAuthStateChange.mockReset());
 
 describe('startAuthListener', () => {
-  test('dispatches the signed-in user, keeping only id and email', () => {
+  test('dispatches the signed-in user, keeping only id, email, name and sign-in method (never the token)', () => {
     const dispatch = jest.fn();
     onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: jest.fn() } } });
     startAuthListener(dispatch);
 
     const callback = onAuthStateChange.mock.calls[0][0];
-    callback('SIGNED_IN', { access_token: 'secret', user: { id: 'u1', email: 'a@b.co' } });
+    callback('SIGNED_IN', {
+      access_token: 'secret',
+      user: { id: 'u1', email: 'a@b.co', app_metadata: { provider: 'google' }, user_metadata: { full_name: ' Asha ', avatar_url: 'x' } },
+    });
 
-    expect(dispatch).toHaveBeenCalledWith(sessionChanged({ userId: 'u1', email: 'a@b.co' }));
+    expect(dispatch).toHaveBeenCalledWith(sessionChanged({ userId: 'u1', email: 'a@b.co', name: 'Asha', provider: 'google' }));
+  });
+
+  test('an email sign-in has no name, and a missing provider is null', () => {
+    const dispatch = jest.fn();
+    onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: jest.fn() } } });
+    startAuthListener(dispatch);
+
+    onAuthStateChange.mock.calls[0][0]('SIGNED_IN', { user: { id: 'u1', email: 'a@b.co' } });
+
+    expect(dispatch).toHaveBeenCalledWith(sessionChanged({ userId: 'u1', email: 'a@b.co', name: null, provider: null }));
   });
 
   test('dispatches signed out when the session is gone', () => {

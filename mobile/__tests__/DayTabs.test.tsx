@@ -17,20 +17,22 @@ describe('dayColourName', () => {
 });
 
 describe('DayTabs', () => {
-  test('each tab shows DAY, a big numeral and the weekday date', async () => {
+  test('each tab shows "Day N" and the weekday date', async () => {
     await render(<DayTabs days={days} selected={1} onSelect={jest.fn()} />);
 
-    expect(screen.getAllByText('DAY')).toHaveLength(3);
+    expect(screen.getByText('Day 8')).toBeOnTheScreen();
     expect(screen.getByText('Thu 12 Mar')).toBeOnTheScreen();
-    expect(screen.getByText('8')).toBeOnTheScreen();
   });
 
-  test('day 8 reuses colour 1 and still shows its number', async () => {
-    await render(<DayTabs days={days} selected={1} onSelect={jest.fn()} />);
+  test('a day with weather gets a chip with high and low, and says it to screen readers; others get none', async () => {
+    const weather = new Map([['2026-03-12', { date: '2026-03-12', mode: 'typical' as const, temp_max_c: 12.4, temp_min_c: 4.6, condition: 'cloudy' as const }]]);
+    await render(<DayTabs days={days} selected={1} onSelect={jest.fn()} weather={weather} />);
 
-    expect(screen.getByTestId('day-dot-8')).toHaveStyle({ backgroundColor: colors.light.dayLine1 });
-    expect(screen.getByTestId('day-dot-1')).toHaveStyle({ backgroundColor: colors.light.dayLine1 });
-    expect(screen.getByTestId('day-dot-2')).toHaveStyle({ backgroundColor: colors.light.dayLine2 });
+    expect(screen.getByTestId('weather-2026-03-12')).toBeOnTheScreen();
+    expect(screen.getByText('12°')).toBeOnTheScreen();
+    expect(screen.getByText('/5°')).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Day 1, Thu 12 Mar, typical: Cloudy, high 12°, low 5°' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('weather-2026-03-13')).toBeNull();
   });
 
   test('the selected tab is navy and announced as selected', async () => {

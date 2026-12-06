@@ -1,4 +1,4 @@
-import { CLUSTER_DISTANCE, layoutMap, MAP_PADDING, nextInCluster, SELECTED_CLEARANCE, SELECTED_LABEL, type Marker } from '../src/features/catalogue/mapLayout';
+import { CLUSTER_DISTANCE, layoutMap, layoutRoute, MAP_PADDING, nextInCluster, SELECTED_CLEARANCE, SELECTED_LABEL, STOP_SPACING, type Marker } from '../src/features/catalogue/mapLayout';
 
 const SIZE = { width: 300, height: 300 };
 const at = (key: string, lat: number | null, long: number | null) => ({ key, lat, long });
@@ -154,5 +154,25 @@ describe('layoutMap', () => {
       expect(m.y).toBeGreaterThanOrEqual(CLUSTER_DISTANCE / 2);
       expect(m.y).toBeLessThanOrEqual(BIG.height - CLUSTER_DISTANCE / 2);
     }
+  });
+});
+
+describe('layoutRoute', () => {
+  test('keeps route order and the real points for the line', () => {
+    const { stops } = layoutRoute([at('b', 48.85, 2.37), at('a', 48.87, 2.35)], SIZE);
+    expect(stops.map(s => s.item.key)).toEqual(['b', 'a']);
+    expect(stops[0].lineY).toBeGreaterThan(stops[1].lineY); // b is further south
+  });
+
+  test('pins that would overlap are nudged at least STOP_SPACING apart; the line still joins the real points', () => {
+    const { stops } = layoutRoute([at('a', 48.86, 2.35), at('b', 48.86, 2.35001), at('c', 48.9, 2.4)], SIZE);
+    expect(Math.hypot(stops[0].x - stops[1].x, stops[0].y - stops[1].y)).toBeGreaterThanOrEqual(STOP_SPACING - 0.5);
+    expect(Math.abs(stops[0].lineX - stops[1].lineX)).toBeLessThan(1);
+  });
+
+  test('stops with no location are left out, and none is clustered', () => {
+    const { stops, offMap } = layoutRoute([at('a', 48.86, 2.35), at('x', null, null), at('b', 48.87, 2.36)], SIZE);
+    expect(stops).toHaveLength(2);
+    expect(offMap).toBe(0);
   });
 });

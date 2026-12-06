@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import type { TypographyName } from '../theme/useTheme';
+import type { ColorName, TypographyName } from '../theme/useTheme';
 import { Text } from './Text';
 
 const CURRENCY_CODE = /^[A-Z]{3}$/;
@@ -75,6 +75,8 @@ interface MoneyTextProps {
   amountMinor: number;
   currency: string;
   variant?: TypographyName;
+  /** Only for a state the amount itself carries, such as `overBudget`; always with words beside it. */
+  color?: ColorName;
 }
 
 // If the device cannot say the currency in words, the screen reader reads the printed text instead of the screen crashing.
@@ -86,13 +88,13 @@ function safeSpokenMoney(amountMinor: number, currency: string): string | undefi
   }
 }
 
-export function MoneyText({ amountMinor, currency, variant = 'titleSmall' }: MoneyTextProps) {
+export function MoneyText({ amountMinor, currency, variant = 'titleSmall', color = 'moneyFigure' }: MoneyTextProps) {
   try {
     const printed = formatMoney(amountMinor, currency);
     return (
       <Text
         variant={variant}
-        color="moneyFigure"
+        color={color}
         accessibilityLabel={safeSpokenMoney(amountMinor, currency)}
         style={styles.tabular}
       >

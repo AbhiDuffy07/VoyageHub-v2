@@ -43,7 +43,8 @@ async function renderTrips(backend: Parameters<typeof mockApp>[0], signedIn = tr
   return mock;
 }
 
-const tab = (name: string) => screen.getByRole('tab', { name });
+// A tab's name starts with its label; a count follows once every page is in ("Upcoming · 2").
+const tab = (name: string) => screen.getByRole('tab', { name: new RegExp(`^${name}`) });
 
 beforeEach(() => mockNavigate.mockReset());
 afterEach(async () => {
@@ -83,6 +84,15 @@ describe('TripsScreen', () => {
 
     await user.press(tab('Saved'));
     expect(screen.getByText('Trip idea')).toBeOnTheScreen();
+  });
+
+  test('the tabs show real counts once every page is in, and no count for an empty tab', async () => {
+    await renderTrips({ [FIRST]: page([upcoming('a'), upcoming('b'), saved('idea')]) });
+
+    await screen.findByText('Trip a');
+    expect(screen.getByRole('tab', { name: 'Upcoming · 2' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Saved · 1' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Past' })).toBeOnTheScreen();
   });
 
   test('each empty tab says what goes there and offers "Plan a trip"', async () => {

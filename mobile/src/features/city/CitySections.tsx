@@ -8,7 +8,6 @@ import { useTheme } from '../../theme/useTheme';
 
 // Shared with the planner and trips (their photos and day plans).
 export const HERO_RATIO = 3 / 2;
-export const GROUP_LABELS: Record<string, string> = { resident: 'Residents', foreigner: 'Foreign visitors', all: 'Everyone' };
 export const SLOT_LABELS: Record<string, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', full_day: 'Full day' };
 
 // Unknown values from a newer pipeline still read as words ("full_day" → "Full day").
