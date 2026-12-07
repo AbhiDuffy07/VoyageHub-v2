@@ -122,23 +122,29 @@ def day_cost(costs: list[CostPair | None]) -> DayCost | None:
     return DayCost(foreigner=foreigner, resident=resident)
 
 
+def _is_priced(cost: Cost | None) -> bool:
+    return (
+        cost is not None
+        and cost.currency is not None
+        and cost.total_low_minor is not None
+        and cost.total_high_minor is not None
+    )
+
+
 def _sum_side(costs: list[Cost | None]) -> DayCostSide | None:
-    """The sum only when every block's total is known and in one currency (no conversion)."""
-    known = [c for c in costs if c is not None]
-    if len(known) != len(costs):
+    """The sum of the blocks that have a price, in one currency (no conversion).
+
+    A block with no price is left out and makes the side `complete=False` (never counted as zero).
+    Nothing priced, or priced in more than one currency, gives no side at all.
+    """
+    priced = [c for c in costs if c is not None and _is_priced(c)]
+    if not priced or len({c.currency for c in priced}) != 1:
         return None
-    currencies = {c.currency for c in known}
-    if len(currencies) != 1 or None in currencies:
-        return None
-    lows = [c.total_low_minor for c in known]
-    highs = [c.total_high_minor for c in known]
-    if None in lows or None in highs:
-        return None  # unknown is never counted as zero
     return DayCostSide(
-        currency=known[0].currency,
-        low_minor=sum(lows),
-        high_minor=sum(highs),
-        complete=all(c.complete is True for c in known),
+        currency=priced[0].currency,
+        low_minor=sum(c.total_low_minor for c in priced),
+        high_minor=sum(c.total_high_minor for c in priced),
+        complete=len(priced) == len(costs) and all(c.complete is True for c in priced),
     )
 
 

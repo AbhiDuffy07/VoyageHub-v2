@@ -88,18 +88,72 @@ def test_day_cost_adds_up_when_every_total_is_known():
     assert cost.resident.low_minor == 30000
 
 
-def test_an_unknown_total_makes_the_day_cost_unknown_never_zero():
-    blocks = [
-        block("x-morning-01", "morning", 100, price=(None, None)),
-        block("x-afternoon-01", "afternoon", 100),
-    ]
+def _day_cost(blocks):
+    ids = [b["id"] for b in blocks]
     draft = build_draft(
         loaded(city(blocks=blocks)),
-        ai({"blocks": [{"id": "x-morning-01"}, {"id": "x-afternoon-01"}]}),
+        ai({"blocks": [{"id": i} for i in ids]}),
         provider="rules",
         prompt_version=None,
     )
-    assert draft.days[0].cost is None
+    return draft.days[0].cost
+
+
+def test_an_unpriced_block_is_left_out_of_the_sum_and_the_day_is_marked_incomplete():
+    cost = _day_cost(
+        [
+            block("x-morning-01", "morning", 100, price=(None, None), currency=None),
+            block("x-afternoon-01", "afternoon", 100, price=(30000, 60000)),
+        ]
+    )
+    assert (cost.foreigner.low_minor, cost.foreigner.high_minor) == (30000, 60000)
+    assert cost.foreigner.complete is False  # never counted as zero, and never claimed complete
+    assert (cost.resident.low_minor, cost.resident.complete) == (15000, False)
+
+
+def test_a_block_with_a_price_but_no_currency_counts_as_unpriced():
+    cost = _day_cost(
+        [
+            block("x-morning-01", "morning", 100, price=(5000, 9000), currency=None),
+            block("x-afternoon-01", "afternoon", 100, price=(30000, 60000)),
+        ]
+    )
+    assert (cost.foreigner.low_minor, cost.foreigner.complete) == (30000, False)
+
+
+def test_a_day_in_yen_adds_up_in_yen():
+    cost = _day_cost(
+        [
+            block("o-morning-01", "morning", 100, price=(1500, 3000), currency="JPY"),
+            block("o-afternoon-01", "afternoon", 100, price=(2000, 4000), currency="JPY"),
+        ]
+    )
+    assert cost.foreigner.currency == "JPY"
+    assert (cost.foreigner.low_minor, cost.foreigner.high_minor) == (3500, 7000)
+    assert cost.foreigner.complete is True
+
+
+def test_a_yen_day_with_one_unpriced_block_is_a_partial_yen_total():
+    cost = _day_cost(
+        [
+            block("o-morning-01", "morning", 100, price=(1500, 3000), currency="JPY"),
+            block("o-afternoon-01", "afternoon", 100, price=(None, None), currency=None),
+            block("o-evening-01", "evening", 60, price=(500, 800), currency="JPY"),
+        ]
+    )
+    assert cost.foreigner.currency == "JPY"
+    assert (cost.foreigner.low_minor, cost.foreigner.high_minor) == (2000, 3800)
+    assert cost.foreigner.complete is False
+
+
+def test_a_city_with_no_prices_at_all_has_no_day_cost():
+    cost = _day_cost(
+        [
+            block("p-morning-01", "morning", 100, price=(None, None), currency=None),
+            block("p-afternoon-01", "afternoon", 100, price=(None, None), currency=None),
+        ]
+    )
+    assert cost is None
 
 
 def test_mixed_currencies_are_not_added_and_not_converted():

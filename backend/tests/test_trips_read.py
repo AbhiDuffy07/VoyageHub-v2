@@ -89,12 +89,13 @@ def test_a_day_with_no_blocks_reads_as_a_free_day(loaded):
     assert day.free_day and day.title == FREE_DAY_TITLE and day.cost is None and day.minutes == 0
 
 
-def test_day_cost_is_null_when_a_block_cost_is_unknown(loaded):
+def test_day_cost_sums_the_known_blocks_and_is_incomplete_when_one_cost_is_unknown(loaded):
     new_trip = build_trip(body(), loaded, user_id=USER, trip_id=TRIP, now=NOW)
     saved = saved_from(new_trip)
     first = saved.activities[-1]  # reversed: this is day 1, block 1
     saved.activities[-1] = {**first, "details": {**first["details"], "cost": None}}
-    assert trip_detail(saved).days[0].cost is None
+    side = trip_detail(saved).days[0].cost.foreigner
+    assert (side.low_minor, side.high_minor, side.complete) == (30000, 60000, False)
 
 
 def test_a_broken_snapshot_is_an_error_not_a_silent_skip(loaded, caplog):

@@ -66,7 +66,16 @@ def stop(key: str | None, name: str, lat=26.9, long=75.8) -> dict:
     }
 
 
-def block(block_id: str, slot: str, minutes: int, *, day_trip=False, stops=None, price=None):
+def block(
+    block_id: str,
+    slot: str,
+    minutes: int,
+    *,
+    day_trip=False,
+    stops=None,
+    price=None,
+    currency="INR",
+):
     stops = stops or [stop(f"see:{block_id}-a", f"Place {block_id} A")]
     return {
         "id": block_id,
@@ -78,7 +87,7 @@ def block(block_id: str, slot: str, minutes: int, *, day_trip=False, stops=None,
         "walk_km": 0.5,
         "day_trip": day_trip,
         "stops": stops,
-        "cost": cost(*price) if price else cost(30000, 60000),
+        "cost": cost(*price, currency=currency) if price else cost(30000, 60000),
     }
 
 
