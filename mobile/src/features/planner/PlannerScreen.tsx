@@ -82,6 +82,7 @@ function CityRow({ city, onPress }: { city: IndexCity; onPress: () => void }) {
 export function PlannerScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'Planner'>) {
   const { colors, rounded, spacing, scheme } = useTheme();
   const signedIn = useAppSelector(state => state.auth.status === 'signedIn');
+  const homeCurrency = useAppSelector(state => state.preferences.homeCurrency);
   const { data: cities, isLoading, isError, refetch } = useGetCitiesQuery();
 
   const [step, setStep] = useState(route.params?.city ? 2 : 1);
@@ -93,7 +94,7 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
   const [interests, setInterests] = useState<Interest[]>([]);
   const [travellers, setTravellers] = useState(1);
   const [budgetText, setBudgetText] = useState('');
-  const [currency, setCurrency] = useState(CURRENCIES[0].code);
+  const [currency, setCurrency] = useState(homeCurrency);
   const [tried, setTried] = useState<number | null>(null); // the step whose Continue was tapped with a problem
 
   const plannable = (cities ?? []).filter(city => city.tier === 'plannable');

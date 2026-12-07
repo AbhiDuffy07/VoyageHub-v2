@@ -1,25 +1,35 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/Button';
-import { IconChevronRight, IconLogout, IconSunMoon, IconTrash, strokeFor, type AppIcon } from '../../components/icons';
+import { Chip } from '../../components/Chip';
+import { IconChevronRight, IconWallet, IconLogout, IconSunMoon, IconTrash, strokeFor, type AppIcon } from '../../components/icons';
 import { Screen } from '../../components/Screen';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import { formatCount } from '../../components/formatCount';
 import { Text } from '../../components/Text';
 import type { RootStackParamList } from '../../navigation/types';
 import { useGetFavouritesQuery, useGetTripsInfiniteQuery } from '../../services/backendApi';
 import { useGetFavouritePlacesQuery } from '../../services/favouritePlacesApi';
-import { useAppSelector } from '../../store';
+import { useAppDispatch, useAppSelector } from '../../store';
 import { elevation } from '../../theme/elevation';
 import { useTheme, type ColorName } from '../../theme/useTheme';
 import { signOut } from '../auth/authApi';
+import { CURRENCIES } from '../planner/budget';
+import { chooseHomeCurrency, chooseTheme, type ThemeChoice } from './preferences';
 
 const AVATAR = 72;
 const ICON = 22;
 const STAT_HEIGHT = 32;
 const HAIRLINE = 1;
+
+const THEME_OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
 const SIGN_IN_METHODS: Record<string, string> = { google: 'Signed in with Google', email: 'Signed in with an email code' };
 
@@ -49,14 +59,13 @@ function Group({ children }: { children: ReactNode }) {
 interface RowProps {
   icon: AppIcon;
   label: string;
-  value?: string;
-  onPress?: () => void;
+  onPress: () => void;
   color?: ColorName;
   chevron?: boolean;
   divider?: boolean;
 }
 
-function Row({ icon: Icon, label, value, onPress, color = 'onSurface', chevron = false, divider = false }: RowProps) {
+function Row({ icon: Icon, label, onPress, color = 'onSurface', chevron = false, divider = false }: RowProps) {
   const { colors, spacing } = useTheme();
   const content = (
     <View style={[styles.row, { gap: spacing[4], padding: spacing[4] }, divider && { borderTopWidth: HAIRLINE, borderTopColor: colors.outlineVariant }]}>
@@ -64,17 +73,9 @@ function Row({ icon: Icon, label, value, onPress, color = 'onSurface', chevron =
       <Text variant="bodyLarge" color={color} style={styles.fill}>
         {label}
       </Text>
-      {value ? <Text color="onSurfaceVariant">{value}</Text> : null}
       {chevron ? <IconChevronRight size={ICON} strokeWidth={strokeFor(ICON)} color={colors.onSurfaceVariant} /> : null}
     </View>
   );
-  if (!onPress) {
-    return (
-      <View accessible accessibilityLabel={value ? `${label}: ${value}` : label}>
-        {content}
-      </View>
-    );
-  }
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
       {content}
@@ -138,6 +139,48 @@ function Stats() {
   );
 }
 
+/** The two settings that belong to this phone (not the account): theme and the currency the Planner starts with. */
+function DeviceSettings() {
+  const { spacing } = useTheme();
+  const dispatch = useAppDispatch();
+  const { theme, homeCurrency } = useAppSelector(state => state.preferences);
+  return (
+    <Group>
+      <View style={{ gap: spacing[3], padding: spacing[4] }}>
+        <SettingTitle icon={IconSunMoon} label="Theme" />
+        <SegmentedControl label="Theme" options={THEME_OPTIONS} value={theme} onChange={choice => chooseTheme(dispatch, choice)} />
+      </View>
+      <SettingDivider />
+      <View style={{ gap: spacing[3], padding: spacing[4] }}>
+        <SettingTitle icon={IconWallet} label="Home currency" />
+        <View style={[styles.wrap, { gap: spacing[2] }]}>
+          {CURRENCIES.map(({ code }) => (
+            <Chip key={code} label={code} selected={homeCurrency === code} onPress={() => chooseHomeCurrency(dispatch, code)} />
+          ))}
+        </View>
+        <Text variant="bodySmall" color="onSurfaceVariant">
+          The Planner starts with this currency for your budget.
+        </Text>
+      </View>
+    </Group>
+  );
+}
+
+function SettingTitle({ icon: Icon, label }: { icon: AppIcon; label: string }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <View style={[styles.row, { gap: spacing[4] }]}>
+      <Icon size={ICON} strokeWidth={strokeFor(ICON)} color={colors.onSurface} />
+      <Text variant="bodyLarge">{label}</Text>
+    </View>
+  );
+}
+
+function SettingDivider() {
+  const { colors } = useTheme();
+  return <View style={{ height: HAIRLINE, backgroundColor: colors.outlineVariant }} />;
+}
+
 /** Mockup 20 Profile: who is signed in, three real counts, and the settings that exist in v1. */
 export function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -153,12 +196,12 @@ export function ProfileScreen() {
     }
   }
 
-  // shortcut: the theme follows the system (useTheme); a Light/Dark choice comes with the theme setting, not in v1.
-  const theme = (
-    <Group>
-      <Row icon={IconSunMoon} label="Theme" value="System" />
-    </Group>
-  );
+  function confirmSignOut() {
+    Alert.alert('Sign out?', 'You can sign in again any time. Your trips stay saved to your account.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: handleSignOut },
+    ]);
+  }
 
   return (
     <Screen title="Profile" clearNav testID="screen-profile">
@@ -188,14 +231,14 @@ export function ProfileScreen() {
               </View>
             </View>
             <Stats />
-            {theme}
+            <DeviceSettings />
             {error ? (
               <Text color="error" accessibilityRole="alert">
                 {error}
               </Text>
             ) : null}
             <Group>
-              <Row icon={IconLogout} label="Sign out" onPress={handleSignOut} chevron />
+              <Row icon={IconLogout} label="Sign out" onPress={confirmSignOut} chevron />
               <Row icon={IconTrash} label="Delete account" color="error" onPress={() => navigation.navigate('DeleteAccount')} divider />
             </Group>
           </>
@@ -204,7 +247,7 @@ export function ProfileScreen() {
           <>
             <Text color="onSurfaceVariant">Sign in to save trips and generate plans.</Text>
             <Button label="Sign in" onPress={() => navigation.navigate('Login')} />
-            {theme}
+            <DeviceSettings />
           </>
         ) : null}
       </ScrollView>
@@ -219,5 +262,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   centre: { alignItems: 'center', justifyContent: 'center' },
   clip: { overflow: 'hidden' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   tabular: { fontVariant: ['tabular-nums'] },
 });

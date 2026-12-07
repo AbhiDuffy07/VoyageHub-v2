@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { act, cleanup } from '@testing-library/react-native';
 import { authReducer, sessionChanged } from '../src/features/auth/authSlice';
+import { preferencesReducer } from '../src/features/profile/preferences';
 import { api } from '../src/services/api';
 import { catalogueApi } from '../src/services/catalogueApi';
 import { mockBackend, type BackendMock, type BackendRoute } from './backendFetch';
@@ -8,7 +9,7 @@ import { mockCatalogue, type CatalogueRoutes } from './catalogueFetch';
 
 function buildStore() {
   return configureStore({
-    reducer: { [api.reducerPath]: api.reducer, [catalogueApi.reducerPath]: catalogueApi.reducer, auth: authReducer },
+    reducer: { [api.reducerPath]: api.reducer, [catalogueApi.reducerPath]: catalogueApi.reducer, auth: authReducer, preferences: preferencesReducer },
     middleware: getDefault => getDefault().concat(api.middleware, catalogueApi.middleware),
     // RTK batches on requestAnimationFrame by default, which would fire after the test ends.
     enhancers: getDefault => getDefault({ autoBatch: { type: 'tick' } }),

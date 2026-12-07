@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, userEvent } from '@testing-lib
 import { BackHandler } from 'react-native';
 import { Provider } from 'react-redux';
 import { PlannerScreen } from '../src/features/planner/PlannerScreen';
+import { chooseHomeCurrency } from '../src/features/profile/preferences';
 import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
 import jaipur from './fixtures/city-jaipur.json';
 import index from './fixtures/index.json';
@@ -16,9 +17,12 @@ const isFocused = jest.fn(() => true);
 const browseOnlyKochi = { ...index, cities: index.cities.map(c => (c.slug === 'kochi' ? { ...c, tier: 'browse_only' } : c)) };
 const CATALOGUE = { 'v1/index.json': { status: 200, body: browseOnlyKochi } };
 
-async function renderPlanner({ signedIn = true, city, files = {} }: { signedIn?: boolean; city?: string; files?: Record<string, { status: number; body: unknown }> } = {}) {
+async function renderPlanner({ signedIn = true, city, files = {}, homeCurrency }: { signedIn?: boolean; city?: string; files?: Record<string, { status: number; body: unknown }>; homeCurrency?: string } = {}) {
   mockApp({}, { ...CATALOGUE, ...files });
   const store = makeAppStore(signedIn);
+  if (homeCurrency) {
+    await chooseHomeCurrency(store.dispatch, homeCurrency);
+  }
   await render(
     <Provider store={store}>
       <PlannerScreen navigation={{ navigate, isFocused } as never} route={{ key: 'p', name: 'Planner', params: city ? { city } : undefined }} />
@@ -180,6 +184,15 @@ describe('PlannerScreen', () => {
     await user.press(screen.getByRole('button', { name: 'JPY' }));
     await user.type(screen.getByLabelText('Budget'), '50000');
     await next(user);
+
+    await user.press(screen.getByRole('button', { name: 'Generate plan' }));
+
+    expect(navigate).toHaveBeenCalledWith('PlanDraft', expect.objectContaining({ settings: expect.objectContaining({ budgetMinor: 50000, currency: 'JPY' }) }));
+  });
+
+  test('starts with the home currency from Profile', async () => {
+    await renderPlanner({ homeCurrency: 'JPY' });
+    const user = await goToStep(5, '50000');
 
     await user.press(screen.getByRole('button', { name: 'Generate plan' }));
 

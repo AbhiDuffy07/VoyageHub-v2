@@ -1,11 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import { authReducer } from '../features/auth/authSlice';
+import { preferencesReducer } from '../features/profile/preferences';
 import { api } from '../services/api';
 import { catalogueApi } from '../services/catalogueApi';
 
 export const store = configureStore({
-  reducer: { [api.reducerPath]: api.reducer, [catalogueApi.reducerPath]: catalogueApi.reducer, auth: authReducer },
+  reducer: { [api.reducerPath]: api.reducer, [catalogueApi.reducerPath]: catalogueApi.reducer, auth: authReducer, preferences: preferencesReducer },
   middleware: getDefaultMiddleware => getDefaultMiddleware().concat(api.middleware, catalogueApi.middleware),
 });
 

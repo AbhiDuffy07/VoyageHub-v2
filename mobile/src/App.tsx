@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
 import { startAuthListener } from './features/auth/authListener';
+import { loadPreferences } from './features/profile/preferences';
 import { navTheme } from './navigation/navTheme';
 import { RootNavigator } from './navigation/RootNavigator';
 import { store } from './store';
@@ -22,6 +23,9 @@ function ThemedNavigation() {
 
 export default function App() {
   useEffect(() => startAuthListener(store.dispatch), []);
+  useEffect(() => {
+    loadPreferences(store.dispatch);
+  }, []);
   return (
     <GestureHandlerRootView style={styles.root}>
       <Provider store={store}>

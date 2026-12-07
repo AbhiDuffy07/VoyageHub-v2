@@ -4,7 +4,7 @@ export interface CurrencyOption {
   exponent: number;
 }
 
-// INR is the default: there is no profile home currency yet (PRODUCT.md: India first).
+// INR is the default home currency (PRODUCT.md: India first); Profile lets the user change it.
 export const CURRENCIES: readonly CurrencyOption[] = [
   { code: 'INR', exponent: 2 },
   { code: 'USD', exponent: 2 },

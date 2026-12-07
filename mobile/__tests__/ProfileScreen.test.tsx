@@ -1,4 +1,5 @@
-import { cleanup, render, screen, userEvent } from '@testing-library/react-native';
+import { act, cleanup, render, screen, userEvent } from '@testing-library/react-native';
+import { Alert, Appearance } from 'react-native';
 import { Provider } from 'react-redux';
 import { signOut } from '../src/features/auth/authApi';
 import { sessionChanged, type SessionUser } from '../src/features/auth/authSlice';
@@ -46,14 +47,24 @@ async function renderProfile(session: SessionUser | null, backend: Record<string
       <ProfileScreen />
     </Provider>,
   );
+  return store;
+}
+
+/** Presses the confirm button of the Alert the screen just opened. */
+async function confirmAlert(label: string) {
+  const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
+  await act(async () => buttons.find(button => button.text === label)?.onPress?.());
 }
 
 // Not resetAllMocks: it would also wipe the safe-area mock's insets that Screen reads.
 beforeEach(() => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
   signOutMock.mockReset();
   mockNavigate.mockReset();
 });
 afterEach(async () => {
+  jest.restoreAllMocks();
   await cleanup();
 });
 afterAll(teardownAppStores);
@@ -99,12 +110,43 @@ describe('ProfileScreen', () => {
     expect(await screen.findByLabelText('Trips: 20+')).toBeOnTheScreen();
   });
 
-  test('no Notifications or Language rows; the theme follows the system', async () => {
+  test('no Notifications, Language, Privacy or Terms rows: nothing is shown that does not work yet', async () => {
     await renderProfile({ userId: 'u1', email: 'a@b.co' });
 
     expect(screen.queryByText(/Notifications/)).toBeNull();
     expect(screen.queryByText(/Language/)).toBeNull();
-    expect(screen.getByLabelText('Theme: System')).toBeOnTheScreen();
+    expect(screen.queryByText(/Privacy/)).toBeNull();
+    expect(screen.queryByText(/Terms/)).toBeNull();
+  });
+
+  test('theme: System is chosen at first; Dark switches the app and is remembered', async () => {
+    const store = await renderProfile({ userId: 'u1', email: 'a@b.co' });
+    const user = userEvent.setup();
+    expect(screen.getByRole('tab', { name: 'System' })).toBeSelected();
+
+    await user.press(screen.getByRole('tab', { name: 'Dark' }));
+
+    expect(store.getState().preferences.theme).toBe('dark');
+    expect(Appearance.setColorScheme).toHaveBeenCalledWith('dark');
+    expect(screen.getByRole('tab', { name: 'Dark' })).toBeSelected();
+  });
+
+  test('home currency: INR at first; picking Yen changes it', async () => {
+    const store = await renderProfile({ userId: 'u1', email: 'a@b.co' });
+    const user = userEvent.setup();
+    expect(screen.getByRole('button', { name: 'INR' })).toBeSelected();
+
+    await user.press(screen.getByRole('button', { name: 'JPY' }));
+
+    expect(store.getState().preferences.homeCurrency).toBe('JPY');
+    expect(screen.getByRole('button', { name: 'JPY' })).toBeSelected();
+  });
+
+  test('signed out: theme and currency are still there (they are about this phone)', async () => {
+    await renderProfile(null);
+
+    expect(screen.getByRole('tab', { name: 'Light' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'USD' })).toBeOnTheScreen();
   });
 
   test('signed in: offers Delete account, which opens its own screen', async () => {
@@ -129,8 +171,20 @@ describe('ProfileScreen', () => {
 
     expect(screen.getByText('a@b.co')).toBeOnTheScreen();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Sign out' }));
+    expect(signOutMock).not.toHaveBeenCalled(); // asks first
+    expect(Alert.alert).toHaveBeenCalledWith('Sign out?', expect.any(String), expect.any(Array));
+    await confirmAlert('Sign out');
 
     expect(signOutMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('signed in: cancelling the Sign out question keeps the user signed in', async () => {
+    await renderProfile({ userId: 'u1', email: 'a@b.co' });
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Sign out' }));
+    await confirmAlert('Cancel');
+
+    expect(signOutMock).not.toHaveBeenCalled();
   });
 
   test('signed in: shows a message when sign-out fails', async () => {
@@ -138,6 +192,7 @@ describe('ProfileScreen', () => {
     await renderProfile({ userId: 'u1', email: 'a@b.co' });
 
     await userEvent.setup().press(screen.getByRole('button', { name: 'Sign out' }));
+    await confirmAlert('Sign out');
 
     expect(await screen.findByText('Something went wrong. Please try again.')).toBeOnTheScreen();
   });
