@@ -18,8 +18,8 @@ const trip = (id: string, start: string | null, end: string | null, createdAt = 
 const TODAY = '2026-11-28';
 
 describe('tripBucket', () => {
-  test('a trip with no dates is Saved', () => {
-    expect(tripBucket(trip('a', null, null), TODAY)).toBe('saved');
+  test('a trip with no dates goes under No dates yet', () => {
+    expect(tripBucket(trip('a', null, null), TODAY)).toBe('undated');
   });
 
   test('a trip that has not ended is Upcoming, including today and the last day itself', () => {
@@ -57,8 +57,8 @@ describe('bucketTrips', () => {
     expect(bucketTrips(trips, TODAY).past.map(t => t.id)).toEqual(['old', 'older']);
   });
 
-  test('Saved is newest saved first', () => {
-    expect(bucketTrips(trips, TODAY).saved.map(t => t.id)).toEqual(['idea-new', 'idea-old']);
+  test('No dates yet is newest saved first', () => {
+    expect(bucketTrips(trips, TODAY).undated.map(t => t.id)).toEqual(['idea-new', 'idea-old']);
   });
 
   test('does not change the list it was given', () => {

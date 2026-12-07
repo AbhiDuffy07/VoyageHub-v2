@@ -82,7 +82,7 @@ describe('TripsScreen', () => {
     expect(screen.getByText('Trip old')).toBeOnTheScreen();
     expect(screen.queryByText('Trip soon')).toBeNull();
 
-    await user.press(tab('Saved'));
+    await user.press(tab('No dates yet'));
     expect(screen.getByText('Trip idea')).toBeOnTheScreen();
   });
 
@@ -91,7 +91,7 @@ describe('TripsScreen', () => {
 
     await screen.findByText('Trip a');
     expect(screen.getByRole('tab', { name: 'Upcoming · 2' })).toBeOnTheScreen();
-    expect(screen.getByRole('tab', { name: 'Saved · 1' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'No dates yet · 1' })).toBeOnTheScreen();
     expect(screen.getByRole('tab', { name: 'Past' })).toBeOnTheScreen();
   });
 

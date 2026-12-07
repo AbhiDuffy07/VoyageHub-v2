@@ -1,4 +1,5 @@
-import { cleanup, render, screen, userEvent } from '@testing-library/react-native';
+import { cleanup, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { Alert, Platform, ToastAndroid } from 'react-native';
 import { Provider } from 'react-redux';
 import { TripScreen } from '../src/features/trips/TripScreen';
 import { makeAppStore, mockApp, teardownAppStores } from '../testing/appHarness';
@@ -85,5 +86,51 @@ describe('TripScreen', () => {
 
     expect(await screen.findByText('Jaipur: 3 days')).toBeOnTheScreen();
     expect(mock.requests().filter(r => r.method === 'GET' && r.url.endsWith('/v1/trips/trip-1'))).toHaveLength(2);
+  });
+
+  describe('deleting the trip', () => {
+    const alertSpy = () => jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    /** Presses the named button of the last Alert, as the user would. */
+    const choose = (spy: jest.SpyInstance, text: string) => {
+      const buttons = spy.mock.calls[spy.mock.calls.length - 1][2] as { text: string; onPress?: () => void }[];
+      buttons.find(b => b.text === text)?.onPress?.();
+    };
+
+    test('asks first, then deletes the trip and goes back to the list', async () => {
+      const alert = alertSpy();
+      const mock = await renderTrip({ 'GET /v1/trips/trip-1': ok(tripFixture()), 'DELETE /v1/trips/trip-1': ok({ deleted: true }) });
+
+      await userEvent.setup().press(await screen.findByRole('button', { name: 'Delete trip' }));
+
+      expect(alert).toHaveBeenCalledWith('Delete this trip?', expect.any(String), expect.any(Array));
+      expect(mock.requests().some(r => r.method === 'DELETE')).toBe(false); // nothing yet: only the question
+      choose(alert, 'Delete');
+      await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
+      expect(mock.requests().filter(r => r.method === 'DELETE')).toHaveLength(1);
+    });
+
+    test('Cancel keeps the trip and sends nothing', async () => {
+      const alert = alertSpy();
+      const mock = await renderTrip({ 'GET /v1/trips/trip-1': ok(tripFixture()) });
+
+      await userEvent.setup().press(await screen.findByRole('button', { name: 'Delete trip' }));
+      choose(alert, 'Cancel');
+
+      expect(mock.requests().some(r => r.method === 'DELETE')).toBe(false);
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
+    test('a failed delete says so and stays on the trip', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      const toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
+      const alert = alertSpy();
+      await renderTrip({ 'GET /v1/trips/trip-1': ok(tripFixture()), 'DELETE /v1/trips/trip-1': fail(503, 'service_unavailable') });
+
+      await userEvent.setup().press(await screen.findByRole('button', { name: 'Delete trip' }));
+      choose(alert, 'Delete');
+
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('This is not available right now. Try again later.', ToastAndroid.SHORT));
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
   });
 });

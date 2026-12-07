@@ -71,11 +71,16 @@ export const backendApi = api.injectEndpoints({
         pageParam === null
           ? `/v1/trips?limit=${TRIPS_PAGE_SIZE}`
           : `/v1/trips?limit=${TRIPS_PAGE_SIZE}&cursor=${encodeURIComponent(pageParam)}`,
-      providesTags: ['Trips'],
+      providesTags: [{ type: 'Trips', id: 'LIST' }],
     }),
     getTrip: build.query<TripDetail, string>({
       query: tripId => `/v1/trips/${encodeURIComponent(tripId)}`,
       providesTags: (_result, _error, tripId) => [{ type: 'Trips', id: tripId }],
+    }),
+    // Only the list is refreshed: the open trip page must not reload (and flash "no longer exists") while it closes.
+    deleteTrip: build.mutation<Deleted, string>({
+      query: tripId => ({ url: `/v1/trips/${encodeURIComponent(tripId)}`, method: 'DELETE' }),
+      invalidatesTags: (_result, error) => (error ? [] : [{ type: 'Trips', id: 'LIST' }]),
     }),
     // Trip day tabs (api-contract.md GET /v1/weather). Cached per place and date list like any query.
     getWeather: build.query<TripWeather, { lat: number; lon: number; dates: readonly string[] }>({
@@ -94,6 +99,7 @@ export const {
   useSavePlanMutation,
   useGetTripQuery,
   useGetTripsInfiniteQuery,
+  useDeleteTripMutation,
   useDeleteAccountMutation,
   useGetWeatherQuery,
 } = backendApi;

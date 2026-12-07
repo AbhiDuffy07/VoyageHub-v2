@@ -20,13 +20,13 @@ import { TripCard } from './TripCard';
 const TABS: { value: TripBucket; label: string }[] = [
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'past', label: 'Past' },
-  { value: 'saved', label: 'Saved' },
+  { value: 'undated', label: 'No dates yet' },
 ];
 
 const EMPTY_MESSAGES: Record<TripBucket, string> = {
   upcoming: 'No upcoming trips yet.',
   past: 'Trips you have taken show up here.',
-  saved: 'Trips without dates show up here.',
+  undated: 'Trips without dates show up here.',
 };
 
 const CARD_SKELETON_HEIGHT = 240;
@@ -49,7 +49,7 @@ function RowGap() {
   return <View style={{ height: spacing[3] }} />;
 }
 
-/** S32 My Trips: the signed-in user's trips in Upcoming, Past and Saved (no dates), loaded a page at a time. */
+/** S32 My Trips: the signed-in user's trips in Upcoming, Past and No dates yet, loaded a page at a time. */
 export function TripsScreen() {
   const { spacing } = useTheme();
   const navigation = useNavigation();

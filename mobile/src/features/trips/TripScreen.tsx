@@ -1,7 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
@@ -10,8 +10,9 @@ import { IconArrowLeft, IconLuggage } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import type { RootStackParamList } from '../../navigation/types';
 import { errorCode, errorMessage } from '../../services/apiErrors';
-import { useGetTripQuery } from '../../services/backendApi';
+import { useDeleteTripMutation, useGetTripQuery } from '../../services/backendApi';
 import { useGetCitiesQuery } from '../../services/catalogueApi';
+import { notify } from '../../services/notify';
 import { useTheme } from '../../theme/useTheme';
 import { formatTripDates } from './dates';
 import { PlanDays } from './PlanDays';
@@ -57,7 +58,26 @@ export function TripScreen({ navigation, route }: NativeStackScreenProps<RootSta
   const [pastCover, setPastCover] = useState(false);
   const { data, error, isLoading, refetch } = useGetTripQuery(route.params.tripId);
   const { data: cities } = useGetCitiesQuery();
+  const [deleteTrip, { isLoading: deleting }] = useDeleteTripMutation();
   const goBack = () => navigation.goBack();
+
+  // Asks first; a trip that is already gone counts as deleted. Any other failure is shown and the trip stays.
+  const confirmDelete = () =>
+    Alert.alert('Delete this trip?', 'It is removed from your account and cannot be brought back.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          const result = await deleteTrip(route.params.tripId);
+          if (!result.error || errorCode(result.error) === 'not_found') {
+            goBack();
+          } else {
+            notify(errorMessage(result.error));
+          }
+        },
+      },
+    ]);
 
   if (error) {
     return (
@@ -100,6 +120,8 @@ export function TripScreen({ navigation, route }: NativeStackScreenProps<RootSta
               days={trip.days}
               travellers={trip.travellers}
               onBack={goBack}
+              onDelete={confirmDelete}
+              deleting={deleting}
             />
             <View style={{ paddingHorizontal: spacing.gutter }}>
               <PlanDays
