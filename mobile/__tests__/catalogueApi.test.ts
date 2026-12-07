@@ -16,6 +16,31 @@ function makeStore() {
 const [agra, , kochi] = index.cities;
 
 describe('getCities', () => {
+  test('never has more than a handful of shard downloads in flight (they must not crowd out the backend calls)', async () => {
+    const shardCount = 40;
+    let inFlight = 0;
+    let peak = 0;
+    const shards = Array.from({ length: shardCount }, (_, i) => ({ country_iso: null, file: `v1/index/s${i}.json`, cities: 1 }));
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const name = url.replace('http://catalogue.test/', '');
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise<void>(resolve => setTimeout(resolve, 5));
+      inFlight -= 1;
+      const body =
+        name === 'v1/index.json'
+          ? { schema_version: 1, shards }
+          : { schema_version: 1, cities: [{ ...agra, slug: name.replace('v1/index/', '').replace('.json', '') }] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+
+    const result = await makeStore().dispatch(catalogueApi.endpoints.getCities.initiate());
+
+    expect(result.data).toHaveLength(shardCount);
+    expect(peak).toBeLessThanOrEqual(6);
+  });
+
   test('loads a flat index', async () => {
     const fetchMock = mockCatalogue({ 'v1/index.json': { status: 200, body: index } });
 

@@ -119,4 +119,21 @@ describe('FavouriteButton', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith('This is not available right now. Try again later.', ToastAndroid.SHORT));
     expect(screen.getByRole('button', SAVE)).not.toBeSelected();
   });
+
+  test('when the request times out (the 15 s abort), the heart goes back and the user is told', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
+    mockBackend({
+      'GET /v1/favourites': ok({ favourites: [] }),
+      'PUT /v1/favourites/agra': () => {
+        throw Object.assign(new Error('Aborted'), { name: 'AbortError' }); // what React Native's fetch does at the timeout
+      },
+    });
+    await renderHeart(true);
+
+    await userEvent.setup().press(await screen.findByRole('button', SAVE));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('This is taking too long. Try again.', ToastAndroid.SHORT));
+    expect(screen.getByRole('button', SAVE)).not.toBeSelected();
+  });
 });

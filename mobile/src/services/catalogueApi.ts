@@ -8,7 +8,25 @@ const TIMEOUT_MS = 30_000;
 const INDEX_CACHE_SECONDS = 60 * 60;
 const CITY_CACHE_SECONDS = 10 * 60;
 
+// The index is 189 small files. Fetching them all at once keeps the phone's network queue and JS thread busy
+// for many seconds, exactly when the first taps (hearts) happen; a few at a time leaves room for those.
+const SHARD_CONCURRENCY = 6;
+
 type Result<T> = { data: T } | { error: FetchBaseQueryError };
+
+/** Like Promise.all(items.map(task)), but with at most `limit` tasks running at once. Keeps the order. */
+async function mapWithLimit<T, R>(items: readonly T[], limit: number, task: (item: T) => R | PromiseLike<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await task(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 
 function formatError(error: unknown): { error: FetchBaseQueryError } {
   return { error: { status: 'CUSTOM_ERROR', error: error instanceof Error ? error.message : 'unreadable catalogue file' } };
@@ -64,7 +82,7 @@ export const catalogueApi = createApi({
             return { data: index.cities };
           }
           // shortcut: search needs every city, so all shards load at once; load per country if the world index gets large.
-          const shards = await Promise.all(index.files.map(file => baseQuery(file)));
+          const shards = await mapWithLimit(index.files, SHARD_CONCURRENCY, file => baseQuery(file));
           const failed = shards.find(shard => shard.error);
           if (failed?.error) {
             return { error: failed.error };
