@@ -1,5 +1,6 @@
 import type { CategoryKey } from '../../services/catalogue/categories';
-import { nearestFirst, type NearbyPlace, type Point, type ShowcasePlace } from '../catalogue/showcasePlaces';
+import type { IndexCity } from '../../services/catalogue/types';
+import { metresBetween, nearestFirst, type NearbyPlace, type Point, type ShowcasePlace } from '../catalogue/showcasePlaces';
 
 // Within walking range, lead with the sights people come for (owner, 2026-11-29): first the city's iconic sight
 // (its hero), then palaces and forts, religious sites and landmarks whose photo is big enough to show well.
@@ -56,8 +57,25 @@ export function centreOf(places: ShowcasePlace[]): LatLong | null {
   };
 }
 
-// shortcut: distances come from the featured cities' places only, because the catalogue index has no city
-// coordinates yet. Swap to catalogue city centres when the pipeline publishes them (owner decision 2026-11-29).
+/**
+ * The published city nearest to the user, within 100 km, from the city index (which carries each city's centre).
+ * Its file is then loaded for its places, so "Near you" works in any catalogue city, not only the featured ones.
+ */
+export function nearestCity(cities: readonly IndexCity[] | undefined, from: Point): IndexCity | null {
+  let best: { city: IndexCity; metres: number } | null = null;
+  for (const city of cities ?? []) {
+    if (city.tier === 'not_ready') {
+      continue;
+    }
+    const metres = metresBetween(from, city);
+    if (metres <= NEAR_YOU_MAX_METRES && (best === null || metres < best.metres)) {
+      best = { city, metres };
+    }
+  }
+  return best?.city ?? null;
+}
+
+/** Real places by distance from the user (from the featured cities and the user's nearest city), else an example city. */
 export function chooseNearYou(
   places: ShowcasePlace[],
   exampleCity: string,

@@ -39,6 +39,9 @@ export interface IndexCity {
   country_name: string | null;
   tier: Tier;
   hero: Photo | null;
+  /** The city's centre, both or neither (the published index has them for almost every city). */
+  lat: number | null;
+  long: number | null;
 }
 
 export interface Place {

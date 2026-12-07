@@ -8,6 +8,8 @@ const city = (title: string, tier: IndexCity['tier'] = 'plannable'): IndexCity =
   country_name: 'India',
   tier,
   hero: null,
+  lat: null,
+  long: null,
 });
 
 const cities = [city('Udaipur'), city('Pune'), city('Puducherry'), city('Kanpur'), city('Bhopal', 'browse_only')];

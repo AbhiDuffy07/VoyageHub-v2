@@ -7,6 +7,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { tabBarClearance } from '../../navigation/tabBarLayout';
+import { useGetCitiesQuery, useGetCityQuery } from '../../services/catalogueApi';
 import { heroFade } from '../../theme/gradient';
 import { useTheme } from '../../theme/useTheme';
 import { CATEGORY_ICONS, CATEGORY_LABELS } from '../catalogue/categoryDisplay';
@@ -14,12 +15,12 @@ import { CategoryChips, type CategoryFilter } from '../catalogue/CategoryChips';
 import { EXAMPLE_CITY, HERO_COUNT } from '../catalogue/featuredCities';
 import { PlaceCard } from '../catalogue/PlaceCard';
 import { placeSubtitle } from '../catalogue/placeText';
-import type { ShowcasePlace } from '../catalogue/showcasePlaces';
+import { buildShowcasePlaces, type ShowcasePlace } from '../catalogue/showcasePlaces';
 import { useShowcase } from '../catalogue/useShowcase';
 import { CityPhotoCard } from './CityPhotoCard';
 import { HeroCarousel } from './HeroCarousel';
 import { HomeHeader } from './HomeHeader';
-import { chooseNearYou, placeId } from './nearYou';
+import { chooseNearYou, nearestCity, placeId } from './nearYou';
 import { NearYouSection } from './NearYouSection';
 import { SearchPill } from './SearchPill';
 import { useDeviceLocation } from './useDeviceLocation';
@@ -48,9 +49,19 @@ export function HomeScreen() {
 
   const heroes = useMemo(() => showcase.heroes.slice(0, HERO_COUNT), [showcase.heroes]);
   const heroIds = useMemo(() => new Set(showcase.heroes.map(placeId)), [showcase.heroes]);
+  // Near you works in any catalogue city: with a location, the index (each city's centre) names the nearest city
+  // and that city's file adds its places to the featured ones. Without a location nothing extra is loaded.
+  const { data: cityIndex } = useGetCitiesQuery(undefined, { skip: !location.location });
+  const nearCity = useMemo(() => (location.location ? nearestCity(cityIndex, location.location) : null), [cityIndex, location.location]);
+  const { data: nearCityFile } = useGetCityQuery(nearCity?.slug ?? '', { skip: !nearCity });
+  const nearPlaces = useMemo(() => {
+    const extra = nearCityFile ? buildShowcasePlaces(nearCityFile) : [];
+    const seen = new Set(showcase.allPlaces.map(placeId));
+    return [...showcase.allPlaces, ...extra.filter(place => !seen.has(placeId(place)))];
+  }, [showcase.allPlaces, nearCityFile]);
   const nearYou = useMemo(
-    () => chooseNearYou(showcase.allPlaces, EXAMPLE_CITY, location.location, heroIds),
-    [showcase.allPlaces, location.location, heroIds],
+    () => chooseNearYou(nearPlaces, EXAMPLE_CITY, location.location, heroIds),
+    [nearPlaces, location.location, heroIds],
   );
   const example = showcase.cities.find(city => city.slug === EXAMPLE_CITY);
   const exampleTitle = example?.title ?? 'Mysore';

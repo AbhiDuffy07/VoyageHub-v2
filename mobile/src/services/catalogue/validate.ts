@@ -113,7 +113,8 @@ function readIndexCity(raw: unknown): IndexCity | null {
   if (!isObject(raw) || typeof raw.slug !== 'string' || !SLUG.test(raw.slug) || !isText(raw.title) || !isTier(raw.tier)) {
     return null;
   }
-  return { slug: raw.slug, title: raw.title, country_iso: textOrNull(raw.country_iso), country_name: textOrNull(raw.country_name), tier: raw.tier, hero: readPhoto(raw.hero) };
+  const { lat, long } = readCoordinates(raw.lat, raw.long);
+  return { slug: raw.slug, title: raw.title, country_iso: textOrNull(raw.country_iso), country_name: textOrNull(raw.country_name), tier: raw.tier, hero: readPhoto(raw.hero), lat, long };
 }
 
 export type ParsedIndex = { kind: 'cities'; cities: IndexCity[] } | { kind: 'shards'; files: string[] };

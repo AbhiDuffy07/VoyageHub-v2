@@ -23,6 +23,24 @@ describe('parseIndex', () => {
     expect(result.kind === 'cities' && result.cities.map(c => c.country_name)).toEqual(['India', null, null]);
   });
 
+  test('keeps the published city coordinates; missing, non-numeric or impossible ones become null for both', () => {
+    const raw = clone(index);
+    raw.cities[0].lat = 26.9;
+    raw.cities[0].long = 75.8;
+    raw.cities[1].lat = 'north';
+    raw.cities[1].long = 75.8;
+    raw.cities[2].lat = 95; // not on Earth
+    raw.cities[2].long = 10;
+
+    const result = parseIndex(raw);
+
+    expect(result.kind === 'cities' && result.cities.map(c => [c.lat, c.long])).toEqual([
+      [26.9, 75.8],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
   test('drops a city entry that is not usable instead of failing the whole list', () => {
     const raw = clone(index);
     raw.cities[0].slug = '../etc/passwd';

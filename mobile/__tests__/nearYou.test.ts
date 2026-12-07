@@ -1,6 +1,6 @@
-import { centreOf, chooseNearYou, NEAR_YOU_MAX_METRES } from '../src/features/home/nearYou';
+import { centreOf, chooseNearYou, nearestCity, NEAR_YOU_MAX_METRES } from '../src/features/home/nearYou';
 import type { ShowcasePlace } from '../src/features/catalogue/showcasePlaces';
-import type { Photo } from '../src/services/catalogue/types';
+import type { IndexCity, Photo } from '../src/services/catalogue/types';
 
 const photo = { thumb_url: 'https://x/y.jpg' } as Photo;
 
@@ -101,5 +101,34 @@ describe('chooseNearYou', () => {
 
   it('has no places at all when nothing loaded', () => {
     expect(chooseNearYou([], 'mysore', null)).toEqual({ mode: 'example', places: [] });
+  });
+});
+
+const indexCity = (slug: string, lat: number | null, long: number | null, tier: IndexCity['tier'] = 'plannable'): IndexCity =>
+  ({ slug, title: slug, country_iso: 'IN', country_name: 'India', tier, hero: null, lat, long });
+
+describe('nearestCity', () => {
+  const cities = [
+    indexCity('mysore', 12.3, 76.65),
+    indexCity('delhi', 28.6377, 77.2058),
+    indexCity('new-delhi', 28.61383, 77.21599),
+    indexCity('nowhere', null, null),
+    indexCity('not-ready', 28.64, 77.21, 'not_ready'),
+  ];
+
+  it('is the closest city, so a location in Delhi finds Delhi and not the 12 featured cities', () => {
+    expect(nearestCity(cities, { lat: 28.6139, long: 77.209 })?.slug).toBe('new-delhi');
+  });
+
+  it('skips cities without coordinates and cities that are not ready', () => {
+    expect(nearestCity(cities, { lat: 28.64, long: 77.21 })?.slug).toBe('delhi');
+  });
+
+  it('is null when nothing is within 100 km', () => {
+    expect(nearestCity(cities, { lat: -33.87, long: 151.21 })).toBeNull(); // Sydney
+  });
+
+  it('is null before the index has loaded', () => {
+    expect(nearestCity(undefined, { lat: 28.6, long: 77.2 })).toBeNull();
   });
 });
