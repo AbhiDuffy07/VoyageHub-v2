@@ -13,13 +13,16 @@ const AVATAR = 46;
 const AVATAR_ICON = 26;
 const PIN = 14;
 
-/**
- * Avatar, greeting and location line, then the screen title. The greeting has no name: the app does not
- * know one yet (no profile name is loaded), so it never guesses one from the email address.
- */
+/** "Duffy Diaz" -> "Duffy". Null when there is no name: the greeting never guesses one from the email address. */
+export function firstName(name: string | null | undefined): string | null {
+  return name?.trim().split(/\s+/)[0] || null;
+}
+
+/** Avatar, greeting (by first name when the sign-in gave one) and location line, then the screen title. */
 export function HomeHeader({ locationLine }: HomeHeaderProps) {
   const { colors, rounded, spacing } = useTheme();
   const email = useAppSelector(state => state.auth.email);
+  const first = firstName(useAppSelector(state => state.auth.name));
   const initial = email?.trim().charAt(0).toUpperCase();
   return (
     <View style={{ gap: spacing[4], paddingHorizontal: spacing.gutter }}>
@@ -38,7 +41,7 @@ export function HomeHeader({ locationLine }: HomeHeaderProps) {
           )}
         </View>
         <View style={[styles.fill, { gap: spacing[1] }]}>
-          <Text variant="titleMedium">Hello</Text>
+          <Text variant="titleMedium">{first ? `Hello, ${first}` : 'Hello'}</Text>
           <View style={[styles.row, { gap: spacing[1] }]}>
             <IconLocation size={PIN} strokeWidth={strokeFor(PIN)} color={colors.onSurfaceVariant} />
             <Text variant="bodySmall" color="onSurfaceVariant" numberOfLines={1} style={styles.fill}>
