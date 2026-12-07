@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { CatalogueImage } from '../../components/CatalogueImage';
 import { Chip } from '../../components/Chip';
+import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { IconCalendar, IconHeart, IconMapPin, IconUsers, IconWallet, strokeFor } from '../../components/icons';
+import { IconCalendar, IconHeart, IconMapPin, IconSearchOff, IconUsers, IconWallet, strokeFor } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import { Stepper } from '../../components/Stepper';
 import { Text } from '../../components/Text';
@@ -203,6 +204,7 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
                     }}
                   />
                 ))}
+                {query.trim() && results.length === 0 ? <EmptyState icon={IconSearchOff} message={`No city found for "${query.trim()}".`} /> : null}
               </>
             ) : null}
           </Question>
@@ -224,7 +226,7 @@ export function PlannerScreen({ navigation, route }: NativeStackScreenProps<Root
               <View style={styles.fill}>
                 <Text variant="titleSmall">I know my dates</Text>
                 <Text variant="bodySmall" color="onSurfaceVariant">
-                  {startDate ? formatTripDates(startDate, days) : 'Optional. Plans without dates stay in Saved.'}
+                  {startDate ? formatTripDates(startDate, days) : 'Optional. Plans without dates go under No dates yet.'}
                 </Text>
               </View>
               <Switch

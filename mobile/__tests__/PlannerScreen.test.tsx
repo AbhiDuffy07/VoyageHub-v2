@@ -26,6 +26,23 @@ async function renderPlanner({ signedIn = true, city, files = {} }: { signedIn?:
   );
 }
 
+describe('PlannerScreen destination search', () => {
+  test('says "No city found" when nothing matches, and never when something does or nothing is typed', async () => {
+    await renderPlanner();
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText('Destination');
+    expect(screen.queryByText(/No city found/)).toBeNull();
+
+    await user.type(field, 'Tokyo');
+    expect(await screen.findByText('No city found for "Tokyo".')).toBeOnTheScreen();
+
+    await user.clear(field);
+    await user.type(field, 'jai');
+    expect(await screen.findByRole('button', { name: /^Jaipur/ })).toBeOnTheScreen();
+    expect(screen.queryByText(/No city found/)).toBeNull();
+  });
+});
+
 async function chooseJaipur() {
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText('Destination'), 'jai');
