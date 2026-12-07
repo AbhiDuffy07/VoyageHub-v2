@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import { CityScreen } from '../features/city/CityScreen';
+import { FavouritesScreen } from '../features/favourites/FavouritesScreen';
 import { PlanDraftScreen } from '../features/planner/PlanDraftScreen';
 import { PlannerScreen } from '../features/planner/PlannerScreen';
 import { DeleteAccountScreen } from '../features/profile/DeleteAccountScreen';
@@ -23,6 +24,7 @@ export function RootNavigator() {
       <Stack.Screen name="City" component={CityScreen} options={{ headerShown: false }} />
       {/* The Trip cover runs under the status bar with its own glass Back button. */}
       <Stack.Screen name="Trip" component={TripScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Favourites" component={FavouritesScreen} options={{ title: 'Favourites' }} />
       <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: 'Delete account' }} />
     </Stack.Navigator>
   );

@@ -28,6 +28,7 @@ export type RootStackParamList = {
   City: { slug: string; title?: string }; // title: shown in the header while the city file loads
   Trip: { tripId: string };
   DeleteAccount: undefined;
+  Favourites: undefined; // hearted cities and places in one list (opened from Profile)
 };
 
 declare global {

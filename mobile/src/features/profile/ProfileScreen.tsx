@@ -82,12 +82,13 @@ function Row({ icon: Icon, label, value, onPress, color = 'onSurface', chevron =
   );
 }
 
-function Stat({ count, label, loading }: { count: string | null; label: string; loading: boolean }) {
+function Stat({ count, label, loading, onPress }: { count: string | null; label: string; loading: boolean; onPress: () => void }) {
   const { colors, rounded, spacing, scheme } = useTheme();
   return (
-    <View
-      accessible
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel={`${label}: ${count ?? 'not available'}`}
+      onPress={onPress}
       style={[
         styles.fill,
         { gap: spacing[1], padding: spacing[4], borderRadius: rounded.card, backgroundColor: colors.surfaceContainerLowest },
@@ -105,22 +106,34 @@ function Stat({ count, label, loading }: { count: string | null; label: string; 
       <Text variant="bodySmall" color="onSurfaceVariant">
         {label}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
-/** Three real counts. A count that failed to load shows a dash, never 0; a partly loaded trip list shows "20+". */
+/** Two real counts, each opening its list. A count that failed to load shows a dash, never 0; a partly loaded trip list shows "20+". */
 function Stats() {
   const { spacing } = useTheme();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const trips = useGetTripsInfiniteQuery();
   const places = useGetFavouritePlacesQuery();
   const cities = useGetFavouritesQuery();
   const tripCount = trips.data ? trips.data.pages.reduce((total, page) => total + page.trips.length, 0) : null;
+  // One list for cities and places (Favourites screen), so one count: shown only when both lists are known.
+  const favouriteCount = places.data && cities.data ? places.data.length + cities.data.length : null;
   return (
     <View style={[styles.stats, { gap: spacing[3] }]}>
-      <Stat label="Trips" loading={trips.isLoading} count={tripCount === null ? null : `${formatCount(tripCount)}${trips.hasNextPage ? '+' : ''}`} />
-      <Stat label="Saved places" loading={places.isLoading} count={places.data ? formatCount(places.data.length) : null} />
-      <Stat label="Saved cities" loading={cities.isLoading} count={cities.data ? formatCount(cities.data.length) : null} />
+      <Stat
+        label="Trips"
+        loading={trips.isLoading}
+        count={tripCount === null ? null : `${formatCount(tripCount)}${trips.hasNextPage ? '+' : ''}`}
+        onPress={() => navigation.navigate('MainTabs', { screen: 'Trips' })}
+      />
+      <Stat
+        label="Favourites"
+        loading={places.isLoading || cities.isLoading}
+        count={favouriteCount === null ? null : formatCount(favouriteCount)}
+        onPress={() => navigation.navigate('Favourites')}
+      />
     </View>
   );
 }

@@ -68,18 +68,28 @@ describe('ProfileScreen', () => {
     expect(screen.getByText('Signed in with Google')).toBeOnTheScreen();
   });
 
-  test('three real counts: trips, saved places and saved cities', async () => {
+  test('two real counts: trips, and favourites (cities and places together)', async () => {
     await renderProfile({ userId: 'u1', email: 'a@b.co' });
 
     expect(await screen.findByLabelText('Trips: 3')).toBeOnTheScreen();
-    expect(await screen.findByLabelText('Saved places: 14')).toBeOnTheScreen();
-    expect(await screen.findByLabelText('Saved cities: 1')).toBeOnTheScreen(); // not "1 Saved cities"
+    expect(await screen.findByLabelText('Favourites: 15')).toBeOnTheScreen(); // 14 places + 1 city
+  });
+
+  test('the Favourites count opens the Favourites screen and the Trips count opens My Trips', async () => {
+    await renderProfile({ userId: 'u1', email: 'a@b.co' });
+    const user = userEvent.setup();
+
+    await user.press(await screen.findByRole('button', { name: 'Favourites: 15' }));
+    expect(mockNavigate).toHaveBeenCalledWith('Favourites');
+
+    await user.press(screen.getByRole('button', { name: 'Trips: 3' }));
+    expect(mockNavigate).toHaveBeenCalledWith('MainTabs', { screen: 'Trips' });
   });
 
   test('a count that fails to load is a dash, never 0', async () => {
     await renderProfile({ userId: 'u1', email: 'a@b.co' }, { ...BACKEND, 'GET /v1/favourites': fail(500, 'internal') });
 
-    expect(await screen.findByLabelText('Saved cities: not available')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Favourites: not available')).toBeOnTheScreen();
   });
 
   test('more trips than one page shows "20+", not a wrong total', async () => {
