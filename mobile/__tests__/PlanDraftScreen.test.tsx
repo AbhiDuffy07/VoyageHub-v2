@@ -101,6 +101,25 @@ describe('PlanDraftScreen: errors', () => {
     expect(draftRequests(mock)).toHaveLength(2);
   });
 
+  test.each([
+    ['the request times out (React Native reports it as AbortError)', () => { throw Object.assign(new Error('Aborted'), { name: 'AbortError' }); }, 'This is taking too long. Try again.'],
+    ['the connection is lost', () => { throw new TypeError('Network request failed'); }, 'No connection. Check your internet and try again.'],
+  ])('when %s, the screen stays and offers "Try again" (never a silent exit)', async (_name, route, copy) => {
+    await renderDraft({ 'POST /v1/plans/draft': route });
+
+    expect(await screen.findByText(copy)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  test('an HTML error page from a proxy (a 502 that is not our envelope) is an error with "Try again", not a blank exit', async () => {
+    await renderDraft({ 'POST /v1/plans/draft': { status: 502, rawBody: '<html>Bad gateway</html>' } });
+
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+  });
+
   test('an ended session offers sign-in instead of a retry', async () => {
     await renderDraft({ 'POST /v1/plans/draft': fail(401, 'unauthorized') });
 
